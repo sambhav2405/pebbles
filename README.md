@@ -22,13 +22,17 @@ Windows 10 (1809) or newer, 64-bit. The full guide is in [START HERE.md](<START 
 - **Search by meaning** (optional): finds chats about the same thing even when the words differ. A free model of 123 MB is downloaded once and runs on your PC. It knows English, Hindi and many other languages, but Hindi written in English letters only a little.
 - **Continue a chat** in Claude Code, Codex or on its website with one click, or copy what another AI needs to carry on.
 - **Commits:** a chat shows the Git commits made during it, and an AI app can ask which chat led to a commit.
-- **Summaries and your About text:** short and sweet, very long, or any number of words, for LinkedIn, GitHub, a website or your AI apps. Written by your own Claude Code or a local Ollama model, only when you click. Without either, copy the request into any AI.
+- **Summaries and your About text:** short and sweet, very long, or any number of words, for LinkedIn, GitHub, a website or your AI apps. The About text is written only by a local AI on your PC. Summaries use it too, or your own Claude Code if you have no local AI. Only when you click. Without either, copy the request into any AI.
 - **Projects** are found from your folders. Rename or join them when Pebbles gets it wrong.
+- **Who can read what:** chats are sorted into technical, professional, study and personal. Each AI app gets only the parts you tick, and a new app starts with technical. Personal chats are encrypted, and you see what each app read.
+- **Local AI** (optional): a free model corrects that sorting and notes facts worth remembering, on your PC. Choose Qwen3.5 4B or 9B, your own .gguf file, or Ollama. It runs at a time you set, with a shortcut, or when you press the button.
+- **Saved at once:** new messages from Claude Code, Codex and Antigravity arrive within seconds while Pebbles is open.
 - **Vault:** keys and passwords that Pebbles recognises are taken out of the text and kept encrypted, behind your Windows PIN, face or fingerprint. AI apps cannot read it.
-- **Team:** two people can share one project's chats through a private GitHub repository, even if one uses Claude and the other Codex. Invite them by GitHub name, they press Join in their Pebbles. You see exactly what is sent.
+- **Team:** two people can share one project's chats through a private GitHub repository, even if one uses Claude and the other Codex. Invite them by GitHub name, they press Join in their Pebbles and enter your team code. You see exactly what is sent, and it is encrypted before it reaches GitHub. Start a new project right there if you have none.
 - **Accounts:** see what your public GitHub repositories are missing, create private ones, and read your LinkedIn data file.
 
 ![Sharing one project with a teammate](docs/team.png)
+![Choosing what each AI app may read](docs/privacy.png)
 ![Writing an About text](docs/about.png)
 ![A map of your projects](docs/map.png)
 

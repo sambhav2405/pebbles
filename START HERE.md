@@ -16,17 +16,19 @@ Settings, Connect your AI apps, Connect. Then restart that AI app and ask it: "U
 You both need Pebbles and a free GitHub account. Nothing else.
 
 **You**
-1. Open Team, choose the project, write your friend's GitHub name and press Invite. Pebbles makes a private repository for the two of you.
-2. Press Copy a message for them, and send it.
+1. Open Team, choose the project or press New project, write your friend's GitHub name and press Invite. Pebbles makes a private repository for the two of you.
+2. Press Copy a message for them, and send it directly, not through GitHub. It holds the team code that opens your chats.
 3. Look at the chats on the right and untick what you do not want to share. Click a chat to see exactly what will be sent. Then press Sync now.
 
 **Your friend**
-1. Open Team, press "I was invited" and sign in to GitHub in the browser. Then press Join. Your chats arrive, and nothing of theirs is sent yet.
+1. Open Team, press "I was invited" and sign in to GitHub in the browser. Then press Join and enter the team code. Your chats arrive, and nothing of theirs is sent yet.
 2. Check the list on the right, then press Sync now to share theirs.
 
 If your friend calls the project something else, they choose it under Project before pressing Sync now. After the first Sync now, Pebbles keeps both sides in sync by itself, about once a minute, while it is open or minimized. New chats in that project are sent too; untick this if you want to choose each time. Settings, Start with Windows keeps it running.
 
 Pebbles shares chats, not code. Your code goes through Git as usual. If this PC knows several GitHub accounts, Pebbles asks which one to use.
+
+If the code or a teammate's PC falls into the wrong hands, press Make a new code under More options, then Sync now, and send the new code. What was already copied cannot be taken back. Everybody in the team needs Pebbles 2.9 or newer.
 
 Your friend's AI can now answer "What did you change in login, and why?" from your chats. Pebbles shares chats, on a separate branch named `pebbles-sync`. Your code still goes through Git as usual, with your own branches.
 
@@ -37,7 +39,7 @@ Open Accounts.
 - **Improve both profiles:** press Copy review for my AI and paste it into any AI. A connected AI app can also do it if you ask: "Use Pebbles and review my public profiles." Pebbles never posts anything.
 
 ## 5. Write your About text
-Open Settings, Write an About for me. Choose how many words (or type any number), the style, where it will be used and the language, then press Write it. It uses Claude Code or Ollama if you have one of them. Otherwise press Copy the request and paste it into any AI. Read it before you publish it.
+Open Settings, Write an About for me. Choose how many words (or type any number), the style, where it will be used and the language, then press Write it. The local AI you chose in Settings writes it, on your PC. Otherwise press Copy the request and paste it into any AI. Read it before you publish it.
 
 ## 6. Find chats by meaning
 Settings, Search by meaning, Get it. It downloads 123 MB once, then learns your chats in the background, which can take several minutes.

@@ -9,6 +9,8 @@
 
 Downloaded only if you turn on search by meaning: **multilingual-e5-small**, MIT licence: https://huggingface.co/intfloat/multilingual-e5-small
 
+Downloaded only if you choose a local AI: **llama.cpp**, MIT licence, Copyright (c) 2023-2026 The ggml authors: https://github.com/ggml-org/llama.cpp, and **Qwen3.5** by Alibaba Cloud, Apache License 2.0, in the GGUF files by Unsloth: https://huggingface.co/unsloth
+
 ## MIT licence text
 
 It applies to the parts marked MIT above: Copyright (c) .NET Foundation and Contributors; Copyright (c) Microsoft Corporation; Copyright (c) Microsoft and contributors to Git Credential Manager.
