@@ -34,7 +34,7 @@ Windows 10 (1809) or newer, 64-bit. The full guide is in [START HERE.md](<START 
 - **New versions:** Pebbles tells you when there is one. You decide when to install it.
 - **Task and result without AI:** each chat shows what you asked for and how it ended, taken from its own words.
 - **Vault:** keys and passwords that Pebbles recognises are taken out of the text and kept encrypted, behind your Windows PIN, face or fingerprint. AI apps cannot read it.
-- **Team:** two people can share one project's chats through a private GitHub repository, even if one uses Claude and the other Codex. Invite them by GitHub name, they press Join in their Pebbles and enter your team code. You see exactly what is sent, and it is encrypted before it reaches GitHub. Start a new project right there if you have none.
+- **Team:** share a project's AI chats with a friend, even if one uses Claude and the other Antigravity. Press New project, write its name and your friend's GitHub name, and send them the invitation. Pebbles makes a private GitHub repository for each project, and new chats come and go by themselves. You can also send one single chat or a message, and see how many chats came from which AI app. Everything is encrypted before it reaches GitHub. Your AI apps can ask Pebbles what your team did just now.
 - **Accounts:** see what your public GitHub repositories are missing, create private ones, and read your LinkedIn data file.
 
 ![Sharing one project with a teammate](docs/team.png)
