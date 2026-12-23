@@ -18,7 +18,8 @@ Windows 10 (1809) or newer, 64-bit. The full guide is in [START HERE.md](<START 
 
 ## What it does
 
-- **Ask** your own chats a question and get an answer with the chats it came from. The local AI on your PC writes it.
+- **Ask** your own chats anything in English, Hindi or Hinglish. The local AI first works out what you mean, joins the chats that fit, weighs what disagrees and names the chats it used. It also answers general questions and says when an answer is not from your chats.
+- **Projects and topics:** chats without a project get a topic such as Study and exams, Java help or Images and video. The local AI checks the ones that words alone cannot place. A chat you moved stays where you put it.
 - **About you:** the local AI joins what it learned from all your chats into one dated profile, sorted by study, work and project.
 - **Search** every chat, in English, Hindi and other languages.
 - **Search by meaning** (optional): finds chats about the same thing even when the words differ. A free model of 123 MB is downloaded once and runs on your PC. It knows English, Hindi and many other languages, but Hindi written in English letters only a little.

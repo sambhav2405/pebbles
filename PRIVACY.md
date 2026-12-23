@@ -16,7 +16,7 @@ Pebbles has no server, no account, no ads and no usage tracking. The people who 
 - Search by meaning downloads its model once from huggingface.co. Your chats are not sent.
 - The optional local AI is downloaded once from huggingface.co and github.com. It reads your chats on this PC only.
 - Once a day Pebbles asks GitHub for the number of its newest version, so it can tell you about it. Nothing about you or your chats is sent; GitHub sees your internet address, as with any visit. Turn it off under Settings, This app. The Microsoft Store version does not ask.
-- Ask answers with a model on this PC. Your question and the chats it reads stay here.
+- Ask answers with a model on this PC. Your question and the chats it reads stay here. Personal chats are used only after you turn that on with your Windows PIN.
 - LinkedIn data is only read from the file you open.
 
 **Removing it:** delete `%LOCALAPPDATA%\Pebbles`. The Microsoft Store version's data is removed when you uninstall it. Chats already shared stay in that Git repository's history.
