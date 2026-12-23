@@ -4,6 +4,8 @@ Pebbles has no server, no account, no ads and no usage tracking. The people who 
 
 **What it reads on your PC:** chat history files of Claude Code, Codex and Antigravity, the copy of recent chats that the ChatGPT app keeps for its search, notes saved by Claude Code, and files you choose yourself. It never changes the chat files. After you press Get my data for ChatGPT, Claude or Gemini, it also looks at new .zip files in your Downloads folder for 30 days, to find that export. In other .zip files it reads only the list of file names.
 
+**The browser extension**, if you set it up, reads the open chat on chatgpt.com, claude.ai, gemini.google.com, aistudio.google.com, chat.deepseek.com, www.perplexity.ai, grok.com and copilot.microsoft.com, and no other site. It hands the text straight to Pebbles on this PC, without the internet and without an open port. Temporary chats and private windows are left out. On a page whose layout it does not know, it saves the visible text of the chat. You can turn off single sites or everything in its menu.
+
 **What it keeps:** a searchable copy in your Windows user folder. Keys and passwords it recognises are taken out of the text and kept in a vault encrypted for your Windows account. No tool recognises every secret. Questions are sorted into technical, professional, study and personal. Personal ones are encrypted for your Windows account in this copy. The original files that AI apps keep on your PC stay as they are.
 
 **When data leaves your PC**

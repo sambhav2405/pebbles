@@ -4,6 +4,8 @@ Pebbles collects the AI chats already on this PC (Claude Code, Codex, Antigravit
 
 Chats on the ChatGPT, Claude and Gemini websites can be added too: Settings, Bring chats from websites. Press Get my data, ask the service for your file, and download it. Pebbles adds it by itself.
 
+To save new browser chats without any file: Settings, Save browser chats automatically, press Set up next to your browser. Turn on Developer mode, press Load unpacked, paste the folder Pebbles copied for you. You do this once in each browser. The browser may remind you that developer mode is on; keep the extension.
+
 ## 1. Open it
 1. Run `Pebbles-Setup.exe`. It needs no administrator rights and nothing else to install. Then open Pebbles from the Start menu.
 2. Windows may say "Windows protected your PC", because the app is not signed yet. If you got the file directly from the person you trust, choose More info, then Run anyway.

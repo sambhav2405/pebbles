@@ -4,7 +4,7 @@ One private memory for all your AI apps, on your own Windows PC.
 
 Pebbles reads the chats that Claude Code, Codex, Antigravity and the ChatGPT app already save on your PC. You can search them all in one place, and any AI app that supports MCP can look up what you did before. Search forgives wrong spelling, a missing space, and Hindi letters for an English name. Switch AI apps without explaining yourself again.
 
-Chats on the ChatGPT, Claude and Gemini websites can be added too: Settings, Bring chats from websites. Press Get my data, ask the service for your file, and download it. Pebbles adds it by itself.
+Chats on the ChatGPT, Claude and Gemini websites can be added too: Settings, Bring chats from websites. Press Get my data, ask the service for your file, and download it. Pebbles adds it by itself. After that, the Pebbles extension for Chrome, Edge and Brave keeps new chats coming in, so you need no second export.
 
 ![Searching all chats](docs/search.png)
 
@@ -27,6 +27,8 @@ Windows 10 (1809) or newer, 64-bit. The full guide is in [START HERE.md](<START 
 - **Who can read what:** chats are sorted into technical, professional, study and personal. Each AI app gets only the parts you tick, and a new app starts with technical. Personal chats are encrypted, and you see what each app read.
 - **Local AI** (optional): a free model corrects that sorting and notes facts worth remembering, on your PC. Choose Qwen3.5 4B or 9B, your own .gguf file, or Ollama. It runs at a time you set, with a shortcut, or when you press the button.
 - **Saved at once:** new messages from Claude Code, Codex and Antigravity arrive within seconds while Pebbles is open.
+- **Browser chats saved automatically:** the extension in the app folder saves questions and answers from ChatGPT, Claude, Gemini, AI Studio, DeepSeek, Perplexity, Grok and Copilot while you chat. Settings, Save browser chats automatically, Set up. It is not in the Chrome store, so you turn on Developer mode once. Turn single sites off in its menu.
+- **Task and result without AI:** each chat shows what you asked for and how it ended, taken from its own words.
 - **Vault:** keys and passwords that Pebbles recognises are taken out of the text and kept encrypted, behind your Windows PIN, face or fingerprint. AI apps cannot read it.
 - **Team:** two people can share one project's chats through a private GitHub repository, even if one uses Claude and the other Codex. Invite them by GitHub name, they press Join in their Pebbles and enter your team code. You see exactly what is sent, and it is encrypted before it reaches GitHub. Start a new project right there if you have none.
 - **Accounts:** see what your public GitHub repositories are missing, create private ones, and read your LinkedIn data file.
