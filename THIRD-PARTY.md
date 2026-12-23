@@ -1,0 +1,20 @@
+# Other software in the Pebbles download
+
+- **Git for Windows (MinGit 2.56.1.2)** in the `git` folder, unchanged, under the GNU GPL version 2. It runs as a separate program. Licence: `git/LICENSE.txt`. Source code: https://github.com/git-for-windows/git/releases/tag/v2.56.1.windows.2
+- **Git Credential Manager**, part of the above, MIT licence: https://github.com/git-ecosystem/git-credential-manager
+- **.NET** by Microsoft and contributors, MIT licence: https://github.com/dotnet
+- **SQLite**, public domain, and **SQLitePCLRaw**, Apache License 2.0 (`APACHE-2.0.txt`): https://github.com/ericsink/SQLitePCL.raw
+- **ONNX Runtime**, **Microsoft.ML.Tokenizers** by Microsoft, MIT licence: https://github.com/microsoft/onnxruntime and https://github.com/dotnet/machinelearning
+- **Microsoft Visual C++ runtime** files, redistributed unchanged under the Microsoft Visual Studio licence terms
+
+Downloaded only if you turn on search by meaning: **multilingual-e5-small**, MIT licence: https://huggingface.co/intfloat/multilingual-e5-small
+
+## MIT licence text
+
+It applies to the parts marked MIT above: Copyright (c) .NET Foundation and Contributors; Copyright (c) Microsoft Corporation; Copyright (c) Microsoft and contributors to Git Credential Manager.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
