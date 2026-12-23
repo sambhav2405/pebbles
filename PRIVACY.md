@@ -9,12 +9,14 @@ Pebbles has no server, no account, no ads and no usage tracking. The people who 
 **What it keeps:** a searchable copy in your Windows user folder. Keys and passwords it recognises are taken out of the text and kept in a vault encrypted for your Windows account. No tool recognises every secret. Questions are sorted into technical, professional, study and personal. Personal ones are encrypted for your Windows account in this copy. The original files that AI apps keep on your PC stay as they are.
 
 **When data leaves your PC**
-- An AI app you connect can ask Pebbles for your profile, projects and chats. It gets only the parts you ticked for it under Privacy, technical at first, and Pebbles lists what it read. An app says its own name, so this keeps honest apps in their lane; it is not a wall against a harmful program on your PC. What an app reads goes to the company behind it, under that company's terms. The vault is never available to it.
+- An AI app you connect can ask Pebbles for your profile, projects and chats. It gets only the parts you ticked for it under Settings, Who can read what, technical at first, and Pebbles lists what it read. An app says its own name, so this keeps honest apps in their lane; it is not a wall against a harmful program on your PC. What an app reads goes to the company behind it, under that company's terms. The vault is never available to it.
 - Team sync sends the chats you ticked, from one project, to the private Git repository you chose. They are encrypted with your team code first, so GitHub or someone inside a GitHub account cannot read them without the code. Before that, Pebbles asks the repository's host whether it is public. Send the code to your teammate directly, not through GitHub.
 - Connecting GitHub reads your repositories from GitHub, using the sign-in Git keeps in Windows. Pebbles does not store it.
 - Summarize sends that chat to a model on this PC, or to Claude Code on your own plan if you have no local AI. The About text is written only by a model on this PC. Both only when you click.
 - Search by meaning downloads its model once from huggingface.co. Your chats are not sent.
 - The optional local AI is downloaded once from huggingface.co and github.com. It reads your chats on this PC only.
+- Once a day Pebbles asks GitHub for the number of its newest version, so it can tell you about it. Nothing about you or your chats is sent; GitHub sees your internet address, as with any visit. Turn it off under Settings, This app. The Microsoft Store version does not ask.
+- Ask answers with a model on this PC. Your question and the chats it reads stay here.
 - LinkedIn data is only read from the file you open.
 
 **Removing it:** delete `%LOCALAPPDATA%\Pebbles`. The Microsoft Store version's data is removed when you uninstall it. Chats already shared stay in that Git repository's history.

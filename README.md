@@ -18,6 +18,8 @@ Windows 10 (1809) or newer, 64-bit. The full guide is in [START HERE.md](<START 
 
 ## What it does
 
+- **Ask** your own chats a question and get an answer with the chats it came from. The local AI on your PC writes it.
+- **About you:** the local AI joins what it learned from all your chats into one dated profile, sorted by study, work and project.
 - **Search** every chat, in English, Hindi and other languages.
 - **Search by meaning** (optional): finds chats about the same thing even when the words differ. A free model of 123 MB is downloaded once and runs on your PC. It knows English, Hindi and many other languages, but Hindi written in English letters only a little.
 - **Continue a chat** in Claude Code, Codex or on its website with one click, or copy what another AI needs to carry on.
@@ -25,9 +27,10 @@ Windows 10 (1809) or newer, 64-bit. The full guide is in [START HERE.md](<START 
 - **Summaries and your About text:** short and sweet, very long, or any number of words, for LinkedIn, GitHub, a website or your AI apps. The About text is written only by a local AI on your PC. Summaries use it too, or your own Claude Code if you have no local AI. Only when you click. Without either, copy the request into any AI.
 - **Projects** are found from your folders. Rename or join them when Pebbles gets it wrong.
 - **Who can read what:** chats are sorted into technical, professional, study and personal. Each AI app gets only the parts you tick, and a new app starts with technical. Personal chats are encrypted, and you see what each app read.
-- **Local AI** (optional): a free model corrects that sorting and notes facts worth remembering, on your PC. Choose Qwen3.5 4B or 9B, your own .gguf file, or Ollama. It runs at a time you set, with a shortcut, or when you press the button. You see what it has learned, and a reading that was cut short goes on the next time.
+- **Local AI** (optional): a free model corrects that sorting and notes facts worth remembering, on your PC. Pebbles looks at your PC and suggests Qwen3.5 2B, 4B or 9B. You can also use your own .gguf file or Ollama. With no graphics card it runs on the processor, more slowly, and reads recent chats only. For NVIDIA cards there is an optional engine that keeps its speed while other programs use the card. It runs at a time you set, with a shortcut, or when you press the button. You see what it has learned, and a reading that was cut short goes on the next time.
 - **Saved at once:** new messages from Claude Code, Codex and Antigravity arrive within seconds while Pebbles is open.
 - **Browser chats saved automatically:** the extension in the app folder saves questions and answers from ChatGPT, Claude, Gemini, AI Studio, DeepSeek, Perplexity, Grok and Copilot while you chat. Settings, Save browser chats automatically, Set up. It is not in the Chrome store, so you turn on Developer mode once. Open an old chat and Pebbles adds only what it does not have yet. Turn single sites off in its menu.
+- **New versions:** Pebbles tells you when there is one. You decide when to install it.
 - **Task and result without AI:** each chat shows what you asked for and how it ended, taken from its own words.
 - **Vault:** keys and passwords that Pebbles recognises are taken out of the text and kept encrypted, behind your Windows PIN, face or fingerprint. AI apps cannot read it.
 - **Team:** two people can share one project's chats through a private GitHub repository, even if one uses Claude and the other Codex. Invite them by GitHub name, they press Join in their Pebbles and enter your team code. You see exactly what is sent, and it is encrypted before it reaches GitHub. Start a new project right there if you have none.
@@ -35,7 +38,8 @@ Windows 10 (1809) or newer, 64-bit. The full guide is in [START HERE.md](<START 
 
 ![Sharing one project with a teammate](docs/team.png)
 ![Choosing what each AI app may read](docs/privacy.png)
-![Writing an About text](docs/about.png)
+![Asking your own chats](docs/ask.png)
+![What Pebbles learned about you](docs/about.png)
 ![A map of your projects](docs/map.png)
 
 All pictures show made-up chats.

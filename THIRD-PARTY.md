@@ -9,7 +9,7 @@
 
 Downloaded only if you turn on search by meaning: **multilingual-e5-small**, MIT licence: https://huggingface.co/intfloat/multilingual-e5-small
 
-Downloaded only if you choose a local AI: **llama.cpp**, MIT licence, Copyright (c) 2023-2026 The ggml authors: https://github.com/ggml-org/llama.cpp, and **Qwen3.5** by Alibaba Cloud, Apache License 2.0, in the GGUF files by Unsloth: https://huggingface.co/unsloth
+Downloaded only if you choose a local AI: **llama.cpp**, MIT licence, Copyright (c) 2023-2026 The ggml authors: https://github.com/ggml-org/llama.cpp, and **Qwen3.5** by Alibaba Cloud, Apache License 2.0, in the GGUF files by Unsloth: https://huggingface.co/unsloth. The optional engine for NVIDIA cards comes from the same llama.cpp release and brings NVIDIA CUDA runtime files, under the NVIDIA CUDA Toolkit licence agreement
 
 ## MIT licence text
 
