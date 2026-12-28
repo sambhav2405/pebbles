@@ -50,6 +50,11 @@ jobs:
         shell: pwsh
         run: |
           $private = @(Get-ChildItem dist/Pebbles -Recurse -File | Where-Object {
+            $relative = [IO.Path]::GetRelativePath((Resolve-Path dist/Pebbles).Path, $_.FullName).Replace('\', '/')
+            if ($relative -eq 'git/ucrt64/etc/ssl/cert.pem') {
+              $certs = Get-Content -LiteralPath $_.FullName -Raw
+              if ($certs -match '-----BEGIN CERTIFICATE-----' -and $certs -notmatch 'PRIVATE KEY') { return $false }
+            }
             $_.Name -match '(?i)(^\.env(?:\.|$)|receiver\.der$|\.(?:db|sqlite3?|dpapi|pfx|p12|jks|pbu|pbc|pem|key)(?:-wal|-shm)?$)'
           })
           if ($private.Count -gt 0) { throw "Private-file candidates found in release payload" }
@@ -80,8 +85,8 @@ jobs:
           $env:PEBBLES_DATA = Join-Path $env:RUNNER_TEMP 'Pebbles-fake-data'
           New-Item -ItemType Directory -Force $env:PEBBLES_HOME, $env:PEBBLES_DATA | Out-Null
           function Invoke-SetupCheck {
-            $args = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$install")
-            $setup = Start-Process -FilePath dist/Pebbles-Setup.exe -ArgumentList $args -WindowStyle Hidden -Wait -PassThru
+            $installerOptions = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$install")
+            $setup = Start-Process -FilePath dist/Pebbles-Setup.exe -ArgumentList $installerOptions -WindowStyle Hidden -Wait -PassThru
             if ($setup.ExitCode -ne 0) { throw "Setup failed with exit code $($setup.ExitCode)" }
             $info = & "$install/Pebbles.exe" --test-update-status | ConvertFrom-Json
             if ($LASTEXITCODE -ne 0 -or !$info.installer) { throw 'Setup edition was not detected' }
