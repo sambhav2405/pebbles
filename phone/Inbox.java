@@ -47,8 +47,10 @@ public final class Inbox extends Activity {
     private static final String KEY_ALIAS = "pebbles_phone_view_v1";
     private static final int REQ_AUTH = 4091;
     private static final int REQ_NOTIF = 4092;
-    private static final String[] AUTO_APPS = { "ChatGPT", "Gemini", "Claude", "Perplexity", "Copilot", "Grok", "Meta AI" };
-    private static final String[] SOURCES = { "ChatGPT", "Claude", "Gemini", "Antigravity", "Perplexity", "Copilot", "Grok", "Meta AI", "Other" };
+    private static final String[] AUTO_APPS = { "ChatGPT", "Gemini", "Claude", "Perplexity", "Copilot", "Grok",
+            "Meta AI" };
+    private static final String[] SOURCES = { "ChatGPT", "Claude", "Gemini", "Antigravity", "Perplexity", "Copilot",
+            "Grok", "Meta AI", "Other" };
 
     // Light Editorial Claymorphism + Frosted Glassmorphism Palette
     private static final int C_BG = 0xFFF2F3FA; // Soft Pearl Lavender Mist
@@ -95,12 +97,13 @@ public final class Inbox extends Activity {
     private final Typeface fReg = Typeface.create("sans-serif", Typeface.NORMAL);
     private final Typeface fMono = Typeface.create("monospace", Typeface.BOLD);
 
-    private TextView queuePill, autoBadge, autoCountText, liveDot;
+    private TextView queuePill, guidePill, autoBadge, autoCountText, liveDot;
     private ClayToggle globalSwitch, liveActivitySwitch;
     private Button autoSetupBtn, clearQueueBtn;
     private EditText inputBox, laptopSearch;
     private TextView charCount, shareStatus;
     private LinearLayout pageAuto, pageShare, pageLaptop, bottomDockWrap, navHighlight;
+    private ScrollView guideOverlay;
     private LinearLayout lockCard, browsePane, laptopList, readerPane;
     private TextView laptopStatus, emptySearchText, readerTitle, readerMeta, readerBody;
     private Button clearSearchBtn;
@@ -272,6 +275,19 @@ public final class Inbox extends Activity {
         appTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         topBar.addView(appTitle);
 
+        guidePill = label("Guide", 12, C_ACCENT_DEEP, true);
+        guidePill.setPadding(px(12), px(7), px(12), px(7));
+        guidePill.setBackground(clayBg(C_CLAY_WHITE, 0xFFF2F3FA, C_CLAY_SHADOW, 0xFFFFFFFF, 12));
+        LinearLayout.LayoutParams gpLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        gpLp.setMargins(0, 0, px(8), 0);
+        guidePill.setLayoutParams(gpLp);
+        guidePill.setOnClickListener(v -> {
+            pressBounce(v);
+            toggleGuide(guideOverlay.getVisibility() != View.VISIBLE);
+        });
+        topBar.addView(guidePill);
+
         queuePill = label("Q: 0", 12, C_ACCENT_DEEP, true);
         queuePill.setTypeface(fMono);
         queuePill.setPadding(px(12), px(7), px(12), px(7));
@@ -279,7 +295,6 @@ public final class Inbox extends Activity {
         topBar.addView(queuePill);
         root.addView(topBar);
 
-        // 2. Page Host (3 distinct pages: Auto, Share, Laptop)
         // 2. Page Host (with Ease-In-Ease-Out Sliding Transitions)
         FrameLayout pageHost = new FrameLayout(this);
         pageHost.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -287,10 +302,13 @@ public final class Inbox extends Activity {
         pageAuto = buildAutoPage();
         pageShare = buildSharePage();
         pageLaptop = buildLaptopPage();
+        guideOverlay = buildGuideOverlay();
+        guideOverlay.setVisibility(View.GONE);
 
         pageHost.addView(wrapScroll(pageAuto));
         pageHost.addView(wrapScroll(pageShare));
         pageHost.addView(wrapScroll(pageLaptop));
+        pageHost.addView(guideOverlay);
         root.addView(pageHost);
 
         // 3. Floating Glassmorphic Bottom Dock with Sliding Indigo Clay Indicator
@@ -370,7 +388,8 @@ public final class Inbox extends Activity {
             shareStatus.setTextColor(C_DANGER);
         }
 
-        // Handle incoming Android Share / Process Text intent -> jump to Share tab cleanly
+        // Handle incoming Android Share / Process Text intent -> jump to Share tab
+        // cleanly
         CharSequence shared = getIntent().getCharSequenceExtra(Intent.EXTRA_TEXT);
         if (shared == null)
             shared = getIntent().getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
@@ -976,7 +995,92 @@ public final class Inbox extends Activity {
         }
     }
 
+    private ScrollView buildGuideOverlay() {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout headerCard = new LinearLayout(this);
+        headerCard.setOrientation(LinearLayout.HORIZONTAL);
+        headerCard.setGravity(Gravity.CENTER_VERTICAL);
+        headerCard.setBackground(glassBg(C_GLASS, 0xFFFFFFFF, 20));
+        headerCard.setElevation(px(4));
+        headerCard.setPadding(px(16), px(14), px(14), px(14));
+        LinearLayout.LayoutParams hcLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hcLp.setMargins(0, 0, 0, px(12));
+        headerCard.setLayoutParams(hcLp);
+
+        TextView gt = label("User Guide", 18, C_INK, true);
+        gt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        headerCard.addView(gt);
+
+        TextView closeBtn = label("Close", 13, C_ON_ACCENT, true);
+        closeBtn.setGravity(Gravity.CENTER);
+        closeBtn.setMinHeight(px(40));
+        closeBtn.setPadding(px(14), 0, px(14), 0);
+        closeBtn.setBackground(clayBg(C_ACCENT_TOP, C_ACCENT, C_ACCENT_DEEP, 0x55FFFFFF, 12));
+        closeBtn.setOnClickListener(v -> { pressBounce(v); toggleGuide(false); });
+        headerCard.addView(closeBtn);
+        page.addView(headerCard);
+
+        String[][] items = {
+            { "1 · Auto-Capture (0% Idle Battery)", "Tap Enable Service once in the Auto tab. New AI replies & scrolled old chats merge automatically across ChatGPT, Gemini, Claude, Perplexity, Copilot, Grok & Meta AI." },
+            { "2 · WhatsApp Meta AI Lock", "For WhatsApp / WA Business, Pebbles checks the top bar and captures ONLY when the header reads Meta AI. Personal friend and group chats are never read." },
+            { "3 · Share Tab & Queue", "Select text in any app -> Share -> Pebbles (or paste manually), choose the AI source chip, and tap Encrypt & Queue. Q: N shows packets waiting for USB sync." },
+            { "4 · Automatic USB Sync (45s)", "Plug phone into your Windows PC with USB debugging allowed. Pebbles Desktop pulls .pbu packets every 45s with RSA-3072 + AES-GCM (zero internet permission)." },
+            { "5 · Laptop Chats Reader", "Tap 'Push laptop chats' on Windows to send recent non-Personal summaries back to your phone. Reading them unlocks with your phone PIN / fingerprint." }
+        };
+        for (String[] it : items) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(glassBg(C_GLASS, 0xFFFFFFFF, 18));
+            card.setElevation(px(3));
+            card.setPadding(px(16), px(14), px(16), px(14));
+            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cLp.setMargins(0, 0, 0, px(10));
+            card.setLayoutParams(cLp);
+            TextView h = label(it[0], 14, C_ACCENT_DEEP, true);
+            h.setPadding(0, 0, 0, px(4));
+            TextView b = label(it[1], 13, C_INK, false);
+            b.setLineSpacing(0f, 1.32f);
+            card.addView(h);
+            card.addView(b);
+            page.addView(card);
+        }
+
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setFillViewport(true);
+        sv.setBackgroundColor(0xECF2F3FA);
+        LinearLayout pad = new LinearLayout(this);
+        pad.setOrientation(LinearLayout.VERTICAL);
+        pad.setPadding(px(14), px(8), px(14), px(16));
+        pad.addView(page);
+        sv.addView(pad);
+        return sv;
+    }
+
+    private void toggleGuide(boolean show) {
+        if (guideOverlay == null) return;
+        guideOverlay.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            guideOverlay.setAlpha(0f);
+            guideOverlay.setTranslationY(px(24));
+            guideOverlay.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(easeInOut).start();
+            guidePill.setText("Back");
+            guidePill.setTextColor(C_ON_ACCENT);
+            guidePill.setBackground(clayBg(C_ACCENT_TOP, C_ACCENT, C_ACCENT_DEEP, 0x55FFFFFF, 12));
+        } else {
+            guidePill.setText("Guide");
+            guidePill.setTextColor(C_ACCENT_DEEP);
+            guidePill.setBackground(clayBg(C_CLAY_WHITE, 0xFFF2F3FA, C_CLAY_SHADOW, 0xFFFFFFFF, 12));
+        }
+    }
+
     public void onBackPressed() {
+        if (guideOverlay != null && guideOverlay.getVisibility() == View.VISIBLE) {
+            toggleGuide(false);
+            return;
+        }
         if (activeTab == 2 && readerPane.getVisibility() == View.VISIBLE) {
             closeReader();
             return;
@@ -1011,6 +1115,7 @@ public final class Inbox extends Activity {
     }
 
     private void showTab(int idx) {
+        if (guideOverlay != null && guideOverlay.getVisibility() == View.VISIBLE) toggleGuide(false);
         int prev = activeTab;
         activeTab = idx;
         View[] scrolls = { (View) pageAuto.getTag(), (View) pageShare.getTag(), (View) pageLaptop.getTag() };
@@ -1135,14 +1240,22 @@ public final class Inbox extends Activity {
 
     private void guessSource(String txt) {
         String low = txt.toLowerCase();
-        if (low.contains("claude")) selectSource("Claude");
-        else if (low.contains("gemini")) selectSource("Gemini");
-        else if (low.contains("antigravity")) selectSource("Antigravity");
-        else if (low.contains("perplexity")) selectSource("Perplexity");
-        else if (low.contains("copilot")) selectSource("Copilot");
-        else if (low.contains("grok")) selectSource("Grok");
-        else if (low.contains("meta ai") || low.contains("whatsapp")) selectSource("Meta AI");
-        else if (low.contains("chatgpt")) selectSource("ChatGPT");
+        if (low.contains("claude"))
+            selectSource("Claude");
+        else if (low.contains("gemini"))
+            selectSource("Gemini");
+        else if (low.contains("antigravity"))
+            selectSource("Antigravity");
+        else if (low.contains("perplexity"))
+            selectSource("Perplexity");
+        else if (low.contains("copilot"))
+            selectSource("Copilot");
+        else if (low.contains("grok"))
+            selectSource("Grok");
+        else if (low.contains("meta ai") || low.contains("whatsapp"))
+            selectSource("Meta AI");
+        else if (low.contains("chatgpt"))
+            selectSource("ChatGPT");
     }
 
     private void refreshQueue() {

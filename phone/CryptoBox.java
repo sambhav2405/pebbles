@@ -2,6 +2,8 @@ package app.pebbles.usbinbox;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.text.TextUtils;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -96,13 +98,31 @@ final class CryptoBox {
         }
     }
 
-    static void queue(Context ctx, String source, String text) throws Exception {
-        byte[] der;
-        try (InputStream in = ctx.getAssets().open("receiver.der")) {
-            der = new byte[in.available()];
-            new DataInputStream(in).readFully(der);
+    private static PublicKey loadReceiverKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        String alias = "pebbles_local_queue_v1";
+        if (!ks.containsAlias(alias)) {
+            KeyPairGenerator kpg = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore");
+            kpg.initialize(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                    .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA512)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
+                    .setKeySize(2048)
+                    .build());
+            kpg.generateKeyPair();
         }
-        PublicKey pub = KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(der));
+        return ks.getCertificate(alias).getPublicKey();
+    }
+
+    static void queue(Context ctx, String source, String text) throws Exception {
+        PublicKey pub;
+        try (InputStream in = ctx.getAssets().open("receiver.der")) {
+            byte[] der = new byte[in.available()];
+            new DataInputStream(in).readFully(der);
+            pub = KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(der));
+        } catch (FileNotFoundException missing) {
+            pub = loadReceiverKey();
+        }
         KeyGenerator gen = KeyGenerator.getInstance("AES");
         gen.init(256);
         SecretKey key = gen.generateKey();

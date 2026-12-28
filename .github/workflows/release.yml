@@ -1,0 +1,82 @@
+name: Build Release Packages
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release-windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Publish self-contained win-x64 app
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content Pebbles.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          "VERSION=$v" >> $env:GITHUB_ENV
+          dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=false -p:PublishReadyToRun=false -o dist/Pebbles
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory -Force dist/Pebbles/docs | Out-Null
+          Copy-Item 'START HERE.md', LICENSE, PRIVACY.md, packaging/APACHE-2.0.txt, THIRD-PARTY.md dist/Pebbles
+          Copy-Item docs/USER_GUIDE.md dist/Pebbles/docs/USER_GUIDE.md
+
+      - name: Bundle MinGit and VC++ Runtime
+        shell: pwsh
+        run: |
+          $u = 'https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip'
+          Invoke-WebRequest $u -OutFile "$env:RUNNER_TEMP\git.zip"
+          if ((Get-FileHash "$env:RUNNER_TEMP\git.zip").Hash -ne 'E9A9CAD9BE796C049D2BF709AADB728D85615011675B8E0C67548BDA66F30D28') { throw 'Git hash mismatch' }
+          Expand-Archive "$env:RUNNER_TEMP\git.zip" dist/Pebbles/git
+          $d = Get-ChildItem "$env:ProgramFiles\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object { [version]($_.FullName -replace '.*\\MSVC\\([\d.]+)\\.*', '$1') } | Select-Object -Last 1
+          foreach ($f in 'msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$($d.FullName)\$f" dist/Pebbles
+          }
+
+      - name: Smoke test self-contained EXE
+        shell: pwsh
+        run: |
+          python tests/guard.py dist/Pebbles/Pebbles.exe
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Build Inno Setup installer and Portable ZIP
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" } else { $iscc = $iscc.Source }
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DVersion=$env:VERSION" packaging/Pebbles.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Compress-Archive -Path dist/Pebbles/* -DestinationPath dist/Pebbles-Portable.zip -Force
+          $sums = (Get-FileHash dist/Pebbles-Setup.exe, dist/Pebbles-Portable.zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" }) -join "`n"
+          [IO.File]::WriteAllText("$PWD/dist/SHA256SUMS.txt", "$sums`n")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pebbles-windows-release
+          path: |
+            dist/Pebbles-Setup.exe
+            dist/Pebbles-Portable.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach assets if triggered by release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/Pebbles-Setup.exe dist/Pebbles-Portable.zip dist/SHA256SUMS.txt --title "Pebbles $env:VERSION" --notes "Self-contained Windows installer & portable ZIP (no extra .NET download required). See docs/USER_GUIDE.md for full instructions." || gh release upload "${GITHUB_REF_NAME}" dist/Pebbles-Setup.exe dist/Pebbles-Portable.zip dist/SHA256SUMS.txt --clobber

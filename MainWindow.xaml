@@ -28,6 +28,7 @@
       </StackPanel>
       <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Style="{StaticResource Sub}" FontSize="12" Margin="12,8,0,0"/>
       <RadioButton x:Name="NavSettings" DockPanel.Dock="Bottom" Style="{StaticResource Nav}" Tag="&#xE713;" Content="Settings" Checked="Nav_Checked"/>
+      <RadioButton x:Name="NavGuide" DockPanel.Dock="Bottom" Style="{StaticResource Nav}" Tag="&#xE82D;" Content="User guide" Checked="Nav_Checked"/>
     </DockPanel></Border>
 
     <DockPanel Grid.Column="1">
@@ -94,8 +95,9 @@
       </Grid>
 
       <Grid x:Name="MapView" Visibility="Collapsed"><c:MapView x:Name="Map"/>
-        <DockPanel VerticalAlignment="Top" Margin="24,20,24,0" LastChildFill="True">
-          <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+        <DockPanel VerticalAlignment="Top" Margin="24,18,24,0" LastChildFill="True">
+          <StackPanel DockPanel.Dock="Top" IsHitTestVisible="False" Margin="0,0,0,10"><TextBlock Text="Your work, mapped" Style="{StaticResource H1}" Foreground="#E9F7F2"/><TextBlock Text="Switch layout, timeline slider or KG nodes · Hover any node for details" FontSize="13" Foreground="#A9CFC5" Margin="0,2,0,0"/></StackPanel>
+          <WrapPanel Orientation="Horizontal" VerticalAlignment="Top">
             <TextBox x:Name="MapSearchBox" Width="150" Margin="0,0,8,4" Background="#CC0C2B29" Foreground="#E9F7F2" BorderBrush="#558CE0C6" ToolTip="Filter projects, chats &amp; facts" TextChanged="MapSearch_Changed"/>
             <CheckBox x:Name="MapKgCheck" Content="KG" IsChecked="True" Foreground="#E9F7F2" VerticalAlignment="Center" Margin="0,0,8,4" Checked="MapKg_Changed" Unchecked="MapKg_Changed" ToolTip="Show Active &amp; Superseded Knowledge Graph nodes"/>
             <Slider x:Name="MapTimeSlider" Width="105" Minimum="0" Maximum="100" Value="100" VerticalAlignment="Center" Margin="0,0,4,4" ValueChanged="MapTime_Changed" ToolTip="Timeline cutoff"/>
@@ -106,9 +108,8 @@
             <Button Style="{StaticResource Main}" Background="#147A70" Foreground="White" Content="Save PNG" Click="MapSavePng_Click" Margin="0,0,8,4"/>
             <Button Style="{StaticResource Btn}" Background="#CC0C2B29" Foreground="#E9F7F2" BorderBrush="#558CE0C6" Content="Back" Click="MapBack_Click" Margin="0,0,0,4"/>
           </WrapPanel>
-          <StackPanel IsHitTestVisible="False" Margin="0,0,16,0"><TextBlock Text="Your work, mapped" Style="{StaticResource H1}" Foreground="#E9F7F2"/><TextBlock Text="Switch layout, timeline slider or KG nodes · Hover any node for details" FontSize="13" Foreground="#A9CFC5" Margin="0,2,0,0"/></StackPanel>
         </DockPanel>
-        <Border x:Name="MapHoverCard" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,26,24" Width="340" Background="#EB092221" BorderBrush="#778CE0C6" BorderThickness="1" CornerRadius="16" Padding="18,14" IsHitTestVisible="False">
+        <Border x:Name="MapHoverCard" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,26,24" Width="320" Background="#EB092221" BorderBrush="#778CE0C6" BorderThickness="1" CornerRadius="16" Padding="18,14" IsHitTestVisible="False">
           <StackPanel>
             <TextBlock x:Name="MapHoverBadge" FontSize="11" FontWeight="SemiBold" Foreground="#60DFB0" Margin="0,0,0,3"/>
             <TextBlock x:Name="MapHoverTitle" FontSize="16" FontWeight="SemiBold" Foreground="#ECF8F4" TextWrapping="Wrap"/>
@@ -116,7 +117,7 @@
             <TextBlock x:Name="MapHoverDetail" FontSize="12.5" Foreground="#D8EFE8" Margin="0,8,0,0" TextWrapping="Wrap" MaxHeight="145"/>
           </StackPanel>
         </Border>
-        <Border Background="#CC081D1C" BorderBrush="#408CD6C2" BorderThickness="1" CornerRadius="12" Padding="12,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="26,0,0,24" IsHitTestVisible="False">
+        <Border Background="#CC081D1C" BorderBrush="#408CD6C2" BorderThickness="1" CornerRadius="12" Padding="12,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="26,0,360,24" IsHitTestVisible="False">
           <WrapPanel Orientation="Horizontal">
             <Ellipse Width="9" Height="9" Fill="#82EECE" Margin="0,0,5,0" VerticalAlignment="Center"/><TextBlock Text="Projects" Foreground="#D8EFE8" FontSize="12" Margin="0,0,10,0"/>
             <Ellipse Width="8" Height="8" Fill="#2DD4BF" Margin="0,0,5,0" VerticalAlignment="Center"/><TextBlock Text="KG Active" Foreground="#D8EFE8" FontSize="12" Margin="0,0,10,0"/>
@@ -477,6 +478,75 @@
         <ItemsControl x:Name="ScanRootsList"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,3" Width="560" HorizontalAlignment="Left"><Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Remove" Tag="{Binding}" Click="RemoveScanRoot_Click" Padding="10,4"/><TextBlock Text="{Binding}" FontSize="13" Foreground="{StaticResource Ink}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
         <WrapPanel Margin="0,8,0,0"><Button Style="{StaticResource Btn}" Content="Add folder" Click="AddScanRoot_Click" Margin="0,0,8,0"/><Button x:Name="ScanCodeBtn" Style="{StaticResource Btn}" Content="Scan projects now" Click="ScanCodeNow_Click"/></WrapPanel>
         </StackPanel>
+      </StackPanel></ScrollViewer>
+
+      <ScrollViewer x:Name="GuideView" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,24,28,30" MaxWidth="920" HorizontalAlignment="Left">
+        <DockPanel Margin="0,0,0,14">
+          <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+            <Button Style="{StaticResource Main}" Content="GitHub User Guide" Click="GuideGitHub_Click" Margin="0,0,8,4"/>
+            <Button Style="{StaticResource Btn}" Content="Downloads &amp; APK" Click="GuideReleases_Click" Margin="0,0,0,4"/>
+          </WrapPanel>
+          <StackPanel Margin="0,0,16,0">
+            <TextBlock Text="User guide" Style="{StaticResource H1}"/>
+            <TextBlock Text="How Pebbles captures, protects, and shares AI context across Windows, Browsers, and Android USB." Style="{StaticResource Sub}" Margin="0,2,0,0"/>
+          </StackPanel>
+        </DockPanel>
+
+        <UniformGrid Columns="2" Margin="0,0,0,14">
+          <Border Background="{StaticResource Card}" CornerRadius="16" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="18,16" Margin="0,0,8,12">
+            <StackPanel>
+              <TextBlock Text="1 · Connect AI apps (MCP)" Style="{StaticResource H2}" Margin="0,0,0,6"/>
+              <TextBlock Style="{StaticResource Sub}" FontSize="13.5" LineHeight="20" Text="Open Settings -> AI apps and click Connect next to Claude Code, Codex, Antigravity, or Cursor. Restart the AI tool once, then type: &quot;Use Pebbles. What was I working on?&quot; Bounded excerpts save ~99% tokens and check_before_work prevents editing outdated branches."/>
+              <Button Style="{StaticResource Btn}" Content="Open AI apps" Click="GuideApps_Click" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource Card}" CornerRadius="16" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="18,16" Margin="8,0,0,12">
+            <StackPanel>
+              <TextBlock Text="2 · Search, Ask AI &amp; About you" Style="{StaticResource H2}" Margin="0,0,0,6"/>
+              <TextBlock Style="{StaticResource Sub}" FontSize="13.5" LineHeight="20" Text="Search works across English, Hindi, and Hinglish (forgiving spelling differences). Use Ask -> Set up answers to query your sessions locally with Qwen3.5 / Ollama and E5 semantic vectors, or build resumes and developer bios in About you."/>
+              <Button Style="{StaticResource Btn}" Content="Open Ask" Click="GuideAsk_Click" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource Card}" CornerRadius="16" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="18,16" Margin="0,0,8,12">
+            <StackPanel>
+              <TextBlock Text="3 · Browser extension &amp; exports" Style="{StaticResource H2}" Margin="0,0,0,6"/>
+              <TextBlock Style="{StaticResource Sub}" FontSize="13.5" LineHeight="20" Text="Load the unpacked extension in Chrome, Edge, or Brave once to auto-save ChatGPT, Claude, Gemini, AI Studio, DeepSeek, Perplexity, Grok, Copilot, Meta AI, and WhatsApp Web (strictly header-locked to Meta AI only). Drop Takeout or ChatGPT ZIPs into Downloads for automatic import."/>
+              <Button Style="{StaticResource Btn}" Content="Open Website chats" Click="GuideBrowser_Click" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource Card}" CornerRadius="16" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="18,16" Margin="8,0,0,12">
+            <StackPanel>
+              <TextBlock Text="4 · Android USB companion" Style="{StaticResource H2}" Margin="0,0,0,6"/>
+              <TextBlock Style="{StaticResource Sub}" FontSize="13.5" LineHeight="20" Text="Install PebblesUSB APK (zero INTERNET permission), enable Accessibility Auto-Capture on phone, and plug in via USB. New replies &amp; scrolled old chats encrypt with RSA-3072 + AES-GCM and auto-pull every 45s. WhatsApp capture only triggers when the top header says Meta AI."/>
+              <Button Style="{StaticResource Btn}" Content="Open USB Sync controls" Click="GuideBrowser_Click" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource Card}" CornerRadius="16" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="18,16" Margin="0,0,8,0">
+            <StackPanel>
+              <TextBlock Text="5 · Knowledge Map &amp; Journey" Style="{StaticResource H2}" Margin="0,0,0,6"/>
+              <TextBlock Style="{StaticResource Sub}" FontSize="13.5" LineHeight="20" Text="Switch between Orbit, Branch, and Galaxy layouts, toggle Knowledge Graph Active/Superseded facts, drag the Timeline cutoff, and save high-res PNG snapshots. Open Projects -> More for 1-Click Limit Handoff, Code Map, and PDF Reports."/>
+              <Button Style="{StaticResource Btn}" Content="Open Knowledge Map" Click="GuideMap_Click" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource Card}" CornerRadius="16" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="18,16" Margin="8,0,0,0">
+            <StackPanel>
+              <TextBlock Text="6 · Privacy gates, Vault &amp; Teams" Style="{StaticResource H2}" Margin="0,0,0,6"/>
+              <TextBlock Style="{StaticResource Sub}" FontSize="13.5" LineHeight="20" Text="Every connected AI starts with Technical access only; Personal, Study, Contacts, and Vault keys require your Windows Hello PIN/biometrics. API keys are redacted automatically. Share encrypted project threads with teammates via private GitHub repos or Cloudflare relay."/>
+              <WrapPanel Margin="0,12,0,0">
+                <Button Style="{StaticResource Btn}" Content="Who can read what" Click="GuidePrivacy_Click" Margin="0,0,8,0"/>
+                <Button Style="{StaticResource Btn}" Content="Vault" Click="GuideVault_Click" Margin="0,0,8,0"/>
+                <Button Style="{StaticResource Btn}" Content="Team" Click="GuideTeam_Click"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </UniformGrid>
+
+        <Border Background="{StaticResource Side}" CornerRadius="14" Padding="18,14">
+          <StackPanel>
+            <TextBlock Text="Quick reference &amp; safety rules" Style="{StaticResource H2}" Margin="0,0,0,4"/>
+            <TextBlock Style="{StaticResource Sub}" FontSize="13" LineHeight="19" Text="• Data folder: %LOCALAPPDATA%\Pebbles (encrypted locally — never upload or share this folder).&#x0a;• Private phone/web imports: place an empty file named private-web.on in %LOCALAPPDATA%\Pebbles to force Personal encryption.&#x0a;• LAN server &amp; anonymous sharing are permanently off; USB + ADB pairing handles mobile transfers."/>
+          </StackPanel>
+        </Border>
       </StackPanel></ScrollViewer>
 
       <Border x:Name="Toast" Background="{StaticResource Ink}" CornerRadius="12" Padding="18,12" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="30,0,30,26" MaxWidth="560" Opacity="0" IsHitTestVisible="False"><TextBlock x:Name="ToastText" Foreground="White" FontSize="14" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/></Border>

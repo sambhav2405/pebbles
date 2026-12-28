@@ -35,6 +35,7 @@ public static class Shots
         row.Set(a: "The garden planner goes live on 14 March 2027 [1]. You first planned February, then moved it because the watering reminders were not ready [2].", state: "", from: "Taken from", sources: new() { new(1, c, DateTime.Now), new(2, c, DateTime.Now.AddDays(-20)) });
         ((System.Collections.ObjectModel.ObservableCollection<AskRow>)F<ItemsControl>("AskList").ItemsSource).Add(row); F<UIElement>("AskEmpty").Visibility = Visibility.Collapsed; F<UIElement>("AskNew").Visibility = Visibility.Visible; await Task.Delay(500); Snap("0-ask");
         await Tab("NavAbout", "1a-about"); await Tab("AbTabOwn", "1b-own"); await Tab("AbTabWrite", "1c-write");
+        await Tab("NavGuide", "8e-guide");
         F<TextBlock>("NewText").Text = "Pebbles 2.17.0 is here. Pebbles closes for a moment and opens again. Your chats and settings stay."; F<UIElement>("NewBox").Visibility = Visibility.Visible; await Tab("NavHome", "1d-notice"); F<UIElement>("NewBox").Visibility = Visibility.Collapsed;
         w.Width = 900; w.Height = 580; F<RadioButton>("NavProjects").IsChecked = true; await Task.Delay(900); F<ListBox>("ChatList").SelectedIndex = 0; await Task.Delay(900); Snap("9-small");
         F<RadioButton>("NavPrivacy").IsChecked = true; await Task.Delay(700); Snap("9b-small-privacy"); F<RadioButton>("NavTeam").IsChecked = true; await Task.Delay(700); Snap("9c-small-team"); Application.Current.Shutdown();

@@ -148,7 +148,7 @@ public partial class MainWindow : Window
     {
         if (SettingsView == null) return; var n = (RadioButton)sender;
         bool home = n == NavHome, proj = n == NavProjects, set = n == NavSettings;
-        foreach (var (v, on) in new (UIElement, bool)[] { (Browse, home || proj), (MapView, n == NavMap), (JourneyView, false), (VaultView, n == NavVault), (TeamView, n == NavTeam), (AskView, n == NavAsk), (AboutView, n == NavAbout), (SettingsTop, set) }) v.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var (v, on) in new (UIElement, bool)[] { (Browse, home || proj), (MapView, n == NavMap), (JourneyView, false), (VaultView, n == NavVault), (TeamView, n == NavTeam), (AskView, n == NavAsk), (AboutView, n == NavAbout), (GuideView, n == NavGuide), (SettingsTop, set) }) v.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         if (n != NavVault) LockVault(); if (n != NavAbout) _storyOpen = false;
         if (!set) { foreach (UIElement v in new UIElement[] { SettingsView, PrivacyView, AccountsView }) v.Visibility = Visibility.Collapsed; foreach (var x in Tabs) x.IsChecked = false; }
         Try(() =>
@@ -172,6 +172,7 @@ public partial class MainWindow : Window
             else if (n == NavTeam) LoadTeam();
             else if (n == NavAsk) LoadAsk();
             else if (n == NavAbout) LoadAbout();
+            else if (n == NavGuide) { }
             else ShowTab();
         });
     }
