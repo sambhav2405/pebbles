@@ -1,0 +1,62 @@
+name: Stage verified Windows release
+on:
+  push:
+    branches: ['staging/verified-2.30.0']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PACKAGE_RUN: '52268403524'
+      CHECKS_RUN: '52268403829'
+      RELEASE_TAG: 'v2.30.0'
+    steps:
+      - name: Check workflow provenance
+        shell: pwsh
+        run: |
+          if ($env:PACKAGE_RUN -notmatch '^\d+$' -or $env:CHECKS_RUN -notmatch '^\d+$' -or $env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid release input' }
+          $pkg = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:PACKAGE_RUN" | ConvertFrom-Json
+          $ci = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:CHECKS_RUN" | ConvertFrom-Json
+          if ($pkg.conclusion -ne 'success' -or $ci.conclusion -ne 'success' -or $pkg.head_sha -ne $ci.head_sha -or $pkg.path -ne '.github/workflows/release.yml' -or $ci.path -ne '.github/workflows/windows.yml' -or $pkg.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or $ci.head_repository.full_name -ne $env:GITHUB_REPOSITORY) { throw 'Build and CI must pass on the same source commit' }
+          "RELEASE_SHA=$($pkg.head_sha)" >> $env:GITHUB_ENV
+      - uses: actions/download-artifact@v4
+        with:
+          name: pebbles-windows-release
+          run-id: '52268403524'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: verified
+      - name: Verify checksum, version and archive contents
+        shell: pwsh
+        run: |
+          foreach ($name in 'Pebbles-Setup.exe','Pebbles-Portable.zip') {
+            $hash = (Get-FileHash "verified/$name").Hash.ToLowerInvariant()
+            if ("$hash  $name" -notin (Get-Content verified/SHA256SUMS.txt)) { throw "Checksum mismatch for $name" }
+          }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path verified/Pebbles-Portable.zip).Path)
+          try {
+            foreach ($entry in $zip.Entries) {
+              if ($entry.Name -notmatch '(?i)(^\.env(?:\.|$)|(?:receiver|phone_pub)\.der$|\.(?:db|sqlite3?|dpapi|pfx|p12|jks|pbu|pbc|pem|key)(?:-wal|-shm)?$)') { continue }
+              if ($entry.FullName -eq 'git/ucrt64/etc/ssl/cert.pem') {
+                $reader = [IO.StreamReader]::new($entry.Open())
+                try { $certs = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                if ($certs -match '-----BEGIN CERTIFICATE-----' -and $certs -notmatch 'PRIVATE KEY') { continue }
+              }
+              throw 'Private-file candidate in Portable ZIP'
+            }
+            $exe = $zip.GetEntry('Pebbles.exe')
+            if (!$exe) { throw 'Portable executable missing' }
+            $file = Join-Path $env:RUNNER_TEMP Pebbles-VersionCheck.exe
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($exe, $file, $true)
+            $version = (Get-Item $file).VersionInfo.FileVersion
+            if (!$version.StartsWith($env:RELEASE_TAG.Substring(1) + '.')) { throw 'Release version mismatch' }
+          } finally { $zip.Dispose() }
+      - name: Create draft without changing public downloads
+        shell: pwsh
+        run: |
+          gh release create $env:RELEASE_TAG verified/Pebbles-Setup.exe verified/Pebbles-Portable.zip verified/SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --draft --target $env:RELEASE_SHA --title "Pebbles $env:RELEASE_TAG" --notes "Windows binaries verified against the packaging workflow."
+          exit $LASTEXITCODE
