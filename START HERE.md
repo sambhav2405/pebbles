@@ -1,5 +1,7 @@
 # Pebbles: start here
 
+> **Full visual User Guide & Direct Downloads (v2.29.0 Desktop + v3.6 Android):** [docs/USER_GUIDE.md](docs/USER_GUIDE.md) · [Latest Releases](https://github.com/sambhav2405/pebbles/releases/latest)
+
 Pebbles collects the AI chats already on this PC (Claude Code, Codex, Antigravity, ChatGPT app) so you can search them, and so any new AI app can know your work. Everything stays on this PC unless you share it.
 
 Chats on the ChatGPT, Claude and Gemini websites can be added too: Settings, Website chats, Bring chats from websites. Press Get my data, ask the service for your file, and download it. Pebbles adds it by itself.
