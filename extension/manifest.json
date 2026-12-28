@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "Pebbles",
+  "version": "1.1.0",
+  "description": "Saves your AI chats from the browser into Pebbles on this PC. Nothing is sent to the internet.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA71SLzvit11GFjqzmzDwVg1np+QXP6tUa7vnbQ8yTOYnlRc6DbdX3EbnOkwXaiubpPyRkhqzzLHkVNRDygJNgdhyD0pgAVhy8244+YPLKb8DY+yrDfoKDqDG6eslghVgUSZeIJWePjPQIoQflJvaykpWbx/xjLv00ea7pbQvR488MvxR3enzrrSekg6moe9vgxHUUiHUtJVcdpedMrXYT0W+tsVZ9fD7HhnWicYD6RpXrq+agIgUW8IKl4LlVxE9e5f0MPf4ZfYObC68rwMmr8le4w/es/BsnCdmFUli0TVJZSB81eK7+E1uHtbJlBGZG8bjx0GTyAj01Q1i7XqFkJQIDAQAB",
+  "minimum_chrome_version": "110",
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "scripting"
+  ],
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Pebbles",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "48": "icons/48.png"
+    }
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://aistudio.google.com/*",
+        "https://chat.deepseek.com/*",
+        "https://www.perplexity.ai/*",
+        "https://grok.com/*",
+        "https://copilot.microsoft.com/*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://claude.ai/*",
+    "https://gemini.google.com/*",
+    "https://aistudio.google.com/*",
+    "https://chat.deepseek.com/*",
+    "https://www.perplexity.ai/*",
+    "https://grok.com/*",
+    "https://copilot.microsoft.com/*"
+  ]
+}

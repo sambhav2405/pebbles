@@ -28,14 +28,16 @@ You both need Pebbles and a free GitHub account. Nothing else.
 
 If your friend calls the project something else, they choose it under Project before pressing Sync now. After the first Sync now, Pebbles keeps both sides in sync by itself, about once a minute, while it is open or minimized. New chats in that project are sent too; untick this if you want to choose each time. Settings, This app, Start with Windows keeps it running.
 
-Pebbles shares chats, not code. Your code goes through Git as usual. If this PC knows several GitHub accounts, Pebbles asks which one to use.
+Team shares chats. Your code has its own button: open the project under Projects and press Code on GitHub. Pebbles makes a private repository if there is none, and can save and get by itself. Keys, very large files and folders like node_modules stay on your PC.
+
+For messages that arrive at once, one of you opens Settings, Accounts and presses Connect Cloudflare. Your browser opens, sign in and press Authorize. It is free, and the others need no Cloudflare account. Without it, everything goes through GitHub a little slower. If this PC knows several GitHub accounts, Pebbles asks which one to use.
 
 If the code or a teammate's PC falls into the wrong hands, press Make a new code under More options, then Sync now, and send the new code. What was already copied cannot be taken back. Everybody in the team needs Pebbles 2.9 or newer.
 
 Your friend's AI can now answer "What did you change in login, and why?" from your chats. Pebbles shares chats, on a separate branch named `pebbles-sync`. Your code still goes through Git as usual, with your own branches.
 
 ## 4. Your GitHub and LinkedIn
-Open Settings, GitHub and LinkedIn.
+Open Settings, Accounts.
 - **GitHub:** press Connect GitHub. You see all your repositories and what each public one is missing. New repository makes one (private unless you change it) and can invite a teammate. Use for Team puts a private repository into the Team page.
 - **LinkedIn:** LinkedIn does not let apps read your old posts, so press Ask LinkedIn for it, request the larger archive, and open the .zip here when it arrives.
 - **Improve both profiles:** press Copy review for my AI and paste it into any AI. A connected AI app can also do it if you ask: "Use Pebbles and review my public profiles." Pebbles never posts anything.
@@ -44,10 +46,12 @@ Open Settings, GitHub and LinkedIn.
 Open About you, Write a text. Choose how many words (or type any number), the style, where it will be used and the language, then press Write it. The local AI you chose in Settings writes it, on your PC. Otherwise press Copy the request and paste it into any AI. Read it before you publish it.
 
 ## 6. Find chats by meaning
-Settings, Local AI, Search by meaning, Get it. It downloads 123 MB once, then learns your chats in the background, which can take several minutes.
+Settings, Local AI, Search by meaning, Get it. It downloads 123 MB once, then learns your chats in the background, which can take half an hour the first time. You can keep working, and it goes on where it was.
 
 ## 7. Ask your own chats
-Settings, Local AI shows which free model fits this PC. Press Get it, then Read new chats now. It reads on the graphics card, or more slowly on the processor if there is none. Then open Ask and type a question, like "When is my exam?". About you shows what it has learned from all your chats.
+The quick way: open Ask and press Set up answers. It gets the search model and the free AI that fits this PC, once. The single steps are below.
+
+Settings, Local AI shows which free model fits this PC. Press Get it, then Read new chats now. It reads on the graphics card, or more slowly on the processor if there is none. To see how much of each AI app is there and from when, press What Pebbles has on the Ask page. Then open Ask and type a question, like "When is my exam?". About you shows what it has learned from all your chats.
 
 ## Good to know
 - Public repositories are refused.

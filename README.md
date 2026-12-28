@@ -1,27 +1,33 @@
 # Pebbles
 
-One private memory for all your AI apps, on your own Windows PC.
+Find an old ChatGPT answer in Hindi, pick up a Codex task in Claude Code, or check which Git branch an agent is about to edit. Pebbles keeps the searchable history on your Windows PC.
+
+[Build and test](CONTRIBUTING.md) · [Import phone chats](docs/phone.md) · [Why I built Pebbles](docs/launch.md) · [Privacy](PRIVACY.md)
+
+**Source snapshot 2.23.14** with a Journey counting fix. The installer below may be an earlier release. Check the release tag before comparing behavior.
 
 Pebbles reads the chats that Claude Code, Codex, Antigravity and the ChatGPT app already save on your PC. You can search them all in one place, and any AI app that supports MCP can look up what you did before. Search forgives wrong spelling, a missing space, and Hindi letters for an English name. Switch AI apps without explaining yourself again.
 
-Chats on the ChatGPT, Claude and Gemini websites can be added too: Settings, Bring chats from websites. Press Get my data, ask the service for your file, and download it. Pebbles adds it by itself. After that, the Pebbles extension for Chrome, Edge and Brave keeps new chats coming in, so you need no second export.
+Chats on the ChatGPT, Claude and Gemini websites can be added too: Settings, Bring chats from websites. Press Get my data, ask the service for your file, and download it. Pebbles adds it by itself. The optional browser extension collects supported conversations you open in that browser. Chats seen only in a phone app need another export.
 
 ![Searching all chats](docs/search.png)
 
 ## Install
 
 1. Download [Pebbles-Setup.exe](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Setup.exe) and open it. It needs no administrator rights.
-2. Windows may show "Windows protected your PC", because the app is not signed yet. Choose More info, then Run anyway. [SHA256SUMS.txt](https://github.com/sambhav2405/pebbles/releases/latest/download/SHA256SUMS.txt) lets you check the file first.
+2. Windows may flag an unsigned installer. Keep system protections enabled and build from source if the download is blocked. [SHA256SUMS.txt](https://github.com/sambhav2405/pebbles/releases/latest/download/SHA256SUMS.txt) lets you check the file first.
 3. In Pebbles, open Settings and press Connect next to your AI app. Restart that app and ask: "Use Pebbles. What was I working on?"
 
 Windows 10 (1809) or newer, 64-bit. The full guide is in [START HERE.md](<START HERE.md>).
 
 ## What it does
 
-- **Ask** your own chats anything in English, Hindi or Hinglish. The local AI first works out what you mean, joins the chats that fit, weighs what disagrees and names the chats it used. It also answers general questions and says when an answer is not from your chats.
+- **Ask** your own chats anything in English, Hindi or Hinglish. The local AI joins the chats that fit, weighs what disagrees and names the chats it used. It also answers general questions and says when an answer is not from your chats.
 - **Projects and topics:** chats without a project get a topic such as Study and exams, Java help or Images and video. The local AI checks the ones that words alone cannot place. A chat you moved stays where you put it.
 - **About you:** the local AI joins what it learned from all your chats into one dated profile, sorted by study, work and project.
 - **Search** every chat, in English, Hindi and other languages.
+- **One button to start:** Set up answers on the Ask page gets everything Ask needs for this PC. Without a graphics card a smaller model answers on the processor, more slowly.
+- **What Pebbles has:** the Ask page shows for each AI app how many chats are there, from which day to which day, and which months are empty. Questions like "how old are my Gemini chats" or "which coding language do I use" are counted, not guessed.
 - **Search by meaning** (optional): finds chats about the same thing even when the words differ. A free model of 123 MB is downloaded once and runs on your PC. It knows English, Hindi and many other languages, but Hindi written in English letters only a little.
 - **Continue a chat** in Claude Code, Codex or on its website with one click, or copy what another AI needs to carry on.
 - **Commits:** a chat shows the Git commits made during it, and an AI app can ask which chat led to a commit.
@@ -35,6 +41,8 @@ Windows 10 (1809) or newer, 64-bit. The full guide is in [START HERE.md](<START 
 - **Task and result without AI:** each chat shows what you asked for and how it ended, taken from its own words.
 - **Vault:** keys and passwords that Pebbles recognises are taken out of the text and kept encrypted, behind your Windows PIN, face or fingerprint. AI apps cannot read it.
 - **Team:** share a project's AI chats with a friend, even if one uses Claude and the other Antigravity. Press New project, write its name and your friend's GitHub name, and send them the invitation. Pebbles makes a private GitHub repository for each project, and new chats come and go by themselves. You can also send one single chat or a message, see how many chats came from which AI app, and open each one to read the chat, the files the AI changed and how it thought. Everything is encrypted before it reaches GitHub. Your AI apps can ask Pebbles what your team did just now.
+- **Live teams, if you like:** connect a free Cloudflare account once, and messages and new chats reach your friends at once, even if your PC is off later. They need no Cloudflare account.
+- **Code on GitHub:** save a project, get what your team sent, look back and change branches with one press, or let Pebbles do it by itself.
 - **Accounts:** see what your public GitHub repositories are missing, create private ones, and read your LinkedIn data file.
 
 ![Sharing one project with a teammate](docs/team.png)
@@ -51,6 +59,6 @@ There is no Pebbles server, account or tracking. A connected AI app sends what i
 
 ## Licence
 
-Pebbles is free to use, at home and at work. It is not open source: you may not sell it, change it or publish it as your own. See the [licence](LICENSE). Copyright (c) 2026 Sambhav Jain.
+Copyright 2026 Sambhav Jain. Source in this revision is available under the [Apache License 2.0](LICENSE). Earlier downloads retain their accompanying terms. Third-party components keep their own licenses.
 
 The download also contains software by other people, see [THIRD-PARTY.md](THIRD-PARTY.md). Found a problem? [Open an issue](https://github.com/sambhav2405/pebbles/issues), without private chats or keys.
