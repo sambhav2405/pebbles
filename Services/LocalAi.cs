@@ -133,7 +133,7 @@ public sealed class LocalAi : IDisposable
         try
         {
             if (!File.Exists(Path.Combine(Environment.SystemDirectory, "nvcuda.dll"))) return 0; using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(Cards); int best = 0;
-            foreach (var n in k?.GetSubKeyNames().Where(n => n.Length == 4) ?? Array.Empty<string>()) try { using var s = k!.OpenSubKey(n); if ((s?.GetValue("ProviderName") as string)?.Contains("NVIDIA") == true && s.GetValue("DriverVersion") is string v && v.Replace(".", "") is { Length: > 5 } d && int.TryParse(d[^5..], out var x)) best = Math.Max(best, x); } catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException) { }
+            foreach (var n in k?.GetSubKeyNames().Where(n => n.Length == 4) ?? Array.Empty<string>()) try { using var s = k!.OpenSubKey(n); if ((s?.GetValue("ProviderName") as string)?.Contains("NVIDIA") == true && s?.GetValue("DriverVersion") is string v && v.Replace(".", "") is { Length: > 5 } d && int.TryParse(d[^5..], out var x)) best = Math.Max(best, x); } catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException) { }
             return best;
         }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return 0; }

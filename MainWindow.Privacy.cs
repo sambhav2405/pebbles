@@ -26,7 +26,7 @@ public partial class MainWindow
     // ---- the Windows PIN ----
     private DateTime _shown = DateTime.MinValue;
     /// <summary>Asks for the Windows PIN, face or fingerprint. One answer counts for five minutes on this page.</summary>
-    private async Task<bool> Owner(string why)
+    private async Task<bool> VerifyOwner(string why)
     {
         if (DateTime.Now - _shown < TimeSpan.FromMinutes(5)) return true;
         if (await UserConsentVerifier.CheckAvailabilityAsync() != UserConsentVerifierAvailability.Available) { Say("Set a Windows PIN first. Windows Settings opens on the right page."); Process.Start(new ProcessStartInfo("ms-settings:signinoptions") { UseShellExecute = true }); return false; }
@@ -47,7 +47,7 @@ public partial class MainWindow
         var box = (CheckBox)s; var row = (AccessRow)box.DataContext; var part = (string)box.Tag; bool on = box.IsChecked == true;
         try
         {
-            if (on && !await Owner($"Let {row.App} read your {part} part")) { box.IsChecked = false; return; } // closing needs no PIN, opening does
+            if (on && !await VerifyOwner($"Let {row.App} read your {part} part")) { box.IsChecked = false; return; } // closing needs no PIN, opening does
             var p = Access.Of(row.App); if (on) p.Add(part); else p.Remove(part); Access.Set(row.App, p); Say(on ? $"{row.App} may read {part} now" : $"{row.App} can no longer read {part}"); LoadPrivacy();
         }
         catch (Exception x) { Log.Write(x); box.IsChecked = !on; Say(x.Message); }
@@ -70,14 +70,14 @@ public partial class MainWindow
         if (_parting || _open is not { } c || PartBox.SelectedIndex < 0) return; var to = new[] { Sections.Technical, Sections.Professional, Sections.Study, Sections.Personal, Sections.Unsure }[PartBox.SelectedIndex];
         try
         {
-            if (to != Sections.Personal && _b.Messages(c.Id).Any(m => m.Text == Sections.Locked) && !await Owner("Unlock this chat")) { ShowPart(c); return; }
+            if (to != Sections.Personal && _b.Messages(c.Id).Any(m => m.Text == Sections.Locked) && !await VerifyOwner("Unlock this chat")) { ShowPart(c); return; }
             await Task.Run(() => Sections.Set(_b, c.Id, to)); Say(to == Sections.Personal ? "This chat is personal and locked now" : $"This chat is {(to == Sections.Unsure ? "not clear" : to)} now"); await Find(true); if (_open == c && _b.Get(c.Id) is { } now) Read(now);
         }
         catch (Exception x) { Log.Write(x); Say(x.Message); }
     }
     private async void UnlockChat_Click(object s, RoutedEventArgs e)
     {
-        if (_open is not { } c || !await Owner("Read this personal chat")) return;
+        if (_open is not { } c || !await VerifyOwner("Read this personal chat")) return;
         try { var v = _b.For(Sections.All); var (m, t) = await Task.Run(() => (v.Messages(c.Id), v.Get(c.Id)?.Title)); if (_open != c) return; Messages.ItemsSource = m; ReadTitle.Text = t ?? c.Title; UnlockChat.Visibility = Visibility.Collapsed; } catch (Exception x) { Log.Write(x); Say(x.Message); }
     }
 

@@ -4,7 +4,7 @@ Find an old ChatGPT answer in Hindi, pick up a Codex task in Claude Code, or che
 
 [Build and test](CONTRIBUTING.md) · [Import phone chats](docs/phone.md) · [Why I built Pebbles](docs/launch.md) · [Privacy](PRIVACY.md)
 
-**Source snapshot 2.23.14** with a Journey counting fix. The installer below may be an earlier release. Check the release tag before comparing behavior.
+**Source snapshot 2.24.0** includes [encrypted Android USB transfer](docs/phone.md), optional private web imports and compact find_evidence results. LAN sync is disabled. The installer below may be an earlier release. Check the release tag before comparing behavior.
 
 Pebbles reads the chats that Claude Code, Codex, Antigravity and the ChatGPT app already save on your PC. You can search them all in one place, and any AI app that supports MCP can look up what you did before. Search forgives wrong spelling, a missing space, and Hindi letters for an English name. Switch AI apps without explaining yourself again.
 

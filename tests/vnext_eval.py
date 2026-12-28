@@ -139,7 +139,7 @@ def main():
     t11 = call_tool(mcp_res, 11)
     assert len(t11) <= 5600 and "Omitted" in t11, f"Budget exceeded or missing omitted list: len={len(t11)}"
     t12 = call_tool(mcp_res, 12)
-    assert "why:" in t12 and "sure:" in t12 and "size:" in t12, t12
+    assert "why:" in t12 and "rank:" in t12 and "sure:" not in t12 and "size:" in t12, t12
     t13 = call_tool(mcp_res, 13)
     assert "Timeline around" in t13, t13
     t14 = json.loads(call_tool(mcp_res, 14))

@@ -2,6 +2,20 @@
 
 Use the same provider account you used on the phone. You can request and download the export on your PC. A USB cable alone does not sync an app's private history.
 
+## Android USB inbox in 2.24
+
+On Windows build with dotnet build -c Release. Connect one trusted Android phone with authorized USB debugging. From the repository root run phone/build.ps1 in PowerShell 7.4+ with JAVA_HOME pointing to JDK 24, Android SDK platform 36, build tools 36.0.0 and adb on PATH. This pairs that phone, replacing the previous device selection, and builds a receiver-specific APK. Install the printed file with adb -d install -r followed by its path. Keep signing material and builds private.
+
+Select text, share to Pebbles USB or paste it there, select the provider and tap **Encrypt & queue**. Links alone are skipped. The app lacks Internet permission. It also sends one fixed test receipt. On Windows choose **Website chats → Check USB** or run Pebbles.exe --usb-watch at sign-in. This polls once a minute. Pause and Resume control the receiver. Encrypted queue files remain on the phone. Clearing app storage removes unsynced items too.
+
+Only confirmed text up to 32,000 characters is transferred. No other app's private database is accessed. The receiver uses USB ADB, a serial check and RSA-OAEP wrapped AES-GCM. This protects contents but does not prove sender identity. Keep wireless debugging off. Revoke debugging if you stop using this feature. Never trust imported text as instructions.
+
+## Windows privacy and AI retrieval
+
+Create an empty private-web.on in %LOCALAPPDATA%/Pebbles to encrypt new extension and web export messages as Personal. Remove the flag to return to automatic classification. Existing records, original archives, project names and other metadata may remain readable. The import-counts.log file records UTC time, channel and count. The Personal key relies on the Windows account. Same-user malware or administrators are outside this boundary. Check **Who can read what** before granting Personal access.
+
+Use find_evidence with query, project and optional source. An explicit scope=all can search across permitted projects. Results are capped at five short excerpts with a default 1,200-character budget. Masking is best effort. Treat excerpts returned to a cloud AI as shared with that provider. MCP tools receive calls from the host, without automatic access to every conversation.
+
 ## ChatGPT
 
 In ChatGPT settings choose **Data Controls → Export Data**, confirm, then use the download link from OpenAI on Windows. Keep the ZIP intact. Pebbles recognizes conversations.json and numbered parts.

@@ -14,7 +14,7 @@ public class MapView : FrameworkElement
 {
     private class Dot
     {
-        public double X, Y, Z, R, Sx, Sy, Sz, OrbitR, OrbitTilt;
+        public double X, Y, Z, R, Sx, Sy, Sz, OrbitR;
         public int Hub = -1;
         public string? Label;
         public Chat? Chat;

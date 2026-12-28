@@ -118,20 +118,31 @@ public partial class Importer
         return new(jobs.Count, msgs, keys, problems);
     }
 
-    private static int Save(SqliteConnection c, SqliteTransaction t, Parsed p, HashSet<string> touched)
+    private static int Save(SqliteConnection c, SqliteTransaction t, Parsed p, HashSet<string> touched, bool protect = false)
     {
         var id = AppPaths.Hash(p.Source + "/" + p.Job.Session, 10); int n = 0;
         int X(string sql, params (string, object?)[] a) { using var q = Brain.Cmd(c, sql, a); q.Transaction = t; return q.ExecuteNonQuery(); }
         if (p.Job.Kind == "note") X("DELETE FROM msgs WHERE chat=$i", ("$i", id));
         if (p.Job.Kind == "agdoc") X("DELETE FROM msgs WHERE k=$k", ("$k", p.Msgs[0].Key));
         foreach (var m in p.Msgs)
-            n += X("INSERT OR IGNORE INTO msgs(chat,role,ts,text,k) VALUES($i,$r,$t,$x,$k)", ("$i", id), ("$r", m.Role), ("$t", Brain.D(m.Ts)), ("$x", m.Text), ("$k", m.Key)) > 0 ? 1 : 0;
+        {
+            if (X("INSERT OR IGNORE INTO msgs(chat,role,ts,text,k) VALUES($i,$r,$t,$x,$k)", ("$i", id), ("$r", m.Role), ("$t", Brain.D(m.Ts)), ("$x", protect ? Sections.Locked : m.Text), ("$k", m.Key)) == 0) continue;
+            n++;
+            if (!protect) continue;
+            X("INSERT OR REPLACE INTO sec SELECT id,chat,'personal','user' FROM msgs WHERE k=$k", ("$k",m.Key));
+            X("INSERT OR REPLACE INTO sealed VALUES($k,$i,$b)", ("$k",m.Key), ("$i",id), ("$b",Sections.Shut(m.Text)));
+        }
         foreach (var r in p.Repos) X("INSERT OR IGNORE INTO repos VALUES($i,$r)", ("$i", id), ("$r", r));
         Steps.Save(c, t, id, p.Steps);
         if (n > 0 || p.Title != "")
         {
             X("INSERT OR IGNORE INTO chats(id,source,session,title,project,cwd,started,updated) VALUES($i,$s,$e,'','Unsorted','','','')", ("$i", id), ("$s", p.Source), ("$e", p.Job.Session));
-            if (p.Title != "") X("UPDATE chats SET title=$t WHERE id=$i", ("$i", id), ("$t", p.Title));
+            if (protect)
+            {
+                if (p.Title != "") X("INSERT OR REPLACE INTO sealed VALUES('title/'||$i,$i,$b)", ("$i",id), ("$b",Sections.Shut(p.Title)));
+                X("UPDATE chats SET title=$t WHERE id=$i AND title IN ('',$l)", ("$i",id), ("$t",Sections.LockedTitle), ("$l",Sections.LockedTitle));
+            }
+            else if (p.Title != "") X("UPDATE chats SET title=$t WHERE id=$i", ("$i", id), ("$t", p.Title));
             if (p.Cwd != "") X("UPDATE chats SET cwd=$c WHERE id=$i AND cwd=''", ("$i", id), ("$c", p.Cwd));
             touched.Add(id);
         }

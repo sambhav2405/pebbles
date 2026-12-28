@@ -80,7 +80,7 @@ print(f'{c} {m}')
 }
 
 # 5. Stop only Pebbles, copy old app as rollback, install new files
-Get-Process Pebbles -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process Pebbles -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $curExe } | Stop-Process -Force
 Start-Sleep -Milliseconds 600
 
 $rollbackDir = Join-Path $env:TEMP ("pebbles_prev_" + (Get-Date -Format "yyyyMMdd_HHmmss"))
@@ -127,8 +127,7 @@ print(f'{c} {m}')
 catch {
     Write-Warning "Install failed: $_. Restoring previous app..."
     if (Test-Path $rollbackDir) {
-        Remove-Item $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
-        Copy-Item $rollbackDir $InstallDir -Recurse -Force
+        Get-ChildItem -LiteralPath $rollbackDir | Copy-Item -Destination $InstallDir -Recurse -Force
     }
     exit 6
 }

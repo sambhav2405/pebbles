@@ -14,7 +14,7 @@ jobs:
       matrix:
         suites:
           - web browser privacy accounts
-          - guard vault journey luna vnext_eval
+          - guard vault journey luna vnext_eval secure_inbox
           - invite teams two_people
           - code live
           - ask extras holdings strangers

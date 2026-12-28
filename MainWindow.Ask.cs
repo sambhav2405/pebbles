@@ -40,7 +40,7 @@ public partial class MainWindow
     }
     private async void AskOwn_Click(object s, RoutedEventArgs e)
     {
-        bool on = AskOwn.IsChecked == true; AskOwn.IsChecked = !on; if (on && !await Owner("Let your own questions use personal chats")) return;
+        bool on = AskOwn.IsChecked == true; AskOwn.IsChecked = !on; if (on && !await VerifyOwner("Let your own questions use personal chats")) return;
         Try(() => { var x = _b.Settings(); x.AskPersonal = on; _b.SaveSettings(x); AskOwn.IsChecked = on; Say(on ? "Your questions here now use personal chats too. AI apps still cannot see them." : "Personal chats stay out of your questions"); });
     }
     private void AskBox_Changed(object s, TextChangedEventArgs e) => Ahead();
@@ -238,7 +238,7 @@ public partial class MainWindow
         }
         catch (Exception e) { Log.Write(e); Say(e.Message); }
     }
-    private async void StoryUnlock_Click(object s, RoutedEventArgs e) { try { if (!_storyOpen && !await Owner("Show what is personal")) return; _storyOpen = !_storyOpen; ShowStory(); } catch (Exception x) { Log.Write(x); Say(x.Message); } }
+    private async void StoryUnlock_Click(object s, RoutedEventArgs e) { try { if (!_storyOpen && !await VerifyOwner("Show what is personal")) return; _storyOpen = !_storyOpen; ShowStory(); } catch (Exception x) { Log.Write(x); Say(x.Message); } }
     private void Story_Click(object s, RoutedEventArgs e) { if (_story != null) { _story.Cancel(); Try(() => new Story(_b).Halted = true); } else _ = BuildStory(true); }
     private bool _resumed;
     /// <summary>Goes on where it was when Pebbles was closed.</summary>

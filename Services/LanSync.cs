@@ -78,27 +78,18 @@ public sealed class LanSync : IDisposable
     public void Start(string name, string project, string roomCode, int listenPort = 0)
     {
         Stop();
+        if (!AppPaths.IsTest) throw new InvalidOperationException("LAN disabled. Use encrypted USB transfer.");
         _key = DeriveKey(roomCode);
         _roomHash = RoomHash(roomCode);
-        _name = string.IsNullOrWhiteSpace(name) ? Environment.UserName : name.Trim();
+        _name = name.Trim();
         _project = project.Trim();
-        _peers.Clear();
         _cts = new CancellationTokenSource();
-
-        _tcp = new TcpListener(IPAddress.Any, listenPort);
+        _tcp = new TcpListener(IPAddress.Loopback, listenPort);
         _tcp.Start();
         _port = ((IPEndPoint)_tcp.LocalEndpoint).Port;
-
-        _udp = new UdpClient();
-        _udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-        _udp.Client.Bind(new IPEndPoint(IPAddress.Any, DiscoveryPort));
-        _udp.EnableBroadcast = true;
-
         Running = true;
-        var ct = _cts.Token;
-        _ = Task.Run(() => AcceptLoop(ct), ct);
-        _ = Task.Run(() => DiscoveryListenLoop(ct), ct);
-        _ = Task.Run(() => DiscoveryBeaconLoop(ct), ct);
+        var token = _cts.Token;
+        _ = Task.Run(() => AcceptLoop(token));
         Changed?.Invoke();
     }
 

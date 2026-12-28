@@ -110,8 +110,8 @@ public class Meaning : IDisposable
             for (int i = 0; i < l.Count;)
             {
                 // what was asked and how it ended; the AI's steps in between say little and would take long
-                var ask = l[i].Ai ? default : l[i]; if (!l[i].Ai) i++; (long Id, bool Ai, string Text) end = default; while (i < l.Count && l[i].Ai) end = l[i++];
-                if (ask.Id != 0 && ask.Text == Sections.Locked) continue; if (end.Text == Sections.Locked) end = default; var about = ask.Id == 0 ? "" : Brain.First(ask.Text, 160);
+                var ask = l[i].Ai ? (Id:0L,Ai:false,Text:string.Empty) : l[i]; if (!l[i].Ai) i++; (long Id, bool Ai, string Text) end = (0L,false,string.Empty); while (i < l.Count && l[i].Ai) end = l[i++];
+                if (ask.Id != 0 && ask.Text == Sections.Locked) continue; if (end.Text == Sections.Locked) end = (0L,false,string.Empty); var about = ask.Id == 0 ? "" : Brain.First(ask.Text, 160);
                 if (ask.Id > 0 && ask.Text.Length < 260 && end.Id != 0) { made.Add((ask.Id, 0, $"{head}\n{ask.Text}\n{(end.Text.Length > 500 ? end.Text[..500] : end.Text)}")); if (end.Text.Length < 500) continue; }
                 else if (ask.Id > 0) foreach (var (at, x) in Pieces(ask.Text.Length > 2400 ? ask.Text[..2400] : ask.Text)) made.Add((ask.Id, at, $"{head}\n{x}"));
                 if (end.Id != 0) foreach (var (at, x) in Pieces(end.Text.Length > 3200 ? end.Text[..3200] : end.Text)) made.Add((end.Id, at, $"{head}\n{about}\n{x}"));

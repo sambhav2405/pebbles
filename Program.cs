@@ -30,6 +30,12 @@ public static class Program
             var b = new Brain();
             switch (a[0])
             {
+                case "--test-usb" when AppPaths.IsTest: UsbInbox.Verify(b); o.WriteLine("PASS USB integrity, deduplication, personal scope, sealed record, log"); return 0;
+                case "--usb-pair": UsbInbox.Pair(a[1],a[2]); o.WriteLine("Paired USB receiver"); return 0;
+                case "--usb-import": o.WriteLine(UsbInbox.Poll(b)); return 0;
+                case "--usb-watch": UsbInbox.Watch(b); return 0;
+                case "--usb-pause": UsbInbox.Pause(true); return 0;
+                case "--usb-resume": UsbInbox.Pause(false); return 0;
                 case "--import": var r = new Importer(b).Run(); if (r == null) { o.WriteLine("busy"); return 2; } o.WriteLine($"files {r.Files} messages {r.NewMessages} keys {r.NewKeys} problems {r.Problems.Count}"); foreach (var p in r.Problems.Take(10)) o.WriteLine("  " + p); return 0;
                 case "--sort": using (var c = b.Open()) new ProjectSorter(b).Run(c); o.WriteLine("sorted"); return 0;
                 case "--sync": var s = new TeamSync(b).Sync(); o.WriteLine($"sent {s.Sent} received {s.Received} people {string.Join(",", s.People)}{(s.Elsewhere.Count > 0 ? " elsewhere " + string.Join(", ", s.Elsewhere) : "")}"); return 0;

@@ -50,7 +50,7 @@ public partial class Importer
                 t ??= c.BeginTransaction(); // many chats in one go: far fewer writes to the disk
                 // the export is exact, so it replaces the copy taken from the ChatGPT app
                 if (p.Source == "ChatGPT") { using var x = Brain.Cmd(c, "DELETE FROM msgs WHERE chat=$i AND k LIKE 'gpa/%'", ("$i", AppPaths.Hash("ChatGPT/" + p.Job.Session, 10))); x.Transaction = t; x.ExecuteNonQuery(); }
-                msgs += Save(c, t, p, touched); var twin = AppPaths.Hash(p.Source + "/" + p.Job.Session, 10);
+                msgs += Save(c, t, p, touched, File.Exists(AppPaths.File("private-web.on"))); var twin = AppPaths.Hash(p.Source + "/" + p.Job.Session, 10);
                 // the same message may already be here from the browser extension
                 foreach (var m in p.Msgs) { var k = ExtKey(p.Source, p.Job.Session, m.Role, m.Text); foreach (var sql in new[] { "DELETE FROM sec WHERE m IN (SELECT id FROM msgs WHERE k=$k)", "DELETE FROM sealed WHERE k=$k", "DELETE FROM msgs WHERE k=$k" }) { using var x = Brain.Cmd(c, sql, ("$k", k)); x.Transaction = t; x.ExecuteNonQuery(); } } touched.Add(twin);
                 if (++chats % 200 == 0) { t.Commit(); t.Dispose(); t = null; } source = p.Source;
@@ -64,6 +64,7 @@ public partial class Importer
             t?.Commit(); t?.Dispose();
             if (chats == 0) throw new InvalidDataException("The file holds no chats that Pebbles can read.");
             Finish(c, touched); new ProjectSorter(_b).Run(c, touched); Sections.Update(_b, c); Words.Update(c); Remember(c, path); NoteExport(path, source, chats, one ? new FileInfo(path).Length : entries.Sum(e => e.CompressedLength));
+            UsbInbox.Audit("Export " + source, msgs);
             return new(source, chats, msgs, keys);
         }
     }

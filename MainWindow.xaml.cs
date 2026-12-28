@@ -170,6 +170,19 @@ public partial class MainWindow : Window
         if (_open == null) return; var sb = new StringBuilder($"# {_open.Title}\n\n"); foreach (var m in _b.Messages(_open.Id)) sb.Append($"## {(m.Role == "user" ? "User" : m.Role == "note" ? "Note" : "AI")}\n{m.Text}\n\n"); Copy(sb.ToString(), "Chat copied");
     }
     private void Copy(string t, string say) => Try(() => { Clipboard.SetDataObject(t, true); Say(say); });
+    private async void CheckUsb_Click(object s, RoutedEventArgs e)
+    {
+        PhoneStatus.Text = "Checking USB…";
+        try { PhoneStatus.Text = await Task.Run(() => UsbInbox.Poll(_b)); LoadProjects(); await Find(); }
+        catch (Exception error) { Log.Write(error); PhoneStatus.Text = "USB import unavailable"; }
+    }
+    private void PauseUsb_Click(object s, RoutedEventArgs e) => Try(() => { UsbInbox.Pause(true); PhoneStatus.Text = "USB import paused"; });
+    private void ResumeUsb_Click(object s, RoutedEventArgs e) => Try(() => { UsbInbox.Pause(false); PhoneStatus.Text = UsbInbox.Paired ? "Ready for paired USB phone" : "Pair a USB phone first"; });
+    private void ImportLog_Click(object s, RoutedEventArgs e) => Try(() =>
+    {
+        var path = AppPaths.File("import-counts.log");
+        PhoneStatus.Text = System.IO.File.Exists(path) ? string.Join(Environment.NewLine, System.IO.File.ReadLines(path).TakeLast(8)) : "No imports recorded yet.";
+    });
     private void Move_Click(object s, RoutedEventArgs e) { MoveName.ItemsSource = _b.Projects().Select(p => p.Name); MoveName.Text = _open?.Project ?? ""; MoveBox.Visibility = Visibility.Visible; MoveName.Focus(); }
     private void MoveSave_Click(object s, RoutedEventArgs e) => Try(() => { if (_open == null || MoveName.Text.Trim() == "") return; var to = MoveName.Text.Trim(); _b.MoveChat(_open.Id, to); using (var c = _b.Open()) ProjectHierarchy.SetThreadMetadata(c, _open.Id, to, "", "", "", "execution", 1.0, lockScope: true); Say($"Moved and locked to {to}"); MoveBox.Visibility = Visibility.Collapsed; LoadProjects(); _ = Find(); });
 

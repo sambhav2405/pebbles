@@ -99,9 +99,9 @@ public partial class Importer
             }
             // once the messages are known one by one, an earlier copy of the whole page is not needed
             if (!whole) foreach (var sql in new[] { "DELETE FROM sec WHERE m IN (SELECT id FROM msgs WHERE k=$k)", "DELETE FROM vecs WHERE m IN (SELECT id FROM msgs WHERE k=$k)", "DELETE FROM bits WHERE m IN (SELECT id FROM msgs WHERE k=$k)", "DELETE FROM sealed WHERE k=$k", "DELETE FROM msgs WHERE k=$k" }) { using var q = Brain.Cmd(c, sql, ("$k", $"ext/page/{source}/{id}")); q.Transaction = t; if (q.ExecuteNonQuery() > 0) touched.Add(chat); }
-            if (keep.Count > 0) { p.Msgs = keep; n = Save(c, t, p, touched); } t.Commit();
+            if (keep.Count > 0) { p.Msgs = keep; n = Save(c, t, p, touched, File.Exists(AppPaths.File("private-web.on"))); } t.Commit();
         }
-        if (touched.Count > 0) { Finish(c, touched); new ProjectSorter(_b).Run(c, touched); Sections.Update(_b, c); Words.Update(c); } return n;
+        if (touched.Count > 0) { Finish(c, touched); new ProjectSorter(_b).Run(c, touched); Sections.Update(_b, c); Words.Update(c); UsbInbox.Audit("Browser " + source, n); } return n;
     }
 }
 
