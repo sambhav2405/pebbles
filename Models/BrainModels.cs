@@ -144,6 +144,7 @@ public class AppSettings
     public string RefineKey { get; set; } = "Ctrl+Alt+P";
     /// <summary>Look once a day for a new version.</summary>
     public bool TellUpdates { get; set; } = true;
+    public bool AutoInstallUpdates { get; set; }
     public DateTime? UpdateAt { get; set; }
     /// <summary>The newest version found, and the one the user has put away.</summary>
     public string UpdateNew { get; set; } = "";

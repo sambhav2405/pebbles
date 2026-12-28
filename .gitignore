@@ -16,3 +16,11 @@ __pycache__/
 conversations*.json
 .wrangler/
 *.log
+
+*.pbu
+*.pbc
+*.dpapi
+*.p12
+*.jks
+receiver.der
+phone_pub.der

@@ -287,6 +287,11 @@ public final class Inbox extends Activity {
             toggleGuide(guideOverlay.getVisibility() != View.VISIBLE);
         });
         topBar.addView(guidePill);
+        Button pair = new Button(this);
+        pair.setAllCaps(false);
+        pair.setText("Pair PC");
+        pair.setOnClickListener(v -> confirmReceiver());
+        topBar.addView(pair);
 
         queuePill = label("Q: 0", 12, C_ACCENT_DEEP, true);
         queuePill.setTypeface(fMono);
@@ -378,14 +383,8 @@ public final class Inbox extends Activity {
         });
         root.requestApplyInsets();
 
-        try {
-            if (!getPreferences(0).getBoolean("tested", false)) {
-                CryptoBox.queue(this, "PairCheck", "PairCheck");
-                getPreferences(0).edit().putBoolean("tested", true).apply();
-            }
-        } catch (Exception ignored) {
-            shareStatus.setText("Key Missing · Rebuild");
-            shareStatus.setTextColor(C_DANGER);
+        if (!new File(getFilesDir(), "receiver.der").isFile()) {
+            shareStatus.setText("Pair your Windows PC first");
         }
 
         // Handle incoming Android Share / Process Text intent -> jump to Share tab
@@ -474,7 +473,7 @@ public final class Inbox extends Activity {
         headRow.addView(globalSwitch.track);
         statusCard.addView(headRow);
 
-        autoCountText = label("0 captured · 0% idle", 12, C_MUTED, false);
+        autoCountText = label("0 captured", 12, C_MUTED, false);
         autoCountText.setTypeface(fMono);
         autoCountText.setPadding(0, px(6), 0, px(12));
         statusCard.addView(autoCountText);
@@ -1023,7 +1022,7 @@ public final class Inbox extends Activity {
         page.addView(headerCard);
 
         String[][] items = {
-            { "1 · Auto-Capture (0% Idle Battery)", "Tap Enable Service once in the Auto tab. New AI replies & scrolled old chats merge automatically across ChatGPT, Gemini, Claude, Perplexity, Copilot, Grok & Meta AI." },
+            { "1 · Auto-Capture", "Tap Enable Service once in the Auto tab. New AI replies & scrolled old chats merge automatically across ChatGPT, Gemini, Claude, Perplexity, Copilot, Grok & Meta AI." },
             { "2 · WhatsApp Meta AI Lock", "For WhatsApp / WA Business, Pebbles checks the top bar and captures ONLY when the header reads Meta AI. Personal friend and group chats are never read." },
             { "3 · Share Tab & Queue", "Select text in any app -> Share -> Pebbles (or paste manually), choose the AI source chip, and tap Encrypt & Queue. Q: N shows packets waiting for USB sync." },
             { "4 · Automatic USB Sync (45s)", "Plug phone into your Windows PC with USB debugging allowed. Pebbles Desktop pulls .pbu packets every 45s with RSA-3072 + AES-GCM (zero internet permission)." },
@@ -1166,6 +1165,37 @@ public final class Inbox extends Activity {
         loadLaptopChats();
     }
 
+    private void confirmReceiver() {
+        File external = getExternalFilesDir(null);
+        if (external == null) return;
+        File pending = new File(external, "pending_receiver.der");
+        try {
+            PublicKey receiver = CryptoBox.receiverKey(pending);
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Pair this Windows PC?")
+                .setMessage("Confirm only if you just clicked Pair Android on a Windows PC you trust.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Pair", (dialog, which) -> {
+                    android.util.AtomicFile stored = new android.util.AtomicFile(new File(getFilesDir(), "receiver.der"));
+                    FileOutputStream stream = null;
+                    try {
+                        stream = stored.startWrite();
+                        stream.write(receiver.getEncoded());
+                        stored.finishWrite(stream);
+                        stream = null;
+                        pending.delete();
+                        CryptoBox.queue(this, "PairCheck", "PairCheck");
+                        Toast.makeText(this, "Paired. Connect by USB to sync.", Toast.LENGTH_LONG).show();
+                    } catch (Exception failure) {
+                        if (stream != null) stored.failWrite(stream);
+                        Toast.makeText(this, "Could not complete pairing. Retry on Windows.", Toast.LENGTH_LONG).show();
+                    }
+                }).show();
+        } catch (Exception failure) {
+            Toast.makeText(this, "On Windows, open Settings, Website chats and choose Pair Android.", Toast.LENGTH_LONG).show();
+        }
+    }
+
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == REQ_AUTH && res == RESULT_OK) {
@@ -1211,7 +1241,7 @@ public final class Inbox extends Activity {
             autoBadge.setText(armed ? "Armed" : "Paused");
             autoBadge.setTextColor(armed ? C_ACCENT_DEEP : C_MUTED);
             autoBadge.setBackground(glassBg(armed ? C_PILL_BG : C_GLASS_ALT, C_BORDER, 10));
-            autoCountText.setText(count + " captured · 0% idle");
+            autoCountText.setText(count + " captured");
             autoSetupBtn.setText("Service Settings");
             autoSetupBtn.setTextColor(C_INK);
             autoSetupBtn.setBackground(clayBg(C_CLAY_WHITE, 0xFFF2F3FA, C_CLAY_SHADOW, 0xFFFFFFFF, 14));

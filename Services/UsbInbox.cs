@@ -57,15 +57,46 @@ internal static class UsbInbox
         if(p.ExitCode!=0)throw new IOException("USB unavailable");
         return output.Result.Trim();
     }
-    internal static void Pair(string adb,string destination)
+    private static string UsbSerial(string adb)
     {
         if(!Path.IsPathFullyQualified(adb) || !File.Exists(adb) || !Path.GetFileName(adb).Equals("adb.exe",StringComparison.OrdinalIgnoreCase))throw new IOException();
         string serial=Run(adb,"get-serialno");
         if(string.IsNullOrWhiteSpace(serial)||serial=="unknown"||serial.Contains(':'))throw new IOException("Connect the phone by USB cable with wireless debugging off.");
-        using var rsa=Receiver(true);
-        File.WriteAllBytes(destination,rsa.ExportSubjectPublicKeyInfo());
-        File.WriteAllText(Config,JsonSerializer.Serialize(new[]{adb,AppPaths.Hash(serial,32)}));
+        return serial;
     }
+    internal static void Pair(string adb, string destination)
+    {
+        string serial = UsbSerial(adb);
+        using var rsa = Receiver(true);
+        File.WriteAllBytes(destination, rsa.ExportSubjectPublicKeyInfo());
+        AppPaths.SafeWrite(Config, JsonSerializer.SerializeToUtf8Bytes(new[] { adb, AppPaths.Hash(serial, 32) }), false);
+    }
+
+    internal static void PairPhone(string adb)
+    {
+        if (!AppPaths.Locked("phone-pair", 100, () =>
+        {
+            var serial = UsbSerial(adb);
+            var receiverFile = AppPaths.File(Guid.NewGuid().ToString("N") + ".der");
+            var phoneKeyFile = AppPaths.File(Guid.NewGuid().ToString("N") + ".der");
+            try
+            {
+                Run(adb, "pull", Folder + "/phone_pub.der", phoneKeyFile);
+                if (new FileInfo(phoneKeyFile).Length is < 220 or > 1024) throw new InvalidDataException("Invalid phone key.");
+                byte[] key = File.ReadAllBytes(phoneKeyFile);
+                using var phone = RSA.Create();
+                phone.ImportSubjectPublicKeyInfo(key, out var read);
+                if (read != key.Length || phone.KeySize < 2048) throw new InvalidDataException("Invalid phone key.");
+                using var rsa = Receiver(true);
+                File.WriteAllBytes(receiverFile, rsa.ExportSubjectPublicKeyInfo());
+                if (UsbSerial(adb) != serial) throw new IOException("USB device changed.");
+                Run(adb, "push", receiverFile, Folder + "/pending_receiver.der");
+                AppPaths.SafeWrite(Config, JsonSerializer.SerializeToUtf8Bytes(new[] { adb, AppPaths.Hash(serial, 32), Convert.ToHexString(SHA256.HashData(key)) }), false);
+            }
+            finally { File.Delete(receiverFile); File.Delete(phoneKeyFile); }
+        })) throw new IOException("A pairing is already in progress.");
+    }
+
     internal static bool Accept(Brain brain,byte[] packet)
     {
         if(packet.Length is <413 or >160000)throw new InvalidDataException();
@@ -185,8 +216,11 @@ internal static class UsbInbox
             catch { return "Open Pebbles on phone once to pair phone viewer key"; }
             if (!File.Exists(tmpPub) || new FileInfo(tmpPub).Length is < 90 or > 4096) return "Phone key missing";
 
+            byte[] phoneKey = File.ReadAllBytes(tmpPub);
+            if (config.Length < 3 || Convert.ToHexString(SHA256.HashData(phoneKey)) != config[2])
+                return "Phone viewer key changed. Pair Android again.";
             using var phoneRsa = RSA.Create();
-            phoneRsa.ImportSubjectPublicKeyInfo(File.ReadAllBytes(tmpPub), out _);
+            phoneRsa.ImportSubjectPublicKeyInfo(phoneKey, out _);
 
             // Strictly non-Personal, scrubbed recent chats & project briefs only
             var safeBrain = brain.For(new[] { Sections.Technical, Sections.Professional, Sections.Study });

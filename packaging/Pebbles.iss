@@ -6,8 +6,8 @@
 AppId={{6E0B4C1D-2B7A-4B0E-9C39-7F1B5A6D2E10}
 AppName=Pebbles
 AppVersion={#Version}
-AppPublisher=Sambhav Jain
-AppCopyright=Copyright (c) 2026 Sambhav Jain
+AppPublisher=Pebbles contributors
+AppCopyright=Copyright (c) Pebbles contributors
 LicenseFile=..\LICENSE
 DefaultDirName={localappdata}\Programs\Pebbles
 DisableProgramGroupPage=yes

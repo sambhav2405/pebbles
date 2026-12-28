@@ -1,6 +1,6 @@
 # Pebbles User Guide
 
-Complete step-by-step manual for **Pebbles v2.29.0 (Windows)** and **Pebbles Companion v3.6 (Android)**.
+Setup and privacy guide for Pebbles on Windows and Android.
 
 > [!IMPORTANT]
 > **Privacy First:** Pebbles has no cloud account, no analytics, and no LAN listener. All local data lives in `%LOCALAPPDATA%\Pebbles` — **never upload or share this folder**.
@@ -63,7 +63,7 @@ Download your full history ZIP once and leave it in Windows `Downloads` (Pebbles
 
 ---
 
-## 4. Android Companion App (`v3.6` — Encrypted USB Only)
+## 4. Android Companion and encrypted USB
 
 Pebbles Android has **zero `INTERNET` permission** — nothing ever leaves your phone over Wi-Fi or mobile data.
 
@@ -74,7 +74,7 @@ Pebbles Android has **zero `INTERNET` permission** — nothing ever leaves your 
    powershell -ExecutionPolicy Bypass -File phone/build.ps1
    ```
    This embeds your PC's RSA public receiver key and installs the paired APK over authorized USB ADB.
-3. **Auto Tab (`0%` Idle CPU/Battery):** Tap **Enable Service** once to turn on `Pebbles Auto-Capture`. Toggle which AI apps are captured (`ChatGPT`, `Gemini`, `Claude`, `Perplexity`, `Copilot`, `Grok`, `Meta AI`). New replies and scrolled old chats merge automatically via **Scroll-Accumulation Merge**.
+3. **Auto Tab:** Tap **Enable Service** once to turn on `Pebbles Auto-Capture`. Toggle which AI apps are captured (`ChatGPT`, `Gemini`, `Claude`, `Perplexity`, `Copilot`, `Grok`, `Meta AI`). New replies and scrolled old chats merge automatically via **Scroll-Accumulation Merge**.
    - **WhatsApp Safety Rule:** Pebbles inspects the top bar (`r.top < 360`) and captures **only** when the chat header says `Meta AI`. All friend/family/group chats are ignored.
 4. **Share Tab:** Highlight text anywhere → **Share → Pebbles**, or paste text directly, choose the source chip, and tap **Encrypt & Queue**.
 5. **Automatic 45s USB Sync & Laptop Reader:** While plugged into your Windows PC with USB debugging enabled, Pebbles Desktop automatically pulls queued `.pbu` packets every **45 seconds** (`RSA-3072 OAEP + AES-256-GCM`) and optionally pushes recent non-Personal summaries back to your phone's **Laptop** tab (unlocked via device PIN/biometrics).
@@ -86,7 +86,7 @@ Pebbles Android has **zero `INTERNET` permission** — nothing ever leaves your 
 - **Who can read what (`Settings → Who can read what`):** Every chat is classified into `Technical`, `Professional`, `Study`, or `Personal`. Every new AI tool starts with **`Technical` only**. Granting `Personal` or `Contacts` prompts for your Windows Hello PIN / fingerprint.
 - **Per-Project Lock:** Block specific AI tools from reading sensitive projects even when a category is enabled.
 - **Vault (`Vault`):** Automatically extracts API keys, tokens, `.env`, `.pem`, `.key`, and credentials out of indexed text into DPAPI/Windows Hello protection. Connected AI tools **never** receive raw API secrets.
-- **Encrypted Team Sync (`Team`):** Collaborate on shared projects across different AI tools without cluttering GitHub: by default, **Single Hub Repo** keeps all shared groups inside **one** private `pebbles-teams` repository on **separate isolated encrypted branches** (`team/<hash>`), each protected by its own independent 140-bit `TeamCode` (`AES-256-GCM` + obfuscated filenames). Only people holding a branch's `TeamCode` can decrypt or read that branch's chats. Add optional Cloudflare Live Relay for instant offline-PC delivery. Local LAN discovery/server is permanently disabled.
+- **Encrypted Team Sync (`Team`):** Collaborate on shared projects across different AI tools without cluttering GitHub: the optional **Single Hub Repo** keeps all shared groups inside **one** private `pebbles-teams` repository on **separate encrypted branches** (`team/<hash>`), each protected by its own independent 140-bit `TeamCode` (`AES-256-GCM` + obfuscated filenames). GitHub access covers the whole repository. Each TeamCode controls decryption of that team’s chat content. The default creates a separate private repository per team. Add optional Cloudflare Live Relay for instant offline-PC delivery. Local LAN discovery/server is permanently disabled.
 
 ---
 
@@ -96,3 +96,10 @@ On unrooted stock Android, OS UID sandboxing, SELinux, and `allowBackup="false"`
 1. Keep **Auto-Capture** enabled (captures every new reply & scrolled chat automatically),
 2. Use the **Chrome/Edge extension** when chatting on desktop web (reads the full DOM with zero scrolling), and
 3. Drop a **one-time export `.zip`/`.txt`** into `Downloads` for older phone history.
+
+
+## GitHub updates
+
+In **Settings → This app**, turn on **Show GitHub release notifications** for an in-app banner and release notes when a newer stable release is available. Pebbles checks about once a day while open. **Check now** runs a manual check. This uses public release metadata and does not use a GitHub token.
+
+**Automatically install GitHub updates** is off by default and works with the Windows setup edition. Pebbles downloads the installer, checks its SHA-256 against the release manifest, and restarts after starting setup. Turning the toggle off cancels an automatic download in progress. Portable users can download the latest ZIP from the release page. Microsoft Store manages updates for its own edition.

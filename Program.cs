@@ -32,6 +32,7 @@ public static class Program
             {
                 case "--test-usb" when AppPaths.IsTest: UsbInbox.Verify(b); o.WriteLine("PASS USB integrity, deduplication, personal scope, sealed record, log"); return 0;
                 case "--usb-pair": UsbInbox.Pair(a[1],a[2]); o.WriteLine("Paired USB receiver"); return 0;
+                case "--usb-pair-phone": UsbInbox.PairPhone(a[1]); o.WriteLine("Confirm pairing on Android"); return 0;
                 case "--usb-import": o.WriteLine(UsbInbox.Poll(b)); return 0;
                 case "--usb-push": o.WriteLine(UsbInbox.PushChatsToPhone(b)); return 0;
                 case "--usb-watch": UsbInbox.Watch(b); return 0;
@@ -97,6 +98,14 @@ public static class Program
                     }
                 case "--story" when AppPaths.IsTest: if (a.Length > 1) o.WriteLine($"topics {new Story(b).Build(a[1], (_, _, _) => { }, () => true).GetAwaiter().GetResult()}"); foreach (var x in new Story(b).Lines(Sections.All.Where(x => x != Sections.Personal).ToList())) o.WriteLine($"{x.Part} | {x.Project} | {x.Topic} | {x.Day} | {x.Text}"); return 0;
                 case "--profile" when AppPaths.IsTest: o.WriteLine(b.Profile(a.Length > 1)); return 0;
+                case "--test-update-status" when AppPaths.IsTest:
+                    o.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        latest = Updates.Newer().GetAwaiter().GetResult(),
+                        autoInstall = b.Settings().AutoInstallUpdates,
+                        installer = Updates.CanInstall
+                    }));
+                    return 0;
                 case "--update-get" when AppPaths.IsTest: try { o.WriteLine(Updates.Get(a[1], _ => { }).GetAwaiter().GetResult()); } catch (UpdateProblem x) { o.WriteLine("no: " + x.Message); } return 0;
                 case "--newer" when AppPaths.IsTest: o.WriteLine(Updates.Newer().GetAwaiter().GetResult() ?? "none"); return 0;
                 case "--get-llm" when AppPaths.IsTest: Services.LocalAi.Download(Services.LocalAi.Models.FirstOrDefault(m => m.Id == a[1]), _ => { }, default, a[1] == "nvidia").GetAwaiter().GetResult(); o.WriteLine("ready"); return 0;

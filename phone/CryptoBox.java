@@ -28,7 +28,7 @@ final class CryptoBox {
     private static final int CHUNK_LIMIT = 30000;
 
     static boolean isGlobalAutoEnabled(Context ctx) {
-        return prefs(ctx).getBoolean(KEY_GLOBAL_AUTO, true);
+        return prefs(ctx).getBoolean(KEY_GLOBAL_AUTO, false);
     }
 
     static void setGlobalAutoEnabled(Context ctx, boolean on) {
@@ -98,31 +98,21 @@ final class CryptoBox {
         }
     }
 
-    private static PublicKey loadReceiverKey() throws Exception {
-        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-        ks.load(null);
-        String alias = "pebbles_local_queue_v1";
-        if (!ks.containsAlias(alias)) {
-            KeyPairGenerator kpg = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore");
-            kpg.initialize(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                    .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA512)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
-                    .setKeySize(2048)
-                    .build());
-            kpg.generateKeyPair();
+    static PublicKey receiverKey(File file) throws Exception {
+        if (!file.isFile() || file.length() < 200 || file.length() > 1024)
+            throw new IOException("Connect your PC and choose Pair Android first.");
+        byte[] der = new byte[(int) file.length()];
+        try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
+            in.readFully(der);
         }
-        return ks.getCertificate(alias).getPublicKey();
+        PublicKey key = KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(der));
+        if (((java.security.interfaces.RSAPublicKey) key).getModulus().bitLength() != 3072)
+            throw new GeneralSecurityException("Expected the Pebbles receiver key.");
+        return key;
     }
 
     static void queue(Context ctx, String source, String text) throws Exception {
-        PublicKey pub;
-        try (InputStream in = ctx.getAssets().open("receiver.der")) {
-            byte[] der = new byte[in.available()];
-            new DataInputStream(in).readFully(der);
-            pub = KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(der));
-        } catch (FileNotFoundException missing) {
-            pub = loadReceiverKey();
-        }
+        PublicKey pub = receiverKey(new File(ctx.getFilesDir(), "receiver.der"));
         KeyGenerator gen = KeyGenerator.getInstance("AES");
         gen.init(256);
         SecretKey key = gen.generateKey();

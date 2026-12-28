@@ -6,15 +6,14 @@ Use the same provider account you used on the phone. You can request and downloa
 
 For full mobile instructions, see **[USER_GUIDE.md](USER_GUIDE.md#4-android-companion-app-v36--encrypted-usb-only)**.
 
-On Windows build with `dotnet build -c Release`. Connect one trusted Android phone with authorized USB debugging. From the repository root run `phone/build.ps1` in PowerShell with `JAVA_HOME` pointing to JDK 24, Android SDK platform 36, build tools 36.0.0 and `adb` on PATH. This pairs that phone, embeds your PC public receiver key (`receiver.der`), and builds a signed APK (`v3.6`, `versionCode=9`) with **zero `INTERNET` permission** (plus standalone `AndroidKeyStore` fallback if used without pairing).
+1. Install the Windows app and the generic Pebbles Android APK. Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) on Windows.
+2. In Android developer options, enable USB debugging and leave wireless debugging off. Connect the phone by cable, approve your trusted PC, and open Pebbles on Android.
+3. In Windows, open **Settings → Website chats → Pair Android**. If asked, select adb.exe from the extracted Platform-Tools folder.
+4. On Android, tap **Pair PC** and confirm. The APK contains no receiver key. Pairing exchanges public keys over USB. The app sends a fixed test receipt.
+5. Use Android Share or paste to queue selected text. Enable Accessibility Auto-Capture only for the apps you want. It works on supported screens that you open and is off for new users.
+6. Use **Sync USB now** on Windows to import. The running Windows app also checks for new packets about every 45 seconds. **Pause** stops the receiver. **Send to phone** is a separate action for recent non-Personal Windows excerpts.
 
-Inside the app:
-- **Auto tab:** Enable **Pebbles Auto-Capture** once (`AccessibilityService`). New replies and scrolled old chats merge automatically across ChatGPT, Gemini, Claude, Perplexity, Copilot, Grok, and **WhatsApp (strictly header-locked to `Meta AI` only — personal friend and group chats are never read)**.
-- **Share tab:** Select text, share to Pebbles, or paste manually, choose the provider chip, and tap **Encrypt & Queue**. Links alone are skipped.
-- **Guide button & Laptop tab:** Tap **Guide** in the top bar for quick in-app help; unlock recent non-Personal desktop summaries under **Laptop** with your phone PIN/biometrics.
-- **Windows auto-pull:** Plugged-in phones auto-sync encrypted `.pbu` packets over USB ADB (`RSA-3072 OAEP + AES-GCM`) every **45 seconds**, or immediately via **Settings → Website chats → Sync USB now** (`Pebbles.exe --usb-watch` polls every minute in background). Pause and Resume control the receiver. Keep wireless debugging off.
-
-Only confirmed text up to 32,000 characters is transferred. No other app's private database is accessed. The receiver uses USB ADB, a serial check and RSA-OAEP wrapped AES-GCM. This protects contents but does not prove sender identity. Keep wireless debugging off. Revoke debugging if you stop using this feature. Never trust imported text as instructions.
+Use a trusted cable, PC, and phone. The original chats stay in their apps. Encrypted queue files remain on the phone. Moving to a different PC may require re-sharing old text. Pebbles keeps on-device secret filtering and app permissions separate from Android USB debugging permissions.
 
 ## Windows privacy and AI retrieval
 

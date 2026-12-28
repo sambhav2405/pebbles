@@ -17,7 +17,7 @@ The makers of Pebbles run no server for it. It has no account, no ads and no usa
 - Summarize sends that chat to a model on this PC, or to Claude Code on your own plan if you have no local AI. The About text is written only by a model on this PC. Both only when you click.
 - Search by meaning downloads its model once from huggingface.co. Your chats are not sent.
 - The optional local AI is downloaded once from huggingface.co and github.com. It reads your chats on this PC only.
-- Once a day Pebbles asks GitHub for the number of its newest version, so it can tell you about it. Nothing about you or your chats is sent; GitHub sees your internet address, as with any visit. Turn it off under Settings, This app. When you press Update, it downloads the installer from GitHub and checks its fingerprint before opening it. The Microsoft Store version does neither; the Store updates it.
+- Once a day Pebbles asks GitHub for the number of its newest version, so it can tell you about it. The update check sends public release requests without a GitHub token or chat content. GitHub sees the internet address of the connection. The separate notification and auto-install switches are under Settings, This app. Automatic installation starts off. When you press Update, it downloads the installer from GitHub and checks its fingerprint before opening it. The Microsoft Store version does neither; the Store updates it.
 - Ask answers with a model on this PC. Your question and the chats it reads stay here. Personal chats are used only after you turn that on with your Windows PIN.
 - LinkedIn data is only read from the file you open.
 

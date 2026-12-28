@@ -108,8 +108,7 @@ public partial class MainWindow : Window
         try
         {
             var res = await Task.Run(() => UsbInbox.Poll(_b));
-            var pushed = await Task.Run(() => UsbInbox.PushChatsToPhone(_b));
-            var full = pushed.StartsWith("Pushed", StringComparison.Ordinal) ? $"{res} · {pushed}" : res;
+            var full = res;
             try { File.WriteAllText(AppPaths.File("usb-status.txt"), DateTime.Now.ToString("g") + " · " + full); } catch { }
             if (PhoneStatus != null) PhoneStatus.Text = full;
             if (!res.Contains("0 new") && res.StartsWith("USB · "))
@@ -190,7 +189,11 @@ public partial class MainWindow : Window
             else if (_tab == TabApps) { LoadAppsList(); AdvancedToolsBox.IsChecked = _b.Settings().AdvancedMcpTools; }
             else if (_tab == TabBrowser) { LoadWeb(); LoadExports(); LoadBrowser(); LoadPhoneStatus(); }
             else if (_tab == TabLocal) { ShowMeaning(); LoadLocal(); }
-            else { LoadScanRoots(); AutoStart.IsChecked = StartsWithWindows(); IdleCleanupBox.IsChecked = _b.Settings().IdleCleanup; LookText.Text = ""; AutoStart.Visibility = TellNew.Visibility = TellNote.Visibility = LookBtn.Visibility = AppPaths.Packaged ? Visibility.Collapsed : Visibility.Visible; TellNew.IsChecked = _b.Settings().TellUpdates; VersionText.Text = $"Pebbles {Updates.Now.ToString(3)}"; }
+            else { LoadScanRoots(); AutoStart.IsChecked = StartsWithWindows(); IdleCleanupBox.IsChecked = _b.Settings().IdleCleanup; LookText.Text = ""; AutoStart.Visibility = TellNew.Visibility = TellNote.Visibility = LookBtn.Visibility = AppPaths.Packaged ? Visibility.Collapsed : Visibility.Visible; TellNew.IsChecked = _b.Settings().TellUpdates; GitHubUpdatesOptions.Visibility = AppPaths.Packaged ? Visibility.Collapsed : Visibility.Visible;
+            AutoUpdate.IsChecked = Updates.CanInstall && _b.Settings().AutoInstallUpdates;
+            AutoUpdate.IsEnabled = Updates.CanInstall;
+            if (!Updates.CanInstall) AutoUpdateNote.Text = "Automatic installation is available for the Windows setup edition. Portable users can download the new ZIP from GitHub.";
+            VersionText.Text = $"Pebbles {Updates.Now.ToString(3)}"; }
         });
     }
     private void Map_Click(object s, RoutedEventArgs e) => NavMap.IsChecked = true;
@@ -259,14 +262,33 @@ public partial class MainWindow : Window
         if (_open == null) return; var sb = new StringBuilder($"# {_open.Title}\n\n"); foreach (var m in _b.Messages(_open.Id)) sb.Append($"## {(m.Role == "user" ? "User" : m.Role == "note" ? "Note" : "AI")}\n{m.Text}\n\n"); Copy(sb.ToString(), "Chat copied");
     }
     private void Copy(string t, string say) => Try(() => { Clipboard.SetDataObject(t, true); Say(say); });
+    private async void PairUsb_Click(object sender, RoutedEventArgs e)
+    {
+        var adb = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk", "platform-tools", "adb.exe");
+        if (!File.Exists(adb))
+        {
+            var picker = new Microsoft.Win32.OpenFileDialog { Title = "Choose adb.exe from Android SDK Platform-Tools", Filter = "Android Debug Bridge (adb.exe)|adb.exe" };
+            if (picker.ShowDialog(this) != true) return;
+            adb = picker.FileName;
+        }
+        if (MessageBox.Show(this, "Open Pebbles on your phone. Connect the USB cable and authorize USB debugging for this PC. This replaces the currently selected phone. Use a trusted device.", "Pair Android by USB", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        PairUsbButton.IsEnabled = false;
+        try
+        {
+            await Task.Run(() => UsbInbox.PairPhone(adb));
+            PhoneStatus.Text = "On the phone, tap Pair PC and confirm the receiver key.";
+        }
+        catch (Exception error) { Log.Write(error); PhoneStatus.Text = "Pairing failed. Open Pebbles on the phone and check the cable and USB debugging authorization."; }
+        finally { PairUsbButton.IsEnabled = true; }
+    }
+
     private async void CheckUsb_Click(object s, RoutedEventArgs e)
     {
         PhoneStatus.Text = "Syncing USB…";
         try
         {
             var status = await Task.Run(() => UsbInbox.Poll(_b));
-            var pushed = await Task.Run(() => UsbInbox.PushChatsToPhone(_b));
-            var full = pushed.StartsWith("Pushed", StringComparison.Ordinal) ? $"{status} · {pushed}" : status;
+            var full = status;
             PhoneStatus.Text = full;
             try { File.WriteAllText(AppPaths.File("usb-status.txt"), DateTime.Now.ToString("g") + " · " + full); } catch { }
             LoadProjects(); await Find();
@@ -275,6 +297,7 @@ public partial class MainWindow : Window
     }
     private async void PushUsb_Click(object s, RoutedEventArgs e)
     {
+        if (MessageBox.Show(this, "Send up to 40 recent non-Personal chats to the paired phone? This includes excerpts and project names.", "Send laptop chats", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         PhoneStatus.Text = "Encrypting & pushing laptop chats to phone…";
         try
         {
@@ -289,7 +312,7 @@ public partial class MainWindow : Window
         var p = AppPaths.File("usb-status.txt");
         if (UsbInbox.IsPaused) PhoneStatus.Text = "USB import paused.";
         else if (File.Exists(p)) PhoneStatus.Text = File.ReadAllText(p).Trim();
-        else PhoneStatus.Text = UsbInbox.Paired ? "Paired. Plug in USB cable to auto-import." : "Pair your phone with phone/build.ps1 first.";
+        else PhoneStatus.Text = UsbInbox.Paired ? "Paired. Plug in USB cable to auto-import." : "Open Pebbles on your phone, connect by USB and choose Pair Android.";
     }
     private void PauseUsb_Click(object s, RoutedEventArgs e) => Try(() => { UsbInbox.Pause(true); PhoneStatus.Text = "USB import paused"; });
     private void ResumeUsb_Click(object s, RoutedEventArgs e) => Try(() => { UsbInbox.Pause(false); PhoneStatus.Text = UsbInbox.Paired ? "Ready for paired USB phone" : "Pair a USB phone first"; });

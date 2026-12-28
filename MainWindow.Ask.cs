@@ -267,40 +267,115 @@ public partial class MainWindow
     }
 
     // ---- a new version ----
-    private bool _looking;
+    private bool _looking, _updating;
+    private string _autoAttempted = "";
+    private CancellationTokenSource? _autoUpdate;
+
     private async Task LookForNew()
     {
-        if (_looking || _shutting) return; _looking = true;
+        if (_looking || _shutting || AppPaths.Packaged) return;
+        var settings = _b.Settings();
+        if (!settings.TellUpdates && !(settings.AutoInstallUpdates && Updates.CanInstall)) return;
+        _looking = true;
         try
         {
-            var s = _b.Settings(); if (!s.TellUpdates || s.UpdateAt is { } t && DateTime.Now - t < TimeSpan.FromHours(24) && t <= DateTime.Now) return;
-            var v = await Updates.Newer(); if (_shutting) return; s = _b.Settings(); s.UpdateAt = DateTime.Now; if (v != null) s.UpdateNew = v; _b.SaveSettings(s); ShowNew();
+            var now = DateTime.Now;
+            if (settings.UpdateAt is not { } checkedAt || checkedAt > now || now - checkedAt >= TimeSpan.FromHours(24))
+            {
+                var version = await Updates.Newer();
+                if (_shutting) return;
+                settings = _b.Settings();
+                settings.UpdateAt = now;
+                if (version != null) settings.UpdateNew = version;
+                _b.SaveSettings(settings);
+            }
+            ShowNew();
+            if (Updates.CanInstall && settings.AutoInstallUpdates && IsNewVersion(settings.UpdateNew) && _autoAttempted != settings.UpdateNew)
+                await InstallUpdate(settings.UpdateNew, automatic: true);
         }
-        catch (Exception e) { Log.Write(e); }
+        catch (Exception error) { Log.Write(error); }
         finally { _looking = false; }
     }
+
+    private static bool IsNewVersion(string version) => Version.TryParse(version, out var parsed) &&
+        parsed > new Version(Updates.Now.Major, Updates.Now.Minor, Updates.Now.Build);
+
     private void ShowNew()
     {
-        var s = _b.Settings(); bool on = s.TellUpdates && s.UpdateNew != "" && s.UpdateNew != s.UpdateHidden && Version.TryParse(s.UpdateNew, out var v) && v > new Version(Updates.Now.Major, Updates.Now.Minor, Updates.Now.Build);
-        NewText.Text = $"Pebbles {s.UpdateNew} is here. Pebbles closes for a moment and opens again. Your chats and settings stay."; NewBox.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (_updating) return;
+        var s = _b.Settings();
+        NewGet.Content = Updates.CanInstall ? "Update" : "Download";
+        NewText.Text = $"Pebbles {s.UpdateNew} is available on GitHub.";
+        NewBox.Visibility = !AppPaths.Packaged && s.TellUpdates && s.UpdateNew != s.UpdateHidden && IsNewVersion(s.UpdateNew)
+            ? Visibility.Visible : Visibility.Collapsed;
     }
-    private async void NewGet_Click(object s, RoutedEventArgs e)
+
+    private void ReleaseNotes_Click(object sender, RoutedEventArgs e) => Try(() =>
     {
-        var v = _b.Settings().UpdateNew; NewGet.IsEnabled = NewLater.IsEnabled = false; NewText.Text = $"Downloading Pebbles {v}";
+        var release = _b.Settings().UpdateNew;
+        var url = IsNewVersion(release) && Version.TryParse(release, out var version)
+            ? $"https://github.com/sambhav2405/pebbles/releases/tag/v{version}" : Updates.Page;
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    });
+
+    private async void NewGet_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Updates.CanInstall) { ReleaseNotes_Click(sender, e); return; }
+        await InstallUpdate(_b.Settings().UpdateNew, automatic: false);
+    }
+
+    private async Task InstallUpdate(string version, bool automatic)
+    {
+        if (_updating || _shutting) return;
+        _updating = true;
+        using var stop = new CancellationTokenSource();
+        if (automatic) { _autoAttempted = version; _autoUpdate = stop; }
+        NewBox.Visibility = Visibility.Visible;
+        NewGet.IsEnabled = NewLater.IsEnabled = false;
+        NewText.Text = $"Downloading Pebbles {version}…";
         try
         {
-            var p = new Progress<int>(x => { if (!NewGet.IsEnabled) NewText.Text = $"Downloading Pebbles {v}, {x}%"; }); var f = await Task.Run(() => Updates.Get(v, ((IProgress<int>)p).Report)); if (_shutting) return;
-            Updates.Run(f); _shutting = true; Application.Current.Shutdown();
+            IProgress<int> progress = new Progress<int>(percent =>
+            {
+                if (_updating && !stop.IsCancellationRequested) NewText.Text = $"Downloading Pebbles {version}, {percent}%";
+            });
+            var file = await Task.Run(() => Updates.Get(version, progress.Report, stop.Token));
+            if (_shutting || stop.IsCancellationRequested || automatic && !_b.Settings().AutoInstallUpdates) return;
+            Updates.Run(file);
+            _shutting = true;
+            Application.Current.Shutdown();
         }
-        catch (Exception x) { Log.Write(x); NewGet.IsEnabled = NewLater.IsEnabled = true; NewText.Text = x is UpdateProblem ? x.Message : "The update could not start. Try again, or download it from the Pebbles page."; }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            Log.Write(error);
+            NewText.Text = error is UpdateProblem ? error.Message : "Update could not start. Open Release notes to download it.";
+        }
+        finally
+        {
+            _updating = false;
+            _autoUpdate = null;
+            NewGet.IsEnabled = NewLater.IsEnabled = true;
+            if (stop.IsCancellationRequested) ShowNew();
+        }
     }
+
+    private void AutoUpdate_Click(object sender, RoutedEventArgs e) => Try(() =>
+    {
+        var settings = _b.Settings();
+        settings.AutoInstallUpdates = Updates.CanInstall && AutoUpdate.IsChecked == true;
+        _b.SaveSettings(settings);
+        if (!settings.AutoInstallUpdates) _autoUpdate?.Cancel();
+        else { _autoAttempted = ""; _ = LookForNew(); }
+    });
+
     private async void Look_Click(object s, RoutedEventArgs e)
     {
         LookBtn.IsEnabled = false; LookText.Text = "Looking";
         try
         {
-            var v = await Updates.Newer(); var x = _b.Settings(); x.UpdateAt = DateTime.Now; if (v != null) { x.UpdateNew = v; x.UpdateHidden = ""; x.TellUpdates = true; TellNew.IsChecked = true; } _b.SaveSettings(x); ShowNew();
-            LookText.Text = v != null ? $"Pebbles {v} is here. Press Update at the top." : Updates.Reached ? "You have the newest version." : "GitHub could not be reached. Try again later.";
+            var v = await Updates.Newer(); var x = _b.Settings(); x.UpdateAt = DateTime.Now; if (v != null) { x.UpdateNew = v; x.UpdateHidden = ""; } _b.SaveSettings(x); ShowNew();
+            LookText.Text = v != null ? $"Pebbles {v} is here. Use the update banner or the GitHub release page." : Updates.Reached ? "You have the newest version." : "GitHub could not be reached. Try again later.";
         }
         catch (Exception x) { Log.Write(x); LookText.Text = x.Message; } finally { LookBtn.IsEnabled = true; }
     }
@@ -311,5 +386,5 @@ public partial class MainWindow
         Process.Start(new ProcessStartInfo("https://github.com/sambhav2405/pebbles/issues/new?title=Problem%20with%20an%20AI%20text&body=What%20was%20wrong%3F%20Please%20leave%20out%20private%20details.%0A%0A") { UseShellExecute = true });
     });
     private void NewLater_Click(object s, RoutedEventArgs e) => Try(() => { var x = _b.Settings(); x.UpdateHidden = x.UpdateNew; _b.SaveSettings(x); ShowNew(); });
-    private void TellNew_Click(object s, RoutedEventArgs e) => Try(() => { var x = _b.Settings(); x.TellUpdates = TellNew.IsChecked == true; _b.SaveSettings(x); ShowNew(); });
+    private void TellNew_Click(object s, RoutedEventArgs e) => Try(() => { var x = _b.Settings(); x.TellUpdates = TellNew.IsChecked == true; _b.SaveSettings(x); ShowNew(); if (x.TellUpdates) _ = LookForNew(); });
 }

@@ -4,7 +4,7 @@ import json, os, re, shutil, sqlite3, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8')
-EXE = str(Path(sys.argv[1]).resolve()); ROOT = Path(tempfile.mkdtemp(prefix='pebbles-ask-')); ok = bad = 0; ASKED = []; TAG = ['v99.0.0']; HITS = []; SLOW = []; SETUP = b'MZ made-up installer' * 9000; SUM = ['']; BREAK = []; CUT = []
+EXE = str(Path(sys.argv[1]).resolve()); ROOT = Path(tempfile.mkdtemp(prefix='pebbles-ask-')); ok = bad = 0; ASKED = []; TAG = ['v99.0.0']; FLAGS = {}; HITS = []; SLOW = []; SETUP = b'MZ made-up installer' * 9000; SUM = ['']; BREAK = []; CUT = []
 def check(n, g, i=''):
     global ok, bad; ok += bool(g); bad += not g; print(('PASS ' if g else 'FAIL ') + n + ('' if g else f'   -> {str(i)[:700]}'), flush=True)
 class Ai(BaseHTTPRequestHandler):
@@ -14,7 +14,7 @@ class Ai(BaseHTTPRequestHandler):
         if self.path == '/api/tags': return self.out(json.dumps({'models': [{'name': 'tiny'}]}).encode())
         if self.path == '/SHA256SUMS.txt': return self.out(SUM[0].encode())
         if self.path == '/Pebbles-Setup.exe': return self.out(SETUP)
-        HITS.append((self.path, dict(self.headers))); self.out(json.dumps({'tag_name': TAG[0]}).encode())
+        HITS.append((self.path, dict(self.headers))); self.out(json.dumps({'tag_name': TAG[0], **FLAGS}).encode())
     def do_POST(self):
         r = json.loads(self.rfile.read(int(self.headers['Content-Length']))); t = r['messages'][1]['content']; ASKED.append(t)
         if SLOW: SLOW.pop(); time.sleep(9)
@@ -90,6 +90,12 @@ try:
     r = [run('--best', PEBBLES_TEST_PC=x, PEBBLES_LLM=str(ROOT / 'none')) for x in ('6,16,1', '6,16,0', '0,16,1')]; check('only a PC with an NVIDIA card is offered the large engine', 'cuda True' in r[0] and 'cuda False' in r[1] and 'cuda False' in r[2] and r[0].endswith('offered 801190449') and r[1].endswith('offered 0'), r)
     # a new version
     r = run('--newer', PEBBLES_TEST_UPDATE=URL); check('a newer version is noticed', r == '99.0.0', r); head = {k.lower(): v for k, v in HITS[0][1].items()}; check('the question holds nothing about the person', set(head) <= {'host', 'user-agent', 'accept', 'connection'} and head['user-agent'] == 'Pebbles' and HITS[0][0] == '/', HITS)
+    settings = json.loads(run('--test-update-status', PEBBLES_TEST_UPDATE=URL))
+    check('auto install starts off and a portable copy cannot install setup', settings == {'latest': '99.0.0', 'autoInstall': False, 'installer': False}, settings)
+    for key in ('draft', 'prerelease'):
+        FLAGS[key] = True
+        check(f'{key} does not trigger an update', run('--newer', PEBBLES_TEST_UPDATE=URL) == 'none')
+        FLAGS.clear()
     TAG[0] = 'v1.0.0'; check('an older one is not', run('--newer', PEBBLES_TEST_UPDATE=URL) == 'none'); check('offline it stays quiet', run('--newer', PEBBLES_TEST_UPDATE='http://127.0.0.1:9') == 'none')
     import hashlib; good = hashlib.sha256(SETUP).hexdigest(); up = Path(ENV['PEBBLES_DATA']) / 'update/Pebbles-Setup.exe'; get = lambda v='99.0.0': run('--update-get', v, PEBBLES_TEST_UPDATE=URL)
     SUM[0] = f'{good}  Pebbles-Setup.exe\n'; r = get(); check('the update is downloaded whole', r.endswith('Pebbles-Setup.exe') and up.read_bytes() == SETUP, r)

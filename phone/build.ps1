@@ -6,7 +6,7 @@ if (!$env:JAVA_HOME) {
 $env:Path="$env:JAVA_HOME\bin;$env:Path"
 $sdk="$env:LOCALAPPDATA\Android\Sdk";$bt="$sdk\build-tools\36.0.0";$android="$sdk\platforms\android-36\android.jar"
 $d=Join-Path $env:TEMP ("PebblesUSB-"+[guid]::NewGuid())
-New-Item -ItemType Directory -Force "$d\assets","$d\classes","$d\res\mipmap-xxhdpi","$d\res\mipmap-xxxhdpi","$d\res\xml","$d\res\values" | Out-Null
+New-Item -ItemType Directory -Force "$d\classes","$d\res\mipmap-xxhdpi","$d\res\mipmap-xxxhdpi","$d\res\xml","$d\res\values" | Out-Null
 
 Copy-Item 'phone\res\xml\auto_capture.xml' "$d\res\xml\auto_capture.xml" -Force
 Copy-Item 'phone\res\values\strings.xml' "$d\res\values\strings.xml" -Force
@@ -41,10 +41,6 @@ foreach ($spec in @(@{Size=144;Dir="$d\res\mipmap-xxhdpi"},@{Size=192;Dir="$d\re
     $bmp.Dispose()
 }
 
-$exe=(Resolve-Path 'bin\Release\net8.0-windows10.0.19041.0\Pebbles.exe').Path
-$adb=(Get-Command adb.exe).Source
-& $exe --usb-pair $adb "$d\assets\receiver.der" | Out-String
-if ($LASTEXITCODE -or !(Test-Path "$d\assets\receiver.der")){throw 'pair failed'}
 & "$env:JAVA_HOME\bin\javac.exe" --release 11 -classpath $android -d "$d\classes" phone\CryptoBox.java phone\LiveStatus.java phone\AutoCaptureService.java phone\CaptureTileService.java phone\Inbox.java
 if($LASTEXITCODE){throw 'javac'}
 & "$env:JAVA_HOME\bin\jar.exe" cf "$d\inbox.jar" -C "$d\classes" .
@@ -52,13 +48,15 @@ if($LASTEXITCODE){throw 'javac'}
 if($LASTEXITCODE){throw 'd8'}
 & "$bt\aapt2.exe" compile --dir "$d\res" -o "$d\res.zip"
 if($LASTEXITCODE){throw 'aapt2 compile'}
-& "$bt\aapt2.exe" link -o "$d\base.apk" -I $android --manifest phone\AndroidManifest.xml -A "$d\assets" "$d\res.zip"
+& "$bt\aapt2.exe" link -o "$d\base.apk" -I $android --manifest phone\AndroidManifest.xml "$d\res.zip"
 if($LASTEXITCODE){throw 'aapt2 link'}
 Push-Location $d
 try {
 & "$bt\aapt.exe" add base.apk classes.dex
 & "$bt\zipalign.exe" -f 4 base.apk aligned.apk
-$ks="$env:LOCALAPPDATA\Pebbles\phone-signing.p12"
+$signDir=Join-Path $env:LOCALAPPDATA "Pebbles"
+New-Item -ItemType Directory -Force $signDir | Out-Null
+$ks=Join-Path $signDir "phone-signing.p12"
 $kp="$env:LOCALAPPDATA\Pebbles\phone-signing.dpapi"
 if (!(Test-Path $ks)){
  $env:PB_BUILD_SECRET=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))

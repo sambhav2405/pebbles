@@ -70,7 +70,9 @@ try:
     # the server is made anew and empty
     a.end(); b.end(); relay.stop(); shutil.rmtree(relay.dir / '.wrangler', ignore_errors=True); relay.start(); a, b = On(A), On(B); a.wait(' live'); b.wait(' live'); a.say('say on a new server'); check('an empty new server works at once', until(lambda: 'on a new server' in B.run('--team-talk')))
     # somebody with the address but another code, and a friend with an older Pebbles
-    check('what lies on the server is locked', b'message number' not in b''.join(x.read_bytes() for x in (relay.dir / '.wrangler').rglob('*') if x.is_file())); b.end(); a.end()
+    b.end(); a.end(); relay.stop()
+    check('what lies on the server is locked', b'message number' not in b''.join(x.read_bytes() for x in (relay.dir / '.wrangler').rglob('*') if x.is_file()))
+    relay.start()
     A.run('--team-code', 'new'); r = A.run('--sync'); a = On(A); check('a new code uses a new room', a.wait(' live') and 'live with 1' not in ' '.join(a.all), (r, a.all)); a.end()
     A.settings(LiveServer=''); A.run('--sync'); check('turning it off ends it for the team', A.settings()['TeamLive'] == '', A.settings()['TeamLive'])
 finally:

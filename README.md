@@ -6,11 +6,11 @@
 
 **Local-First Shared AI Memory, Privacy Vault & Encrypted USB Phone Companion**
 
-Search every ChatGPT, Claude, Gemini, Codex, Antigravity, Copilot, Grok, Perplexity & WhatsApp Meta AI conversation in one encrypted Windows workspace — and share bounded, redacted context with any AI agent in **~300 tokens**.
+Search saved ChatGPT, Claude, Gemini, Codex, Antigravity, Copilot, Grok, Perplexity & WhatsApp Meta AI conversation in one Windows workspace — and share bounded, redacted context with any AI agent in **~300 tokens**.
 
 <p>
   <a href="https://github.com/sambhav2405/pebbles/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v2.29.0%20Desktop%20%7C%20v3.6%20Android-0F6458?style=for-the-badge" alt="Release v2.29.0" />
+    <img src="https://img.shields.io/badge/Release-GitHub%20Releases-0F6458?style=for-the-badge" alt="GitHub Releases" />
   </a>
   <a href="https://github.com/sambhav2405/pebbles/actions/workflows/windows.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/sambhav2405/pebbles/windows.yml?style=for-the-badge&label=Windows%20CI" alt="Windows CI" />
@@ -45,7 +45,7 @@ Search every ChatGPT, Claude, Gemini, Codex, Antigravity, Copilot, Grok, Perplex
 | --- | --- | --- | --- |
 | **Windows 10 / 11 (x64)** | **`Pebbles-Setup.exe`** | [![Download EXE](https://img.shields.io/badge/Download-Pebbles--Setup.exe-0F6458?style=for-the-badge&logo=windows)](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Setup.exe) | 1-click installer (no Admin needed), bundles MinGit & Search DLLs |
 | **Windows Portable** | **`Pebbles-Portable.zip`** | [![Download ZIP](https://img.shields.io/badge/Download-Pebbles--Portable.zip-3341A0?style=for-the-badge&logo=files)](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Portable.zip) | Extract anywhere and run `Pebbles.exe` directly |
-| **Android 9+ Companion** | **`Pebbles-Android.apk`** | [![Download APK](https://img.shields.io/badge/Download-Pebbles--Android%20v3.6.apk-2E6F40?style=for-the-badge&logo=android)](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk) | **Zero `INTERNET` permission** · USB encrypted sync & Meta AI guard |
+| **Android 9+ Companion** | **`Pebbles-Android.apk`** | [![Download APK](https://img.shields.io/badge/Download-Pebbles--Android%20companion.apk-2E6F40?style=for-the-badge&logo=android)](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk) | **Zero `INTERNET` permission** · USB encrypted sync & Meta AI guard |
 
 Checksums: [`SHA256SUMS.txt`](https://github.com/sambhav2405/pebbles/releases/latest/download/SHA256SUMS.txt) · Step-by-step setup: **[User Guide (`docs/USER_GUIDE.md`)](docs/USER_GUIDE.md)**
 
@@ -57,7 +57,7 @@ Checksums: [`SHA256SUMS.txt`](https://github.com/sambhav2405/pebbles/releases/la
 - **Multilingual Search & Offline Ask:** SQLite **FTS5** + phonetic Hindi/Hinglish matching + optional `123 MB` **E5-small ONNX** vectors (`242–315 ms` warm queries) + offline **Qwen3.5 / Ollama** Q&A citing exact source chats.
 - **Hardware-Bound Privacy & Key Vault:** Personal chats (`Windows DPAPI` + `AES-256-GCM`) and `.env`/API secrets require **Windows Hello PIN / biometrics**; connected AI tools start with **`Technical` only** and never see raw API keys (`36/36` privacy tests passing).
 - **WhatsApp `Meta AI` Safe Guard:** Across Android Accessibility Auto-Capture, Chrome/Edge Extension, and `.txt`/`.zip` exports, WhatsApp reading is strictly **header-locked to `Meta AI` only** — human and group chats are never touched.
-- **Air-Gapped Android Companion (`v3.6`):** Captures AI chats automatically on new replies or scrolled threads (`0%` idle CPU) and transfers `.pbu` packets over **USB ADB (`RSA-3072 OAEP + AES-GCM`)** every **45 seconds** with **LAN disabled**.
+- **Air-Gapped Android Companion (`companion`):** Captures AI chats automatically on new replies or scrolled threads  and transfers `.pbu` packets over **USB ADB (`RSA-3072 OAEP + AES-GCM`)** every **45 seconds** with **LAN disabled**.
 - **Bi-Temporal Knowledge Graph & Branch Guard:** Tracks active vs. superseded architectural decisions, cross-project Tunnels, Journey metrics, and blocks stale-branch edits via `check_before_work`.
 
 ---
@@ -69,7 +69,7 @@ flowchart LR
     subgraph Sources["1 · Local & Mobile AI Inputs (Zero Cloud Server)"]
         A1["Local Coding Agents\nClaude Code · Codex · Antigravity"]
         A2["Browser Extension\nChatGPT · Claude · Gemini · Meta AI\nWhatsApp Web (Meta AI Header Only)"]
-        A3["Android v3.6 (No INTERNET)\nAuto-Capture + Share -> .pbu"]
+        A3["Android companion (No INTERNET)\nAuto-Capture + Share -> .pbu"]
     end
 
     subgraph Brain["2 · Encrypted Local Brain (Windows PC)"]
@@ -135,8 +135,7 @@ flowchart LR
       <br /><strong>Website Auto-Save &amp; Encrypted USB Controls</strong>
     </td>
     <td width="50%" align="center">
-      <img src="docs/assets/screen-phone.png" alt="Pebbles Android v3.6 Companion" />
-      <br /><strong>Android v3.6 Companion + In-App Guide</strong>
+      <a href="docs/phone.md">Android setup and USB pairing</a>
     </td>
   </tr>
 </table>
@@ -145,26 +144,13 @@ flowchart LR
 
 ## 📊 Benchmarks & Ecosystem Comparison
 
-Measured across **2,327+ sessions / 51,191+ messages** and automated verification suites:
-
-| Metric | Measured Result | Engineering Impact |
-| --- | --- | --- |
-| **Warm MCP Retrieval** | **`242–315 ms`** (`find_evidence`) | Instant multi-project recall inside AI IDEs (`11.4x` vs cold scan) |
-| **Context Token Diet** | **`99.92%`** (`find_evidence`) / **`99.2%`** (`CodeMap`) | `302` tokens served instead of `402,565` raw prompt tokens |
-| **Multilingual Recall** | **`34 / 36`** (`strangers.py`) | Works across English, Hindi script, phonetic Hinglish, and Spanish |
-| **Security & Guard Suites** | **`36/36` privacy · vault · guard · secure_inbox · ask `51/51`** | Secrets unconditionally redacted; stale worktrees blocked with `STOP` |
-| **Android 24h Footprint** | **`~18–28 MB` RAM · `~0.3–1.0 mAh / 24h`** | `< 0.017%` of a 6,000 mAh phone battery (`0%` idle CPU) |
-
-<p align="center">
-  <img src="docs/assets/chart-benchmarks.png" alt="Progressive Lab Benchmarks" width="49%" />
-  <img src="docs/assets/chart-oss.png" alt="7-Tool Open Source Ecosystem Comparison" width="49%" />
-</p>
+Run the synthetic Windows tests to measure browser and export imports, access control, and bounded MCP retrieval. Results vary with the device, search query, and data set. See [Contributing](CONTRIBUTING.md) for commands.
 
 ---
 
 ## 🛡️ Privacy & Security
 
-- **Zero Telemetry / Zero LAN Ports:** Pebbles does not run a cloud backend or open any Wi-Fi/LAN listener (`LanOff` enforced).
+- **Zero Telemetry / Zero LAN Ports:** Pebbles leaves LAN discovery and LAN listening off. GitHub updates and optional team sync send network requests (`LanOff` enforced).
 - **Scoped MCP Access:** New AI tools only read `Technical` items. Enabling `Personal` or `Contacts` requires Windows Hello verification, and raw API tokens stay masked inside `Vault`.
 - **Safe Mobile Boundary:** Pebbles never roots Android or bypasses OS sandboxing. See [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md#6-why-android-cannot-silently-read-closed-chats) and [`PRIVACY.md`](PRIVACY.md) for the complete security model.
 
@@ -194,4 +180,4 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`START HERE.md`](<START HERE.md>) 
 
 ## 📄 Licence
 
-Copyright © 2026 **Sambhav Jain**. Licensed under the **[Apache License 2.0](LICENSE)**. Third-party notices are listed in [`THIRD-PARTY.md`](THIRD-PARTY.md).
+Copyright © 2026 **Pebbles contributors**. Licensed under the **[Apache License 2.0](LICENSE)**. Third-party notices are listed in [`THIRD-PARTY.md`](THIRD-PARTY.md).

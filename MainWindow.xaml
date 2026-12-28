@@ -33,6 +33,7 @@
 
     <DockPanel Grid.Column="1">
       <Border x:Name="NewBox" DockPanel.Dock="Top" Background="{StaticResource Side}" Padding="28,10,24,10" Visibility="Collapsed"><DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Release notes" Click="ReleaseNotes_Click" Margin="6,0,0,0"/>
         <Button x:Name="NewLater" DockPanel.Dock="Right" Style="{StaticResource Btn}" Background="Transparent" Content="Later" Click="NewLater_Click" Margin="6,0,0,0"/><Button x:Name="NewGet" DockPanel.Dock="Right" Style="{StaticResource Main}" Content="Update" Click="NewGet_Click" Margin="16,0,0,0"/>
         <TextBlock x:Name="NewText" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource Ink}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/></DockPanel></Border>
       <StackPanel x:Name="SettingsTop" DockPanel.Dock="Top" Margin="28,24,24,0" Visibility="Collapsed"><TextBlock Text="Settings" Style="{StaticResource H1}"/>
@@ -262,7 +263,7 @@
             <TextBlock Text="Friend's GitHub name" Style="{StaticResource H2}" Margin="0,16,0,6"/><TextBox x:Name="NpFriend" MaxLength="40" AutomationProperties.Name="Friend's GitHub name"/><TextBlock Text="You can also invite them later." Style="{StaticResource Sub}" Margin="2,4,0,0"/>
             <TextBlock Text="Which of your chats go in?" Style="{StaticResource H2}" Margin="0,16,0,6"/><ComboBox x:Name="NpFrom" SelectionChanged="NpFrom_Changed" AutomationProperties.Name="Which of your chats go in"/>
             <TextBlock x:Name="NpNote" Style="{StaticResource Sub}" Margin="2,8,0,0"/>
-            <CheckBox x:Name="NpHubBox" IsChecked="True" Margin="2,14,0,0" ToolTip="Stores each group on its own encrypted branch inside 1 private hub repository (pebbles-teams) so GitHub stays clean."><TextBlock Text="Single hub repo (pebbles-teams, isolated encrypted branch)" TextWrapping="Wrap"/></CheckBox>
+            <CheckBox x:Name="NpHubBox" IsChecked="False" Margin="2,14,0,0" ToolTip="Stores each group on its own encrypted branch inside 1 private hub repository (pebbles-teams) so GitHub stays clean."><TextBlock Text="Single hub repo (collaborator access covers the entire repo)" TextWrapping="Wrap"/></CheckBox>
             <WrapPanel Margin="0,16,0,0"><Button x:Name="NpCreate" Style="{StaticResource Main}" Content="Create and share" Click="NpCreate_Click" Height="42" Margin="0,0,8,0"/><Button Style="{StaticResource Btn}" Background="Transparent" Content="Cancel" Click="TeamBack_Click" Height="42"/></WrapPanel>
             <TextBlock x:Name="NpState" Style="{StaticResource Sub}" Foreground="{StaticResource Ink}" Margin="2,12,0,0" AutomationProperties.LiveSetting="Polite"/>
           </StackPanel></ScrollViewer>
@@ -439,6 +440,7 @@
             <TextBlock Text="Phone Sync · Encrypted USB Only" Style="{StaticResource H2}"/>
             <TextBlock Text="Share phone text to Pebbles, or sync recent scrubbed laptop chats to your phone (Hardware Keystore encrypted, non-Personal only, zero internet)." Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,2,0,0"/>
             <WrapPanel Margin="0,10,0,4">
+              <Button x:Name="PairUsbButton" Style="{StaticResource Btn}" Content="Pair Android" Click="PairUsb_Click" Margin="0,0,6,4"/>
               <Button Style="{StaticResource Main}" Content="Sync USB now" Click="CheckUsb_Click" Margin="0,0,6,4"/>
               <Button Style="{StaticResource Btn}" Content="Push laptop chats" Click="PushUsb_Click" Margin="0,0,6,4"/>
               <Button Style="{StaticResource Btn}" Content="Pause" Click="PauseUsb_Click" Margin="0,0,6,4"/>
@@ -472,9 +474,13 @@
         </StackPanel><StackPanel x:Name="SetThis">
         <CheckBox x:Name="AutoStart" Content="Start with Windows" Click="AutoStart_Click"/>
         <CheckBox x:Name="IdleCleanupBox" Content="Quiet clean-up when PC is idle" Click="IdleCleanup_Click" Margin="0,10,0,0"/>
-        <CheckBox x:Name="TellNew" Content="Tell me when a new version is out" Click="TellNew_Click" Margin="0,10,0,0"/><TextBlock x:Name="TellNote" Text="Asks GitHub once a day for the newest version number. Nothing about you is sent." Style="{StaticResource Sub}" FontSize="12" Margin="22,2,0,0"/>
+        <StackPanel x:Name="GitHubUpdatesOptions">
+          <CheckBox x:Name="AutoUpdate" Content="Automatically install GitHub updates" Click="AutoUpdate_Click" Margin="0,10,0,0"/>
+          <TextBlock x:Name="AutoUpdateNote" Text="Off by default. When enabled, Pebbles verifies the download and restarts to install it." Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="22,2,0,0"/>
+        </StackPanel>
+        <CheckBox x:Name="TellNew" Content="Show GitHub release notifications" Click="TellNew_Click" Margin="0,10,0,0"/><TextBlock x:Name="TellNote" Text="Asks GitHub once a day for the newest version number. Nothing about you is sent." Style="{StaticResource Sub}" FontSize="12" Margin="22,2,0,0"/>
         <WrapPanel Margin="0,14,0,0"><Button Style="{StaticResource Btn}" Content="Open data folder" Click="Folder_Click" Margin="0,0,8,0"/><Button Style="{StaticResource Btn}" Content="Restore a backup" Click="RestoreBackup_Click"/></WrapPanel><TextBlock x:Name="VersionText" Style="{StaticResource Sub}" Margin="0,14,0,0"/>
-        <WrapPanel Margin="0,8,0,0"><Button x:Name="LookBtn" Style="{StaticResource Btn}" Content="Check for updates" Click="Look_Click" Margin="0,0,8,0"/><Button Style="{StaticResource Btn}" Content="Report a problem" Click="Report_Click"/></WrapPanel><TextBlock x:Name="LookText" Style="{StaticResource Sub}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+        <WrapPanel Margin="0,8,0,0"><Button x:Name="LookBtn" Style="{StaticResource Btn}" Content="Check for updates" Click="Look_Click" Margin="0,0,8,0"/><Button Style="{StaticResource Btn}" Content="GitHub release notes" Click="ReleaseNotes_Click" Margin="0,0,8,0"/><Button Style="{StaticResource Btn}" Content="Report a problem" Click="Report_Click"/></WrapPanel><TextBlock x:Name="LookText" Style="{StaticResource Sub}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
         <TextBlock Text="Codebase folders" Style="{StaticResource H2}" Margin="0,30,0,0"/><TextBlock x:Name="CodeScanInfo" Text="Pebbles scans your dev folders automatically when plugged in. Add any extra drive or project folder here." Style="{StaticResource Sub}" Margin="0,2,0,8"/>
         <ItemsControl x:Name="ScanRootsList"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,3" Width="560" HorizontalAlignment="Left"><Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Remove" Tag="{Binding}" Click="RemoveScanRoot_Click" Padding="10,4"/><TextBlock Text="{Binding}" FontSize="13" Foreground="{StaticResource Ink}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
         <WrapPanel Margin="0,8,0,0"><Button Style="{StaticResource Btn}" Content="Add folder" Click="AddScanRoot_Click" Margin="0,0,8,0"/><Button x:Name="ScanCodeBtn" Style="{StaticResource Btn}" Content="Scan projects now" Click="ScanCodeNow_Click"/></WrapPanel>

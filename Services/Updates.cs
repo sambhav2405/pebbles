@@ -14,6 +14,7 @@ public class UpdateProblem(string m) : Exception(m);
 public static class Updates
 {
     public const string Page = "https://github.com/sambhav2405/pebbles/releases/latest", File = "https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Setup.exe";
+    public static bool CanInstall => !AppPaths.Packaged && System.IO.File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"));
     public static Version Now => Assembly.GetExecutingAssembly().GetName().Version ?? new(0, 0);
     private static string Url => Environment.GetEnvironmentVariable("PEBBLES_TEST_UPDATE") is { Length: > 0 } t && Regex.IsMatch(t, @"^http://127\.0\.0\.1:\d+$") ? t : AppPaths.IsTest ? "" : "https://api.github.com/repos/sambhav2405/pebbles/releases/latest";
     /// <summary>False when the last look could not reach GitHub.</summary>
@@ -26,7 +27,13 @@ public static class Updates
         try
         {
             using var h = new HttpClient { Timeout = TimeSpan.FromSeconds(20) }; h.DefaultRequestHeaders.UserAgent.ParseAdd("Pebbles");
-            var tag = (string?)JsonNode.Parse(await h.GetStringAsync(Url))?["tag_name"] ?? ""; Reached = true; return Version.TryParse(tag.TrimStart('v'), out var v) && v > new Version(Now.Major, Now.Minor, Now.Build) ? v.ToString() : null;
+            var metadata = JsonNode.Parse(await h.GetStringAsync(Url)) as JsonObject;
+            if (metadata == null) return null;
+            Reached = true;
+            if (metadata["draft"] is JsonValue draft && draft.TryGetValue<bool>(out var isDraft) && isDraft ||
+                metadata["prerelease"] is JsonValue pre && pre.TryGetValue<bool>(out var isPrerelease) && isPrerelease) return null;
+            if (metadata["tag_name"] is not JsonValue tag || !tag.TryGetValue<string>(out var name)) return null;
+            return Version.TryParse(name.TrimStart('v'), out var version) && version > new Version(Now.Major, Now.Minor, Now.Build) ? version.ToString() : null;
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) { return null; } // offline: tomorrow again
     }
@@ -37,7 +44,7 @@ public static class Updates
         if (Url == "") throw new UpdateProblem("Updates are off here."); var from = AppPaths.IsTest ? Url + "/" : $"https://github.com/sambhav2405/pebbles/releases/download/v{v}/"; var dir = Path.Combine(AppPaths.Data, "update"); var to = Path.Combine(dir, "Pebbles-Setup.exe");
         try
         {
-            if (Directory.Exists(dir)) Directory.Delete(dir, true); Directory.CreateDirectory(dir); using var h = new HttpClient { Timeout = Timeout.InfiniteTimeSpan }; h.DefaultRequestHeaders.UserAgent.ParseAdd("Pebbles");
+            Directory.CreateDirectory(dir); Clean(); using var h = new HttpClient { Timeout = Timeout.InfiniteTimeSpan }; h.DefaultRequestHeaders.UserAgent.ParseAdd("Pebbles");
             using var slow = CancellationTokenSource.CreateLinkedTokenSource(stop); slow.CancelAfter(60_000); var sum = Regex.Match(await h.GetStringAsync(from + "SHA256SUMS.txt", slow.Token), @"^([0-9a-f]{64})\s+Pebbles-Setup\.exe\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase); if (!sum.Success) throw new UpdateProblem("This version has no fingerprint, so it was not downloaded.");
             slow.CancelAfter(60_000); using var r = await h.GetAsync(from + "Pebbles-Setup.exe", HttpCompletionOption.ResponseHeadersRead, slow.Token); r.EnsureSuccessStatusCode(); long all = r.Content.Headers.ContentLength ?? 0, got = 0; if (all > 1_000_000_000) throw new UpdateProblem("The download is not the expected file.");
             using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -49,5 +56,5 @@ public static class Updates
     /// <summary>Starts the installer. It shows its progress, closes Pebbles and opens the new version.</summary>
     public static void Run(string setup) => Process.Start(new ProcessStartInfo(setup, "/SILENT /NORESTART /REOPEN") { UseShellExecute = true });
     /// <summary>Removes the installer of an update that is done.</summary>
-    public static void Clean() { try { var d = Path.Combine(AppPaths.Data, "update"); if (Directory.Exists(d)) Directory.Delete(d, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+    public static void Clean() { try { System.IO.File.Delete(Path.Combine(AppPaths.Data, "update", "Pebbles-Setup.exe")); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
 }
