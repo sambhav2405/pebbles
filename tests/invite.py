@@ -43,7 +43,23 @@ class Person:
         (s.dir / 'home').mkdir(exist_ok=True); s.run('--import')
     def run(s, *a): return subprocess.run([EXE, *a], env=s.env, capture_output=True, timeout=getattr(s, "wait", 120)).stdout.decode('utf-8').strip()
     def q(s, sql, *a): c = sqlite3.connect(s.dir / 'data/pebbles.db'); r = c.execute(sql, a).fetchall(); c.close(); return r
-    def settings(s, **k): p = s.dir / 'data/settings.json'; d = json.loads(p.read_text('utf-8-sig')) if p.exists() else {}; d.update(k); p.write_text(json.dumps(d), 'utf-8'); return d
+    def settings(s, **k):
+        import time
+        p = s.dir / 'data/settings.json'
+        for attempt in range(20):
+            try:
+                d = json.loads(p.read_text('utf-8-sig')) if p.exists() else {}
+                if k:
+                    d.update(k)
+                    temp = p.with_suffix('.fixture')
+                    temp.write_text(json.dumps(d), 'utf-8')
+                    temp.replace(p)
+                return d
+            except PermissionError:
+                # A running Windows test client can briefly hold the settings file.
+                if attempt == 19:
+                    raise
+                time.sleep(.05)
 def sent(repo): return subprocess.run(['git', '--git-dir', str(repo), 'ls-tree', '-r', '--name-only', 'pebbles-sync'], capture_output=True, text=True).stdout
 try:
     A = Person('asha', [('shop-app', 'login page', 'I chose Redis for sessions.')]); B = Person('ravi', [('Shop_App', 'payment page', 'Refunds stay manual.'), ('diary', 'PRIVATE', 'ok')]); C = Person('tara', [('website', 'start page', 'Blue header.')])

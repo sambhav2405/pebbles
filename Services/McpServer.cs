@@ -26,7 +26,23 @@ public static class McpServer
         // keeps history fresh: at once when an AI app writes, and every few minutes for what the folders do not announce
         void Look() { try { new Importer(brain).Run(); } catch (Exception e) { Log.Write(e); } }
         Brain? view = null; string seen = ""; // the same view is kept, with its word list, until the user changes what this app may read
-        Brain View() { var p = Access.Of(app); var k = string.Join(",", p.Order()); if (view == null || k != seen) { seen = k; view = brain.For(p); } return view; }
+        // Warm-up can overlap client identification and the first tool call.
+        // Publish each permission set together with its matching view.
+        var viewGate = new object();
+        Brain View()
+        {
+            lock (viewGate)
+            {
+                var parts = Access.Of(app);
+                var key = string.Join(",", parts.Order());
+                if (view == null || key != seen)
+                {
+                    view = brain.For(parts);
+                    seen = key;
+                }
+                return view;
+            }
+        }
         // warm word list on startup so first search_chats is fast (<1.5s); meaning model warms lazily on first semantic search
         var ready = new ManualResetEventSlim(); void Warm() { try { View().Warm(); } catch (Exception e) { Log.Write(e); } }
         var warmTask = Task.Run(Warm);
