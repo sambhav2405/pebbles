@@ -65,8 +65,13 @@ CREATE TRIGGER IF NOT EXISTS msgs_ad AFTER DELETE ON msgs BEGIN INSERT INTO fts(
     // ---- what a reader may see ----
     /// <summary>The parts this reader may see. Null is the user's own window, which sees everything except locked personal texts.</summary>
     public HashSet<string>? Parts { get; private set; }
+    public bool AllowContacts { get; private set; }
+    public HashSet<string> LockedProjects { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>The same memory, seen only in the given parts. With all parts the reader sees everything, also what is not sorted yet.</summary>
     public Brain For(IEnumerable<string> parts) { var b = (Brain)MemberwiseClone(); b.Parts = parts.ToHashSet(); b._words = null; return b; }
+    public Brain WithContacts(bool allow) { var b = (Brain)MemberwiseClone(); b.AllowContacts = allow; return b; }
+    public Brain WithProjectLocks(IEnumerable<string> locked) { var b = (Brain)MemberwiseClone(); b.LockedProjects = locked.ToHashSet(StringComparer.OrdinalIgnoreCase); return b; }
+    public bool MayProject(string? project) => string.IsNullOrWhiteSpace(project) || !LockedProjects.Contains(project.Trim());
     private bool Limited => Parts != null && !Sections.All.All(Parts.Contains);
     private bool OpenPersonal => Parts?.Contains(Sections.Personal) == true;
     private string In => Parts!.Count == 0 ? "('')" : "('" + string.Join("','", Parts.Where(Sections.All.Contains)) + "')";
@@ -143,7 +148,7 @@ CREATE TRIGGER IF NOT EXISTS msgs_ad AFTER DELETE ON msgs BEGIN INSERT INTO fts(
     public List<Chat> List(string where = "1", int limit = 100000, params (string, object?)[] p)
     {
         using var c = Open(); using var q = Cmd(c, $"SELECT {Cols} FROM chats c WHERE c.pending=0 AND ({where}){MayChat} ORDER BY c.updated DESC LIMIT {limit}", p); var l = new List<Chat>();
-        using (var r = q.ExecuteReader()) while (r.Read()) l.Add(Row(r));
+        using (var r = q.ExecuteReader()) while (r.Read()) { var row = Row(r); if (MayProject(row.Project)) l.Add(row); }
         if (OpenPersonal) foreach (var h in l.Where(h => h.Title == Sections.LockedTitle)) if (One(c, "SELECT b FROM sealed WHERE k='title/'||$i", ("$i", h.Id)) is byte[] b) h.Title = Sections.Read(b);
         return l;
     }
@@ -391,7 +396,9 @@ CREATE TRIGGER IF NOT EXISTS msgs_ad AFTER DELETE ON msgs BEGIN INSERT INTO fts(
             // the short text takes the first lines of every part, so no part is missing
             sb.AppendLine("\n## Learned from all chats"); foreach (var g in story.GroupBy(x => x.Part))
             {
-                sb.AppendLine($"\n### {char.ToUpper(g.Key[0]) + g.Key[1..]}"); var some = full ? g.ToList() : g.Key == Sections.Technical ? g.GroupBy(x => x.Project).OrderByDescending(p => p.Max(x => x.Day)).Take(6).Select(p => p.First()).ToList() : g.Take(7).ToList();
+                sb.AppendLine($"\n### {char.ToUpper(g.Key[0]) + g.Key[1..]}");
+                var deduped = g.GroupBy(x => $"{x.Project}|{x.Text}".ToLowerInvariant()).Select(grp => grp.First()).ToList();
+                var some = full ? deduped.Take(45).ToList() : g.Key == Sections.Technical ? deduped.GroupBy(x => x.Project).OrderByDescending(p => p.Max(x => x.Day)).Take(6).Select(p => p.First()).ToList() : deduped.Take(7).ToList();
                 foreach (var x in some) sb.AppendLine($"- {(x.Project == "" || Topics.Is(x.Project) ? "" : x.Project + ": ")}{x.Text} ({x.Day})");
             }
             if (!full && story.Count > 20) sb.AppendLine("\n[more with full=true]");

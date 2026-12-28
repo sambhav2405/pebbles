@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -50,8 +51,9 @@ public record AppRow(Connect.App App, bool SeenInAccess = false)
 
 public partial class MainWindow : Window
 {
-    private readonly Brain _b; private readonly DispatcherTimer _type, _scan, _lock, _toast; private Chat? _open; private string _project = ""; private bool _busy, _loading, _shutting; private DateTime _lastCodeScan = DateTime.MinValue, _lastBgScan = DateTime.MinValue;
+    private readonly Brain _b; private readonly DispatcherTimer _type, _scan, _lock, _toast, _usbDebounce; private Chat? _open; private string _project = ""; private bool _busy, _loading, _shutting, _usbBusy; private DateTime _lastCodeScan = DateTime.MinValue, _lastBgScan = DateTime.MinValue;
     private List<KeyRow> _keys = new();
+    [DllImport("kernel32.dll")] private static extern bool SetProcessWorkingSetSize(IntPtr proc, IntPtr min, IntPtr max);
 
     public MainWindow(Brain b)
     {
@@ -59,16 +61,82 @@ public partial class MainWindow : Window
         _type = Timer(160, () => { _type!.Stop(); _ = Find(); });
         _toast = Timer(4500, () => { _toast!.Stop(); Toast.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(180))); });
         _lock = Timer(300_000, () => LockVault());
-        _scan = Timer(300_000, () => _ = Scan(false)); _scan.Start(); Timer(30_000, () => _ = AutoSync()).Start(); Timer(120_000, () => { Try(DailyRefine); _ = LookForNew(); _ = AutoCode(); }).Start();
+        _usbDebounce = Timer(2200, () => { _usbDebounce!.Stop(); _ = PollUsbNow(false); });
+        _scan = Timer(300_000, () => _ = Scan(false)); _scan.Start(); Timer(30_000, () => _ = AutoSync()).Start(); Timer(45_000, () => _ = PollUsbNow(false)).Start(); Timer(120_000, () => { Try(DailyRefine); _ = LookForNew(); _ = AutoCode(); }).Start();
         Map.Open += c => { NavHome.IsChecked = true; Read(c); }; Map.Hint += t => MapTip.Text = t;
         Map.OpenProject += p => { _project = p; NavProjects.IsChecked = true; };
         Map.HoverChanged += h => { if (h == null) { MapHoverCard.Visibility = Visibility.Collapsed; return; } MapHoverBadge.Text = h.Badge; MapHoverTitle.Text = h.Title; MapHoverStats.Text = h.Stats; MapHoverDetail.Text = h.Detail; MapHoverCard.Visibility = Visibility.Visible; };
         MapModePick.ItemsSource = new[] { "Solar Orbit", "Mind Branch", "3D Galaxy" }; MapModePick.SelectedIndex = 0;
         MapThemePick.ItemsSource = new[] { "Aurora Dark", "Cyber Midnight", "Solaris Warm", "Minimal Paper" }; MapThemePick.SelectedIndex = 0;
-        StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) { LockVault(); _shown = DateTime.MinValue; } };
+        SourceInitialized += (_, _) => { if (PresentationSource.FromVisual(this) is HwndSource hs) hs.AddHook(UsbWndProc); };
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized) { LockVault(); _shown = DateTime.MinValue; TrimIdleMemory(); }
+            else if (ChatList.ItemsSource == null && Browse.IsVisible) { _ = Find(); ShowNotes(); }
+        };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { NavHome.IsChecked = true; Search.Focus(); Search.SelectAll(); e.Handled = true; } else if (e.Key == Key.Escape && Reader.IsVisible) CloseReader_Click(this, e); };
         SizeChanged += (_, _) => Fit(); Closing += (_, e) => AskClose(e); Closed += (_, _) => { _shutting = true; _lan?.Dispose(); _way.Dispose(); _cloud?.Cancel(); _asking?.Cancel(); LocalAi.Quit(); };
-        Loaded += async (_, _) => { if (_b.Settings().LocalAi is { Length: > 0 } ai && LocalAi.Ready(ai)) NavAsk.IsChecked = true; else Search.Focus(); await Find(); ShowNotes(); StartKey(); await Scan(false); StartLive(); Updates.Clean(); ShowNew(); _ = LookForNew(); if (_b.Settings().RefineOn && !ProjectScanner.IsOnBattery()) _ = RefineNow(true); };
+        Loaded += async (_, _) =>
+        {
+            bool bg = WindowState == WindowState.Minimized;
+            if (!bg)
+            {
+                if (_b.Settings().LocalAi is { Length: > 0 } ai && LocalAi.Ready(ai)) NavAsk.IsChecked = true;
+                else Search.Focus();
+                await Find(); ShowNotes();
+            }
+            StartKey();
+            if (UsbInbox.Paired && !UsbInbox.IsPaused) _ = PollUsbNow(false);
+            await Scan(false); StartLive(); Updates.Clean(); ShowNew(); _ = LookForNew();
+            if (_b.Settings().RefineOn && !ProjectScanner.IsOnBattery()) _ = RefineNow(true);
+            if (bg) TrimIdleMemory();
+        };
+    }
+    private IntPtr UsbWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == 0x0219 && (wParam.ToInt64() == 0x0007 || wParam.ToInt64() == 0x8000) && UsbInbox.Paired && !UsbInbox.IsPaused && !_shutting)
+        {
+            _usbDebounce.Stop();
+            _usbDebounce.Start();
+        }
+        return IntPtr.Zero;
+    }
+    private async Task PollUsbNow(bool tell)
+    {
+        if (_usbBusy || _shutting || !UsbInbox.Paired || UsbInbox.IsPaused) return;
+        _usbBusy = true;
+        try
+        {
+            var res = await Task.Run(() => UsbInbox.Poll(_b));
+            var pushed = await Task.Run(() => UsbInbox.PushChatsToPhone(_b));
+            var full = pushed.StartsWith("Pushed", StringComparison.Ordinal) ? $"{res} · {pushed}" : res;
+            try { File.WriteAllText(AppPaths.File("usb-status.txt"), DateTime.Now.ToString("g") + " · " + full); } catch { }
+            if (PhoneStatus != null) PhoneStatus.Text = full;
+            if (!res.Contains("0 new") && res.StartsWith("USB · "))
+            {
+                if (WindowState != WindowState.Minimized) { LoadProjects(); await Find(true); }
+                Say(full);
+            }
+            else if (tell) Say(full);
+        }
+        catch (Exception ex) { Log.Write(ex); }
+        finally { _usbBusy = false; }
+    }
+    private void TrimIdleMemory()
+    {
+        if (_shutting || _busy || _refining != null) return;
+        try
+        {
+            if (WindowState == WindowState.Minimized)
+            {
+                if (!Reader.IsVisible) Messages.ItemsSource = null;
+                MeaningHost.Close();
+            }
+            GC.Collect(2, GCCollectionMode.Optimized, false);
+            using var p = Process.GetCurrentProcess();
+            SetProcessWorkingSetSize(p.Handle, (IntPtr)(-1), (IntPtr)(-1));
+        }
+        catch { }
     }
     private static DispatcherTimer Timer(int ms, Action a) { var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) }; t.Tick += (_, _) => a(); return t; }
 
@@ -91,7 +159,15 @@ public partial class MainWindow : Window
                 if (proj) { LoadProjects(); if (ProjectList.SelectedIndex < 0 && ProjectList.Items.Count > 0) ProjectList.SelectedIndex = 0; } else ProjectList.SelectedIndex = -1;
                 _ = Find(); if (home) ShowNotes(); else NotesBox.Visibility = Visibility.Collapsed;
             }
-            else if (n == NavMap) { Map.Load(_b.List()); Map.Focus(); }
+            else if (n == NavMap)
+            {
+                Map.Load(_b.List(), KnowledgeGraph.AllFacts(_b, "", true, 160));
+                var (_, maxD) = Map.DateBounds();
+                MapTimeSlider.Value = 100;
+                MapTimeText.Text = "All dates";
+                Map.SetCutoff(null);
+                Map.Focus();
+            }
             else if (n == NavVault) { int k = _b.Vault.Count(); VaultInfo.Text = k < 0 ? "The vault file could not be read. Nothing was changed. Older copies are in the data folder." : $"{k} {(k == 1 ? "key" : "keys")} found in your chats or added by you. Unlock with your Windows PIN, face or fingerprint."; }
             else if (n == NavTeam) LoadTeam();
             else if (n == NavAsk) LoadAsk();
@@ -111,16 +187,28 @@ public partial class MainWindow : Window
             if (_tab == NavPrivacy) LoadPrivacy();
             else if (_tab == NavAccounts) { LoadAccounts(); LoadCloud(); if (new Accounts(_b).Data().GitHubAt is { } t && DateTime.Now - t > TimeSpan.FromHours(24)) _ = GitHub(false); }
             else if (_tab == TabApps) { LoadAppsList(); AdvancedToolsBox.IsChecked = _b.Settings().AdvancedMcpTools; }
-            else if (_tab == TabBrowser) { LoadWeb(); LoadExports(); LoadBrowser(); }
+            else if (_tab == TabBrowser) { LoadWeb(); LoadExports(); LoadBrowser(); LoadPhoneStatus(); }
             else if (_tab == TabLocal) { ShowMeaning(); LoadLocal(); }
             else { LoadScanRoots(); AutoStart.IsChecked = StartsWithWindows(); IdleCleanupBox.IsChecked = _b.Settings().IdleCleanup; LookText.Text = ""; AutoStart.Visibility = TellNew.Visibility = TellNote.Visibility = LookBtn.Visibility = AppPaths.Packaged ? Visibility.Collapsed : Visibility.Visible; TellNew.IsChecked = _b.Settings().TellUpdates; VersionText.Text = $"Pebbles {Updates.Now.ToString(3)}"; }
         });
     }
     private void Map_Click(object s, RoutedEventArgs e) => NavMap.IsChecked = true;
     private void MapBack_Click(object s, RoutedEventArgs e) => NavProjects.IsChecked = true;
-    private void MapReset_Click(object s, RoutedEventArgs e) => Map.ResetView();
+    private void MapReset_Click(object s, RoutedEventArgs e) { MapSearchBox.Text = ""; MapTimeSlider.Value = 100; Map.SetCutoff(null); Map.ResetView(); }
     private void MapMode_Changed(object s, SelectionChangedEventArgs e) { if (MapModePick.SelectedIndex >= 0) Map.SetMode((Controls.MapMode)MapModePick.SelectedIndex); }
     private void MapTheme_Changed(object s, SelectionChangedEventArgs e) { if (MapThemePick.SelectedIndex >= 0) Map.SetTheme((Controls.MapTheme)MapThemePick.SelectedIndex); }
+    private void MapSearch_Changed(object s, TextChangedEventArgs e) => Map.SetFilter(MapSearchBox.Text);
+    private void MapKg_Changed(object s, RoutedEventArgs e) => Map?.SetShowKg(MapKgCheck.IsChecked == true);
+    private void MapTime_Changed(object s, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (Map == null || MapTimeText == null) return;
+        if (MapTimeSlider.Value >= 99.5) { MapTimeText.Text = "All dates"; Map.SetCutoff(null); return; }
+        var (min, max) = Map.DateBounds();
+        var span = Math.Max(1, (max - min).TotalDays);
+        var cut = min.AddDays(span * (MapTimeSlider.Value / 100.0));
+        MapTimeText.Text = cut.ToString("d MMM yy");
+        Map.SetCutoff(cut);
+    }
     private void MapSavePng_Click(object s, RoutedEventArgs e) => Try(() =>
     {
         var dlg = new SaveFileDialog { FileName = "pebbles-work-map.png", Filter = "PNG image (*.png)|*.png", DefaultExt = "png" };
@@ -172,9 +260,35 @@ public partial class MainWindow : Window
     private void Copy(string t, string say) => Try(() => { Clipboard.SetDataObject(t, true); Say(say); });
     private async void CheckUsb_Click(object s, RoutedEventArgs e)
     {
-        PhoneStatus.Text = "Checking USB…";
-        try { PhoneStatus.Text = await Task.Run(() => UsbInbox.Poll(_b)); LoadProjects(); await Find(); }
-        catch (Exception error) { Log.Write(error); PhoneStatus.Text = "USB import unavailable"; }
+        PhoneStatus.Text = "Syncing USB…";
+        try
+        {
+            var status = await Task.Run(() => UsbInbox.Poll(_b));
+            var pushed = await Task.Run(() => UsbInbox.PushChatsToPhone(_b));
+            var full = pushed.StartsWith("Pushed", StringComparison.Ordinal) ? $"{status} · {pushed}" : status;
+            PhoneStatus.Text = full;
+            try { File.WriteAllText(AppPaths.File("usb-status.txt"), DateTime.Now.ToString("g") + " · " + full); } catch { }
+            LoadProjects(); await Find();
+        }
+        catch (Exception error) { Log.Write(error); PhoneStatus.Text = "USB sync unavailable"; }
+    }
+    private async void PushUsb_Click(object s, RoutedEventArgs e)
+    {
+        PhoneStatus.Text = "Encrypting & pushing laptop chats to phone…";
+        try
+        {
+            var pushed = await Task.Run(() => UsbInbox.PushChatsToPhone(_b));
+            PhoneStatus.Text = pushed;
+            Say(pushed);
+        }
+        catch (Exception error) { Log.Write(error); PhoneStatus.Text = "Could not push chats to phone"; }
+    }
+    private void LoadPhoneStatus()
+    {
+        var p = AppPaths.File("usb-status.txt");
+        if (UsbInbox.IsPaused) PhoneStatus.Text = "USB import paused.";
+        else if (File.Exists(p)) PhoneStatus.Text = File.ReadAllText(p).Trim();
+        else PhoneStatus.Text = UsbInbox.Paired ? "Paired. Plug in USB cable to auto-import." : "Pair your phone with phone/build.ps1 first.";
     }
     private void PauseUsb_Click(object s, RoutedEventArgs e) => Try(() => { UsbInbox.Pause(true); PhoneStatus.Text = "USB import paused"; });
     private void ResumeUsb_Click(object s, RoutedEventArgs e) => Try(() => { UsbInbox.Pause(false); PhoneStatus.Text = UsbInbox.Paired ? "Ready for paired USB phone" : "Pair a USB phone first"; });

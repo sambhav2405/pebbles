@@ -36,7 +36,10 @@
         "https://chat.deepseek.com/*",
         "https://www.perplexity.ai/*",
         "https://grok.com/*",
-        "https://copilot.microsoft.com/*"
+        "https://copilot.microsoft.com/*",
+        "https://www.meta.ai/*",
+        "https://meta.ai/*",
+        "https://web.whatsapp.com/*"
       ],
       "js": [
         "page.js"
@@ -52,6 +55,9 @@
     "https://chat.deepseek.com/*",
     "https://www.perplexity.ai/*",
     "https://grok.com/*",
-    "https://copilot.microsoft.com/*"
+    "https://copilot.microsoft.com/*",
+    "https://www.meta.ai/*",
+    "https://meta.ai/*",
+    "https://web.whatsapp.com/*"
   ]
 }

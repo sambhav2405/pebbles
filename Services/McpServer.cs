@@ -34,10 +34,12 @@ public static class McpServer
             lock (viewGate)
             {
                 var parts = Access.Of(app);
-                var key = string.Join(",", parts.Order());
+                bool contacts = Access.ContactsAllowed(app);
+                var lockedProjs = Access.LockedProjects(app);
+                var key = string.Join(",", parts.Order()) + "|c=" + contacts + "|lp=" + string.Join(",", lockedProjs.Order());
                 if (view == null || key != seen)
                 {
-                    view = brain.For(parts);
+                    view = brain.For(parts).WithContacts(contacts).WithProjectLocks(lockedProjs);
                     seen = key;
                 }
                 return view;
@@ -129,7 +131,7 @@ public static class McpServer
             T("get_profile", "Who the user is, how they like to work, recent projects. Call once at the start.", """{"full":{"type":"boolean","description":"true for the whole text when it was cut"}}"""),
             T("check_before_work", "Read-only check before editing code: compares worktrees, branches, and versions. Returns OK or STOP.", """{"folder":{"type":"string"}}""", "folder"),
             T("get_project_context", "State of one project inside token budget: about, folders, branch warning, notes, latest chats, omitted ids.", """{"project":{"type":"string"},"budget_tokens":{"type":"integer","description":"max tokens (default 2000)"},"cwd":{"type":"string","description":"optional current working folder to warn if behind"}}""", "project"),
-            T("find_evidence", "Use first for a concrete question. Return deduplicated, redacted chat excerpts with source IDs. Provide exact project or explicit scope=all. Default 1200 characters. Use short keywords.", """{"query":{"type":"string"},"project":{"type":"string"},"source":{"type":"string"},"scope":{"type":"string"},"max_chars":{"type":"integer","minimum":320,"maximum":3200}}""", "query"),
+            T("find_evidence", "Use first for a concrete question. Return deduplicated, redacted chat excerpts with source IDs. Provide exact project or explicit scope=all. Default 1200 characters. Use short keywords.", """{"query":{"type":"string"},"project":{"type":"string"},"source":{"type":"string"},"scope":{"type":"string"},"max_chars":{"type":"integer","minimum":320,"maximum":3200},"include_contacts":{"type":"boolean","description":"true to return phone numbers, emails and public links when Contacts permission is granted"}}""", "query"),
             T("search_chats", "Search past chats and notes with strict project scoping. Works in English, Hindi and Hinglish.", """{"query":{"type":"string"},"project":{"type":"string","description":"optional exact project name"},"cwd":{"type":"string","description":"optional current folder for scope"},"scope":{"type":"string","description":"pass 'all' to search across all projects"}}""", "query"),
             T("read_chat", "Read one chat by id, a page at a time, or a timeline around a hit.", """{"id":{"type":"string"},"page":{"type":"integer","description":"1 is the start, -1 is the end"},"part":{"type":"string","description":"optional: changes = code changes the AI made, thinking = its reasoning and commands"},"around":{"type":"string","description":"optional keyword to show a compact timeline around the matching message"}}""", "id"),
             T("get_handoff", "Ready handover to continue a project or chat in another AI: goal, what is done, files changed, next step.", """{"project":{"type":"string"},"chat_id":{"type":"string"}}"""),
@@ -187,18 +189,41 @@ public static class McpServer
             case "check_before_work":
                 return Scrubber.Clean(CodeGuard.CheckBeforeWork(b, Need("folder")).Summary);
             case "get_project_context":
+                var gpcProj = Evidence.ResolveBucket(b, Need("project"));
+                if (!b.MayProject(gpcProj)) throw new UnauthorizedAccessException($"Project '{gpcProj}' is locked for this app.");
                 int bt = a["budget_tokens"] is JsonValue btv && btv.TryGetValue<int>(out var btn) ? btn : 2000;
-                return b.ProjectContext(Need("project"), bt, Opt("cwd"));
+                return b.ProjectContext(gpcProj, bt, Opt("cwd"));
             case "get_handoff":
                 var cid = Opt("chat_id");
                 if (cid != "" && b.Get(cid) is { } hc)
                 {
+                    if (!b.MayProject(hc.Project)) throw new UnauthorizedAccessException($"Project '{hc.Project}' is locked for this app.");
                     var cg = hc.Cwd != "" ? CodeGuard.CheckBeforeWork(b, hc.Cwd) : null;
                     var prefix = cg is { Stop: true } ? cg.FirstLine + "\n" : "";
-                    return Scrubber.Clean(prefix + new CodeLinks(b).Handoff(hc));
+                    return Scrubber.Clean(prefix + new CodeLinks(b).Handoff(hc), keepContacts: b.AllowContacts);
                 }
                 var hp = Opt("project");
-                if (hp != "") return b.ProjectContext(hp, 2000, Opt("cwd"));
+                if (hp != "")
+                {
+                    var hProj = Evidence.ResolveBucket(b, hp);
+                    if (!b.MayProject(hProj)) throw new UnauthorizedAccessException($"Project '{hProj}' is locked for this app.");
+                    var hSb = new StringBuilder($"# HANDOFF: {hProj}\n");
+                    var hDir = Opt("cwd");
+                    if (hDir == "") hDir = CodeMap.ResolveProject(b, hProj)?.Root ?? "";
+                    if (hDir != "" && Directory.Exists(hDir))
+                    {
+                        var cg = CodeGuard.CheckBeforeWork(b, hDir);
+                        hSb.AppendLine("## Workspace Check\n" + cg.Summary);
+                    }
+                    var latestC = b.List("c.project=$p AND c.member='' AND c.title<>$l", 1, ("$p", hProj), ("$l", Sections.LockedTitle)).FirstOrDefault();
+                    if (latestC != null) hSb.AppendLine("\n## Latest Session Handoff\n" + Brain.First(new CodeLinks(b).Handoff(latestC), 900));
+                    var activeFacts = KnowledgeGraph.QueryFacts(b, hProj, "", "", 6);
+                    if (activeFacts.Count > 0) hSb.AppendLine("\n## Active Facts (Knowledge Graph)\n" + string.Join("\n", activeFacts.Select(f => $"- [{f.ValidFrom}] {f.FactText}")));
+                    var tunnels = KnowledgeGraph.Tunnels(b, hProj, 4);
+                    if (tunnels.Count > 0) hSb.AppendLine("\n## Cross-Project Tunnels\n" + string.Join("\n", tunnels.Select(t => $"- {t.Topic} <-> {string.Join(", ", t.Projects)}")));
+                    hSb.AppendLine("\n## Project State\n" + Brain.First(b.ProjectContext(hProj, 1200, hDir), 1400));
+                    return Scrubber.Clean(hSb.ToString(), keepContacts: b.AllowContacts);
+                }
                 throw new Bad("'project' or 'chat_id' is required.");
             case "team_updates":
                 int hours = a["hours"] is JsonValue hv && hv.TryGetValue<int>(out var hn) ? Math.Clamp(hn, 1, 24 * 365) : 72; var only = Opt("project"); var since = DateTime.Now.AddHours(-hours);
@@ -209,7 +234,8 @@ public static class McpServer
                     var asked = ms.LastOrDefault(m => m.Role == "user")?.Text ?? ""; var end = ms.LastOrDefault(m => m.Role != "user")?.Text ?? ""; return $"[{c.Id}] {c.Updated:yyyy-MM-dd HH:mm} {c.From}, {c.Project}: {Brain.First(c.Title, 80)}\n  Last asked: {Brain.First(asked, 220)}\n  Ended with: {Brain.First(end, 320)}{(b.Steps(c.Id).Where(s => s.Kind == "change").Select(s => s.File).Distinct().ToList() is { Count: > 0 } fs ? $"\n  Changed files: {string.Join(", ", fs.TakeLast(12))}" : "")}";
                 })) + (_late ? "\nGitHub is slow right now, so the very newest may be missing." : "") + "\nUse read_chat with an id for details, with part=changes for the code changes or part=thinking for the reasoning.";
             case "find_evidence":
-                return Evidence.Get(b, Need("query"), Opt("project"), Opt("source"), Opt("scope"), a["max_chars"] is JsonValue cap && cap.TryGetValue<int>(out var chars) ? chars : 1200);
+                bool? wantContacts = a["include_contacts"] is JsonValue icv && icv.TryGetValue<bool>(out var icb) ? icb : null;
+                return Evidence.Get(b, Need("query"), Opt("project"), Opt("source"), Opt("scope"), a["max_chars"] is JsonValue cap && cap.TryGetValue<int>(out var chars) ? chars : 1200, wantContacts);
             case "search_chats":
                 var qText = Need("query");
                 var expProj = Opt("project");
@@ -278,19 +304,23 @@ public static class McpServer
                 // an AI app may not open new folders by itself
                 if (extraRoot != "" && !ProjectScanner.ListProjects(b).Any(p => p.Root.Equals(extraRoot.Trim().TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))) throw new Bad("This folder is not open to AI apps. The user can add it in Pebbles, Settings, Codebase folders.");
                 if (refresh || ProjectScanner.ListProjects(b).Count == 0) new ProjectScanner(b).Scan(false);
-                var projs = ProjectScanner.ListProjects(b);
+                var projs = ProjectScanner.ListProjects(b).Where(p => b.MayProject(p.Name)).ToList();
                 if (projs.Count == 0) return "No code projects found yet. The user can add a folder in Pebbles, Settings.";
                 return $"Found {projs.Count} projects on this PC:\n" + string.Join("\n", projs.Select(x =>
                     $"- {x.Name} ({x.Kind}{(x.Branch != "" ? ", " + x.Branch : "")}) | {x.Files} files, {x.Symbols} symbols, {x.ChatCount} chats | {x.Root}"));
             case "get_repo_map":
+                var rmProj = Need("project");
+                if (CodeMap.ResolveProject(b, rmProj) is { } rmCp && !b.MayProject(rmCp.Name)) throw new UnauthorizedAccessException($"Project '{rmCp.Name}' is locked for this app.");
                 int maxLines = a["max_lines"] is JsonValue ml && ml.TryGetValue<int>(out var mln) ? mln : 140;
-                return Scrubber.Clean(CodeMap.BuildRepoMap(b, Need("project"), Opt("focus"), maxLines));
+                return Scrubber.Clean(CodeMap.BuildRepoMap(b, rmProj, Opt("focus"), maxLines), keepContacts: b.AllowContacts);
             case "find_symbol":
-                return Scrubber.Clean(CodeMap.FindSymbol(b, Need("name"), Opt("project")));
+                var fsProj = Opt("project");
+                if (fsProj != "" && CodeMap.ResolveProject(b, fsProj) is { } fsCp && !b.MayProject(fsCp.Name)) throw new UnauthorizedAccessException($"Project '{fsCp.Name}' is locked for this app.");
+                return Scrubber.Clean(CodeMap.FindSymbol(b, Need("name"), fsProj), keepContacts: b.AllowContacts);
             case "find_references":
-                return Scrubber.Clean(CodeMap.FindReferences(b, Need("name"), Opt("project")));
+                return Scrubber.Clean(CodeMap.FindReferences(b, Need("name"), Opt("project")), keepContacts: b.AllowContacts);
             case "get_file_outline":
-                return Scrubber.Clean(CodeMap.GetFileOutline(b, Need("path")));
+                return Scrubber.Clean(CodeMap.GetFileOutline(b, Need("path")), keepContacts: b.AllowContacts);
             case "search_code":
                 return CodeMap.SearchCode(b, Need("query"), Opt("project"));
             case "read_code_slice":
@@ -298,7 +328,9 @@ public static class McpServer
                 int el = a["end_line"] is JsonValue elv && elv.TryGetValue<int>(out var eln) ? eln : sl + 79;
                 return CodeMap.ReadCodeSlice(b, Need("path"), sl, el);
             case "get_project_dossier":
-                return ProjectDossier.Build(b, Need("project"));
+                var dpProj = Evidence.ResolveBucket(b, Need("project"));
+                if (!b.MayProject(dpProj)) throw new UnauthorizedAccessException($"Project '{dpProj}' is locked for this app.");
+                return ProjectDossier.Build(b, dpProj);
             case "core_memory_get":
                 var blocks = KnowledgeGraph.GetCoreMemory(b, Opt("project")).Select(x => x with { Content = Scrubber.Clean(x.Content) }).ToList();
                 return JsonSerializer.Serialize(blocks);
@@ -307,9 +339,15 @@ public static class McpServer
                 var (blk, aid) = KnowledgeGraph.ReplaceCoreMemory(b, Need("block_key"), Scrubber.Clean(Need("content")), Opt("project"), "mcp", maxC);
                 return JsonSerializer.Serialize(new { block = blk, audit_id = aid });
             case "fact_query":
+                var fqProj = Opt("project");
+                if (fqProj != "" && !b.MayProject(Evidence.ResolveBucket(b, fqProj))) throw new UnauthorizedAccessException($"Project '{fqProj}' is locked for this app.");
+                var fqQuery = Opt("query");
+                if (fqQuery.Equals("tunnels", StringComparison.OrdinalIgnoreCase))
+                    return Scrubber.Clean(JsonSerializer.Serialize(KnowledgeGraph.Tunnels(b, fqProj)), keepContacts: b.AllowContacts);
                 var flim = a["limit"] is JsonValue flv && flv.TryGetValue<int>(out var fln) ? fln : 25;
-                var facts = KnowledgeGraph.QueryFacts(b, Opt("project"), Opt("query"), Opt("as_of"), flim)
-                    .Select(x => x with { FactText = Scrubber.Clean(x.FactText), Subject = Scrubber.Clean(x.Subject), Object = Scrubber.Clean(x.Object) }).ToList();
+                var facts = KnowledgeGraph.QueryFacts(b, fqProj, fqQuery, Opt("as_of"), flim)
+                    .Where(x => b.MayProject(x.Project))
+                    .Select(x => x with { FactText = Scrubber.Clean(x.FactText, keepContacts: b.AllowContacts), Subject = Scrubber.Clean(x.Subject, keepContacts: b.AllowContacts), Object = Scrubber.Clean(x.Object, keepContacts: b.AllowContacts) }).ToList();
                 return JsonSerializer.Serialize(facts);
             case "fact_upsert":
                 var fres = KnowledgeGraph.UpsertFact(b, Need("project"), Opt("subject"), Opt("predicate"), Opt("object"), Scrubber.Clean(Need("fact_text")),

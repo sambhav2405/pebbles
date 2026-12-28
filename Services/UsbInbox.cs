@@ -61,7 +61,7 @@ internal static class UsbInbox
     {
         if(!Path.IsPathFullyQualified(adb) || !File.Exists(adb) || !Path.GetFileName(adb).Equals("adb.exe",StringComparison.OrdinalIgnoreCase))throw new IOException();
         string serial=Run(adb,"get-serialno");
-        if(string.IsNullOrWhiteSpace(serial)||serial=="unknown")throw new IOException();
+        if(string.IsNullOrWhiteSpace(serial)||serial=="unknown"||serial.Contains(':'))throw new IOException("Connect the phone by USB cable with wireless debugging off.");
         using var rsa=Receiver(true);
         File.WriteAllBytes(destination,rsa.ExportSubjectPublicKeyInfo());
         File.WriteAllText(Config,JsonSerializer.Serialize(new[]{adb,AppPaths.Hash(serial,32)}));
@@ -83,7 +83,7 @@ internal static class UsbInbox
                 Audit("USB verified",0);
                 return false;
             }
-            if(source is not ("Claude" or "Gemini" or "ChatGPT" or "Perplexity" or "Antigravity" or "Browser"))source="Other";
+            if(source is not ("Claude" or "Gemini" or "ChatGPT" or "Perplexity" or "Antigravity" or "Browser" or "Copilot" or "Grok" or "Meta AI"))source="Other";
             var text=Scrubber.Clean(root.GetProperty("text").GetString()??"").Trim();
             if(text.Length is <1 or >32000)throw new InvalidDataException();
             var date=DateTimeOffset.FromUnixTimeMilliseconds(root.GetProperty("time").GetInt64()).LocalDateTime;
@@ -140,7 +140,7 @@ internal static class UsbInbox
         try{
             var config=JsonSerializer.Deserialize<string[]>(File.ReadAllText(Config))!;
             var adb=config[0];
-            bool PairedDevice()=>AppPaths.Hash(Run(adb,"get-serialno"),32)==config[1];
+            bool PairedDevice(){ var s=Run(adb,"get-serialno"); return !s.Contains(':') && AppPaths.Hash(s,32)==config[1]; }
             if(!PairedDevice())return "Different USB device";
             var names=Run(adb,"shell","ls","-1",Folder).Split('\n',StringSplitOptions.TrimEntries);
             var ledger=AppPaths.File("usb-received.ids");
@@ -157,12 +157,97 @@ internal static class UsbInbox
                     if(!PairedDevice()||IsPaused)break;
                     if(Accept(brain,File.ReadAllBytes(file)))count++;
                     File.AppendAllText(ledger,name+"\n");
+                    try{Run(adb,"shell","rm","-f",remote);}catch{}
                 }catch(Exception){errors++;}
                 finally {File.Delete(file);}
             }
+            if(File.Exists(ledger)){ var lines=File.ReadAllLines(ledger); if(lines.Length>5000) File.WriteAllLines(ledger,lines.TakeLast(3000)); }
             return $"USB · {count} new · {errors} unreadable";
         }catch(Exception){return "Waiting for paired USB phone";}
         finally {gate.ReleaseMutex();}
+    }
+
+    public static string PushChatsToPhone(Brain brain)
+    {
+        if (!Paired) return "Not paired";
+        if (IsPaused) return "Paused";
+        using var gate = new Mutex(false, @"Local\PebblesUsb-" + AppPaths.Hash(AppPaths.Data));
+        try { if (!gate.WaitOne(0)) return "Busy"; } catch (AbandonedMutexException) { }
+        var tmpPub = AppPaths.File(Guid.NewGuid().ToString("N") + ".der");
+        var tmpPkg = AppPaths.File(Guid.NewGuid().ToString("N") + ".pbc");
+        try
+        {
+            var config = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Config))!;
+            var adb = config[0];
+            var serial = Run(adb, "get-serialno");
+            if (serial.Contains(':') || AppPaths.Hash(serial, 32) != config[1]) return "Different USB device";
+            try { Run(adb, "pull", Folder + "/phone_pub.der", tmpPub); }
+            catch { return "Open Pebbles on phone once to pair phone viewer key"; }
+            if (!File.Exists(tmpPub) || new FileInfo(tmpPub).Length is < 90 or > 4096) return "Phone key missing";
+
+            using var phoneRsa = RSA.Create();
+            phoneRsa.ImportSubjectPublicKeyInfo(File.ReadAllBytes(tmpPub), out _);
+
+            // Strictly non-Personal, scrubbed recent chats & project briefs only
+            var safeBrain = brain.For(new[] { Sections.Technical, Sections.Professional, Sections.Study });
+            var chats = safeBrain.List("c.member='' AND c.source NOT IN ('GitHub','LinkedIn')", 40);
+            var outChats = new List<object>();
+            foreach (var ch in chats)
+            {
+                if (ch.Title == Sections.LockedTitle || ch.Title == Brain.HiddenTitle) continue;
+                var msgs = safeBrain.Messages(ch.Id)
+                    .Where(m => m.Text != Sections.Locked)
+                    .TakeLast(6)
+                    .Select(m => new
+                    {
+                        r = m.Role == "user" ? "You" : m.Role == "note" ? "Note" : "AI",
+                        t = Brain.First(Scrubber.ForShare(m.Text), 420)
+                    })
+                    .ToList();
+                if (msgs.Count == 0) continue;
+                outChats.Add(new
+                {
+                    id = ch.Id,
+                    title = Brain.First(Scrubber.ForShare(ch.Title), 90),
+                    project = ch.Project,
+                    source = ch.Source,
+                    when = ch.When,
+                    count = ch.Count,
+                    msgs
+                });
+            }
+
+            var payload = JsonSerializer.SerializeToUtf8Bytes(new { generated = DateTime.Now.ToString("d MMM, HH:mm"), chats = outChats });
+            var aesKey = RandomNumberGenerator.GetBytes(32);
+            var nonce = RandomNumberGenerator.GetBytes(12);
+            var cipher = new byte[payload.Length];
+            var tag = new byte[16];
+            try
+            {
+                using var aes = new AesGcm(aesKey, 16);
+                aes.Encrypt(nonce, payload, cipher, tag);
+                var wrapped = phoneRsa.Encrypt(aesKey, RSAEncryptionPadding.OaepSHA256);
+                using (var fs = File.Create(tmpPkg))
+                {
+                    fs.Write(BitConverter.GetBytes((ushort)wrapped.Length));
+                    fs.Write(wrapped);
+                    fs.Write(nonce);
+                    fs.Write(cipher);
+                    fs.Write(tag);
+                }
+                Run(adb, "push", tmpPkg, Folder + "/laptop_chats.pbc");
+                Audit("Phone View Push", outChats.Count);
+                return $"Pushed {outChats.Count} encrypted chats to phone";
+            }
+            finally { CryptographicOperations.ZeroMemory(aesKey); }
+        }
+        catch (Exception) { return "Waiting for paired USB phone"; }
+        finally
+        {
+            try { File.Delete(tmpPub); } catch { }
+            try { File.Delete(tmpPkg); } catch { }
+            try { gate.ReleaseMutex(); } catch { }
+        }
     }
     public static void Watch(Brain b)
     {

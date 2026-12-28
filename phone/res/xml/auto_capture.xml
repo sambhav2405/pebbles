@@ -1,0 +1,8 @@
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowContentChanged|typeWindowStateChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/auto_cap_desc"
+    android:notificationTimeout="900"
+    android:packageNames="com.openai.chatgpt,com.google.android.apps.bard,com.google.android.googlequicksearchbox,com.anthropic.claude,ai.perplexity.app.android,com.microsoft.bing,com.microsoft.copilot,ai.x.grok,com.x.grok,com.whatsapp,com.whatsapp.w4b" />

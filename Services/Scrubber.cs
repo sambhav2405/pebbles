@@ -40,12 +40,13 @@ public static class Scrubber
     private static readonly Regex Ip = new(@"(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w.])", O);
     private static readonly Regex UserDir = new(@"([A-Za-z]:[\\/]+Users[\\/]+|/Users/|/home/|C--Users-)[^\\/\s""'`<>|:-]+", I);
 
-    public static string Clean(string s, List<VaultSecret>? found = null, string source = "", DateTime when = default)
+    public static string Clean(string s, List<VaultSecret>? found = null, string source = "", DateTime when = default, bool keepContacts = false)
     {
         if (string.IsNullOrEmpty(s)) return "";
         s = Private.Replace(s, "[private]");
         foreach (var r in Rules)
         {
+            if (keepContacts && (r.To == "[email]" || r.To == "[phone]")) continue;
             if (r.Vault < 0 || found == null) { s = r.Rx.Replace(s, r.To); continue; }
             s = r.Rx.Replace(s, m =>
             {
@@ -74,7 +75,8 @@ public static class Scrubber
     }
 
     /// <summary>Extra pass for anything that leaves this PC: also hides the Windows user name in paths.</summary>
-    public static string ForShare(string s) => UserDir.Replace(Clean(s), "$1me");
+    public static string ForShare(string s) => ForShare(s, false);
+    public static string ForShare(string s, bool keepContacts) => UserDir.Replace(Clean(s, keepContacts: keepContacts), "$1me");
 
     private static readonly Regex Dummy = new(@"^(?:x+|\*+|\.+|your|my[-_]|example|test[-_]?key|dummy|fake|process\.|os\.|env\.|self\.|config\.|\$|%|<|http|\d{1,5}$|[A-Za-z]:\\|\w+\()|xxxx|\*\*\*|\.\.\.|example|placeholder", I);
     private static bool Worth(string v) => v.Length >= 6 && !Dummy.IsMatch(v) && v.Distinct().Count() > 4 && !NotKey.IsMatch(v);

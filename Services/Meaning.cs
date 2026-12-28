@@ -157,7 +157,16 @@ public class Meaning : IDisposable
 public static class MeaningHost
 {
     private static readonly object L = new(); private static Meaning? _m; private static DateTime _used; private static bool _bad;
-    private static readonly Timer Idle = new(_ => { lock (L) if (_m != null && DateTime.Now - _used > TimeSpan.FromMinutes(3)) { _m.Dispose(); _m = null; } }, null, 60_000, 60_000);
+    private static readonly Timer Idle = new(_ =>
+    {
+        lock (L)
+            if (_m != null && DateTime.Now - _used > TimeSpan.FromSeconds(60))
+            {
+                _m.Dispose();
+                _m = null;
+                GC.Collect(2, GCCollectionMode.Optimized, false);
+            }
+    }, null, 30_000, 30_000);
     /// <summary>Loads the model and the chats before the first question comes.</summary>
     public static void Warm(Brain b) { try { Near(b, "hello", 1); } catch (Exception e) { Log.Write(e); } }
     public static void Close() { lock (L) { _m?.Dispose(); _m = null; } }

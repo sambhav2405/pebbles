@@ -33,6 +33,7 @@ public static class Program
                 case "--test-usb" when AppPaths.IsTest: UsbInbox.Verify(b); o.WriteLine("PASS USB integrity, deduplication, personal scope, sealed record, log"); return 0;
                 case "--usb-pair": UsbInbox.Pair(a[1],a[2]); o.WriteLine("Paired USB receiver"); return 0;
                 case "--usb-import": o.WriteLine(UsbInbox.Poll(b)); return 0;
+                case "--usb-push": o.WriteLine(UsbInbox.PushChatsToPhone(b)); return 0;
                 case "--usb-watch": UsbInbox.Watch(b); return 0;
                 case "--usb-pause": UsbInbox.Pause(true); return 0;
                 case "--usb-resume": UsbInbox.Pause(false); return 0;
@@ -101,6 +102,7 @@ public static class Program
                 case "--get-llm" when AppPaths.IsTest: Services.LocalAi.Download(Services.LocalAi.Models.FirstOrDefault(m => m.Id == a[1]), _ => { }, default, a[1] == "nvidia").GetAwaiter().GetResult(); o.WriteLine("ready"); return 0;
                 case "--test-live" when AppPaths.IsTest: using (new Live(() => { var lr = new Importer(b).Run(); if (lr?.NewMessages > 0) o.WriteLine($"new {lr.NewMessages}"); })) { o.WriteLine("watching"); Thread.Sleep(int.Parse(a[1]) * 1000); } return 0;
                 case "--test-access" when AppPaths.IsTest: Access.Set(a[1], a.Skip(2)); o.WriteLine(string.Join(",", Access.Of(a[1]))); return 0;
+                case "--test-contacts" when AppPaths.IsTest: Access.SetContacts(a[1], a[2] == "1"); o.WriteLine(Access.ContactsAllowed(a[1]) ? "contacts=1" : "contacts=0"); return 0;
                 case "--test-section" when AppPaths.IsTest: Sections.Set(b, a[1], a[2]); o.WriteLine(Sections.Mostly(b, a[1])); return 0;
                 case "--test-browser" when AppPaths.IsTest: Browser.Register(); o.WriteLine(Browser.Folder); return 0;
                 case "--brief" when AppPaths.IsTest: o.WriteLine(Brief.Of(b.Messages(a[1])) ?? "none"); return 0;
@@ -150,7 +152,56 @@ public static class Program
                 case "--team-repair" when AppPaths.IsTest: Teams.Repair(b); foreach (var t in Teams.All(b.Settings())) o.WriteLine($"{t.Project} {t.Repo}"); return 0;
                 case "--waiting" when Accounts.Testing: o.WriteLine("waiting " + string.Join(",", new Accounts(b).Waiting(b.Settings().TeamRepo))); return 0;
                 case "--downloads": foreach (var x in new Importer(b).FromDownloads(a.Length > 1)) o.WriteLine($"{x.Source} chats {x.Chats} messages {x.NewMessages}"); o.WriteLine("done"); return 0;
-                case "--find": var fw = System.Diagnostics.Stopwatch.StartNew(); var fr = b.Search(string.Join(' ', a.Skip(1)), 8, "", out var also); if (a[0] == "--find" && Environment.GetEnvironmentVariable("PEBBLES_TIME") != null) o.WriteLine($"{fw.ElapsedMilliseconds} ms, also {string.Join(", ", also)}"); foreach (var x in fr) o.WriteLine($"{x.Source} | {x.Project} | {x.Title} | {x.Snippet}"); return 0;
+                case "--find":
+                case "--find-json":
+                {
+                    var fw = System.Diagnostics.Stopwatch.StartNew();
+                    bool jsonOut = a[0] == "--find-json";
+                    bool robotMeta = a.Contains("--robot-meta");
+                    string month = "";
+                    var qTerms = new List<string>();
+                    for (int idx = 1; idx < a.Length; idx++)
+                    {
+                        if (a[idx] == "--month" && idx + 1 < a.Length) { month = a[++idx].Trim(); }
+                        else if (a[idx] == "--robot-meta") { robotMeta = true; }
+                        else qTerms.Add(a[idx]);
+                    }
+                    var qStr = string.Join(' ', qTerms);
+                    var fr = b.Search(qStr, month != "" ? 60 : 12, "", out var also);
+                    if (month != "") fr = fr.Where(x => x.Updated.ToString("yyyy-MM").StartsWith(month, StringComparison.OrdinalIgnoreCase)).Take(10).ToList();
+                    else fr = fr.Take(10).ToList();
+                    if (jsonOut)
+                    {
+                        var hits = fr.Select(x => new { id = x.Id, source = x.From, project = x.Project, date = x.Updated.ToString("yyyy-MM-dd"), title = Scrubber.Clean(x.Title), snippet = Scrubber.Clean(x.Snippet) }).ToList();
+                        var payloadJson = System.Text.Json.JsonSerializer.Serialize(hits);
+                        if (robotMeta)
+                        {
+                            long retTok = Math.Max(1, payloadJson.Length / 4);
+                            long rawTok = Math.Max(retTok, fr.Sum(x => Math.Max(200, x.Count * 110)));
+                            double savedPct = Math.Clamp((1.0 - (double)retTok / rawTok) * 100.0, 0.0, 99.9);
+                            var metaEnv = new { schema_version = 1, elapsed_ms = fw.ElapsedMilliseconds, timed_out = false, month = month == "" ? null : month, estimated_tokens_returned = retTok, estimated_tokens_saved_pct = Math.Round(savedPct, 2), count = hits.Count, hits };
+                            o.WriteLine(System.Text.Json.JsonSerializer.Serialize(metaEnv));
+                        }
+                        else o.WriteLine(payloadJson);
+                        return 0;
+                    }
+                    if (Environment.GetEnvironmentVariable("PEBBLES_TIME") != null) o.WriteLine($"{fw.ElapsedMilliseconds} ms, also {string.Join(", ", also)}");
+                    foreach (var x in fr) o.WriteLine($"{x.Source} | {x.Project} | {x.Title} | {x.Snippet}");
+                    return 0;
+                }
+                case "--hook-pretool":
+                {
+                    var cwd = a.Length > 1 ? a[1] : Directory.GetCurrentDirectory();
+                    var cp = CodeMap.ResolveProject(b, cwd);
+                    var proj = cp?.Name ?? Path.GetFileName(cwd.TrimEnd('\\', '/'));
+                    var cg = CodeGuard.CheckBeforeWork(b, cwd);
+                    var facts = KnowledgeGraph.QueryFacts(b, proj, "", "", 2);
+                    var sbHook = new StringBuilder();
+                    sbHook.Append($"[Pebbles] {proj}: {cg.FirstLine}");
+                    if (facts.Count > 0) sbHook.Append(" | Facts: " + string.Join("; ", facts.Select(f => Brain.First(Scrubber.Clean(f.FactText), 65))));
+                    o.WriteLine(Brain.First(sbHook.ToString(), 340));
+                    return 0;
+                }
                 case "--commits": foreach (var x in new CodeLinks(b).Of(b.Get(a[1])!)) o.WriteLine(x.Line); return 0;
                 case "--commit": var (cm, cf) = new CodeLinks(b).For(a[1]); o.WriteLine(cm?.Line ?? "not found"); foreach (var x in cf) o.WriteLine($"{x.Id} {x.Title}"); return 0;
                 case "--handoff": o.WriteLine(new CodeLinks(b).Handoff(b.Get(a[1])!)); return 0;

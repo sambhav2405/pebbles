@@ -17,12 +17,14 @@ public partial class Importer
     }
     private const string ExportTable = "CREATE TABLE IF NOT EXISTS exports(path TEXT PRIMARY KEY, source TEXT, chats INTEGER, size INTEGER, mtime INTEGER, keep INTEGER)";
 
-    private static List<ZipArchiveEntry> ChatParts(ZipArchive z, Kind k) => z.Entries.Where(e => k == Kind.Chats ? IsChats(e.Name) : k == Kind.Gemini ? IsGemini(e) : k == Kind.GeminiHtml && IsGeminiPage(e)).ToList();
+    private static List<ZipArchiveEntry> ChatParts(ZipArchive z, Kind k) => z.Entries.Where(e => k == Kind.Chats ? IsChats(e.Name) : k == Kind.WhatsAppMeta ? IsWhatsAppMetaName(e.Name) : k == Kind.Gemini ? IsGemini(e) : k == Kind.GeminiHtml && IsGeminiPage(e)).ToList();
 
     /// <summary>A single file taken out of an export. Google's page for other products looks the same, so only questions marked Gemini Apps count.</summary>
     private static Kind LookFile(string path)
     {
-        var ext = Path.GetExtension(path).ToLowerInvariant(); if (ext is not (".json" or ".html" or ".htm")) return Kind.None;
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext == ".txt" && IsWhatsAppMetaName(Path.GetFileName(path))) return Kind.WhatsAppMeta;
+        if (ext is not (".json" or ".html" or ".htm")) return Kind.None;
         if (ext == ".json" && IsChats(Path.GetFileName(path))) return Kind.Chats;
         using var r = new StreamReader(path, Encoding.UTF8); var b = new char[1 << 18]; int n = r.ReadBlock(b, 0, b.Length); var head = new string(b, 0, n);
         if (ext != ".json") return head.Contains("outer-cell") && head.Contains("mdl-typography--title") ? Kind.GeminiHtml : Kind.None;

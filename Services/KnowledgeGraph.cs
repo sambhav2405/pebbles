@@ -460,6 +460,75 @@ CREATE TABLE IF NOT EXISTS embed_cache(
         return $"Rolled back audit #{auditId} ({entry.Op} on {entry.TargetTable}:{entry.TargetId}).";
     }
 
+    public static List<KgFact> AllFacts(Brain brain, string project = "", bool includeSuperseded = true, int limit = 160)
+    {
+        using var c = brain.Open();
+        Init(c);
+        var where = new List<string>();
+        var args = new List<(string, object?)>();
+        if (!string.IsNullOrWhiteSpace(project)) { where.Add("lower(project)=lower($p)"); args.Add(("$p", project.Trim())); }
+        if (!includeSuperseded) where.Add("valid_to IS NULL AND invalidated_at IS NULL");
+        var sql = "SELECT id,project,section,subject,predicate,object,fact_text,valid_from,valid_to,recorded_at,invalidated_at,session_id,provenance_5we FROM kg_facts"
+            + (where.Count > 0 ? " WHERE " + string.Join(" AND ", where) : "")
+            + $" ORDER BY recorded_at DESC LIMIT {Math.Clamp(limit, 1, 500)}";
+        using var cmd = Brain.Cmd(c, sql, args.ToArray());
+        using var r = cmd.ExecuteReader();
+        var list = new List<KgFact>();
+        while (r.Read())
+        {
+            var sec = r.GetString(2);
+            var proj = r.GetString(1);
+            if ((brain.Parts != null && !brain.Parts.Contains(sec)) || !brain.MayProject(proj)) continue;
+            list.Add(new KgFact(r.GetString(0), proj, sec, r.GetString(3), r.GetString(4), r.GetString(5), r.GetString(6),
+                r.GetString(7), r.IsDBNull(8) ? null : r.GetString(8), r.GetString(9), r.IsDBNull(10) ? null : r.GetString(10),
+                r.GetString(11), r.GetString(12)));
+        }
+        return list;
+    }
+
+    public record ProjectTunnel(string Topic, List<string> Projects, int FactCount, string Sample);
+    /// <summary>MemPalace-inspired cross-project tunnels: finds entities, tools, and decisions shared across two or more projects.</summary>
+    public static List<ProjectTunnel> Tunnels(Brain brain, string project = "", int limit = 20)
+    {
+        var facts = AllFacts(brain, "", includeSuperseded: false, limit: 350);
+        var byKey = new Dictionary<string, List<KgFact>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in facts)
+        {
+            foreach (var k in new[] { f.Subject, f.Object }.Where(x => x.Length >= 3 && x.Length <= 42))
+            {
+                if (!byKey.TryGetValue(k, out var l)) byKey[k] = l = new();
+                l.Add(f);
+            }
+        }
+        var tunnels = new List<ProjectTunnel>();
+        foreach (var (topic, list) in byKey)
+        {
+            var projs = list.Select(x => x.Project).Where(p => p != "" && brain.MayProject(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (projs.Count < 2) continue;
+            if (!string.IsNullOrWhiteSpace(project) && !projs.Contains(project.Trim(), StringComparer.OrdinalIgnoreCase)) continue;
+            tunnels.Add(new ProjectTunnel(topic, projs, list.Count, Brain.First(list[0].FactText, 120)));
+        }
+        // Fallback/supplement with shared tech topics from chats if few KG facts exist yet
+        if (tunnels.Count < limit)
+        {
+            using var c = brain.Open();
+            using var q = Brain.Cmd(c, "SELECT c.project, COALESCE(NULLIF(m.thread_kind,''),''), c.source FROM chats c LEFT JOIN thread_metadata m ON m.thread_id=c.id WHERE c.pending=0 AND c.member='' AND c.project<>'' LIMIT 1200");
+            using var r = q.ExecuteReader();
+            var bySrc = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            while (r.Read())
+            {
+                var p = r.GetString(0); var s = r.GetString(2);
+                if (Topics.Is(p) || !brain.MayProject(p) || s is "GitHub" or "LinkedIn" or "Notes") continue;
+                if (!bySrc.TryGetValue(s, out var set)) bySrc[s] = set = new(StringComparer.OrdinalIgnoreCase);
+                set.Add(p);
+            }
+            foreach (var (src, set) in bySrc.Where(kv => kv.Value.Count >= 2))
+                if (!tunnels.Any(t => t.Topic.Equals(src, StringComparison.OrdinalIgnoreCase)))
+                    tunnels.Add(new ProjectTunnel("AI: " + src, set.OrderBy(x => x).Take(8).ToList(), set.Count, $"Shared workflow across {set.Count} projects via {src}"));
+        }
+        return tunnels.OrderByDescending(t => t.Projects.Count).ThenByDescending(t => t.FactCount).Take(limit).ToList();
+    }
+
     public static int PruneInvalidatedFacts(Brain brain, int olderThanDays = 90, string actor = "mcp")
     {
         olderThanDays = Math.Clamp(olderThanDays, 1, 3650);

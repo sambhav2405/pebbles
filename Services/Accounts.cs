@@ -315,7 +315,7 @@ public class Accounts
         if (d.GitHubAt != null)
         {
             sb.Append($"\n## GitHub: {d.GitHub}\nBio: {(d.GitHubBio == "" ? "empty" : Scrubber.Clean(d.GitHubBio))}\n{d.Repos.Count(r => !r.Private)} public and {d.Repos.Count(r => r.Private)} private repositories\n");
-            foreach (var r in d.Repos.Where(r => !r.Fork).GroupBy(r => r.Private).OrderBy(g => g.Key).SelectMany(g => g.OrderByDescending(r => r.Tips().Count).ThenByDescending(r => r.Pushed).Take(g.Key ? 12 : 30).OrderByDescending(r => r.Pushed))) sb.Append($"- {r.Name} ({(r.Private ? "PRIVATE" : "public")}, {r.Language}, {r.Pushed:yyyy-MM-dd}): {Brain.First(Scrubber.Clean(r.About), 140)}{(r.Tips() is { Count: > 0 } t ? " [" + string.Join(", ", t) + "]" : "")}\n");
+            foreach (var r in d.Repos.Where(r => !r.Fork).GroupBy(r => r.Private).OrderBy(g => g.Key).SelectMany(g => g.OrderByDescending(r => r.Tips().Count).ThenByDescending(r => r.Pushed).Take(g.Key ? 50 : 40).OrderByDescending(r => r.Pushed))) sb.Append($"- {r.Name} ({(r.Private ? "PRIVATE" : "public")}, {r.Language}, {r.Pushed:yyyy-MM-dd}): {Brain.First(Scrubber.Clean(r.About), 140)}{(r.Tips() is { Count: > 0 } t ? " [" + string.Join(", ", t) + "]" : "")}\n");
         }
         sb.Append("\n## Real projects from my AI chats\n"); var about = _b.Rules().ToDictionary(r => r.Name, r => r.About); foreach (var p in _b.Projects().Where(p => p.Name is not ("GitHub" or "LinkedIn") && !Topics.Is(p.Name)).Take(12)) sb.Append($"- {p.Name}, {p.Info}: {Brain.First(about.GetValueOrDefault(p.Name, ""), 160)}\n");
         return sb.ToString();

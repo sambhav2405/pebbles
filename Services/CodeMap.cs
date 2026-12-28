@@ -238,9 +238,11 @@ public static class CodeMap
 
         if (projects.Count == 0) return "No matching code projects indexed. Call scan_projects first.";
 
+        var tokens = Regex.Matches(query.ToLowerInvariant(), @"[\p{L}\p{N}_.]{2,}").Select(m => m.Value).Distinct().Take(6).ToArray();
         var results = new List<string>();
         foreach (var p in projects)
         {
+            if (!b.MayProject(p.Name)) continue;
             var files = new List<string>();
             using (var db = b.Open())
             using (var cmd = Brain.Cmd(db, "SELECT path FROM code_files WHERE project_root=$r", ("$r", p.Root)))
@@ -257,9 +259,11 @@ public static class CodeMap
                     foreach (var line in File.ReadLines(full))
                     {
                         ln++;
-                        if (line.Contains(query, StringComparison.OrdinalIgnoreCase))
+                        bool match = line.Contains(query, StringComparison.OrdinalIgnoreCase)
+                            || (tokens.Length > 1 && tokens.All(t => line.Contains(t, StringComparison.OrdinalIgnoreCase)));
+                        if (match)
                         {
-                            results.Add($"{full}:{ln}: {Cut(Scrubber.Clean(line.Trim()), 140)}");
+                            results.Add($"{full}:{ln}: {Cut(Scrubber.Clean(line.Trim(), keepContacts: b.AllowContacts), 140)}");
                             if (results.Count >= maxHits) return string.Join("\n", results);
                         }
                     }
@@ -296,7 +300,7 @@ public static class CodeMap
             if (ln > endLine) break;
             sb.AppendLine($"{ln,5}: {line}");
         }
-        return Scrubber.Clean(sb.ToString());
+        return Scrubber.Clean(sb.ToString(), keepContacts: b.AllowContacts);
     }
 
     private static readonly Regex SecretName = new(@"^(?:\.env(?:\.(?!example$|sample$|template$).*)?|.*\.(?:env|pem|key|pfx|p12|p8|jks|keystore|kdbx|ppk|tfvars|tfstate|ovpn|dat|db|sqlite3?|session)|id_(?:rsa|dsa|ecdsa|ed25519).*|\.?(?:npmrc|pypirc|netrc|_netrc|git-credentials|pgpass|htpasswd|dev\.vars.*)|(?:.*[._-])?(?:credentials?|secrets?|passwords?|tokens?)(?:\.(?:json|ya?ml|toml|txt|xml|ini|cfg|conf|properties|csv|md))?|.*service[_-]?account.*\.json|google-services\.json|googleservice-info\.plist|(?:local|key|keystore|signing)\.properties|appsettings\..*\.json|settings\.local\.json)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -306,9 +310,11 @@ public static class CodeMap
     public static CodeProject? ResolveProject(Brain b, string projectOrPath)
     {
         var key = projectOrPath.Trim();
+        var norm = Regex.Replace(key.ToLowerInvariant(), @"[\s_-]+", "");
         var all = ProjectScanner.ListProjects(b);
         return all.FirstOrDefault(p => p.Root.Equals(key, StringComparison.OrdinalIgnoreCase))
             ?? all.FirstOrDefault(p => p.Name.Equals(key, StringComparison.OrdinalIgnoreCase))
+            ?? all.FirstOrDefault(p => norm.Length > 1 && Regex.Replace(p.Name.ToLowerInvariant(), @"[\s_-]+", "") == norm)
             ?? all.FirstOrDefault(p => key.Length > 2 && (p.Name.Contains(key, StringComparison.OrdinalIgnoreCase) || p.Root.Contains(key, StringComparison.OrdinalIgnoreCase)));
     }
 
@@ -403,7 +409,7 @@ public static class CodeMap
                 catch { }
             }
         }
-        return hits.Count == 0 ? $"No references to '{symbolName}' found." : Scrubber.Clean(string.Join("\n", hits));
+        return hits.Count == 0 ? $"No references to '{symbolName}' found." : Scrubber.Clean(string.Join("\n", hits), keepContacts: b.AllowContacts);
     }
 
     /// <summary>Serena-style file outline: returns only symbols and line numbers for a single file.</summary>
@@ -432,7 +438,7 @@ public static class CodeMap
         var sb = new StringBuilder();
         sb.AppendLine($"# Outline: {rel} ({syms.Count} symbols)");
         foreach (var s in syms) sb.AppendLine($"  L{s.Line}: [{s.Kind}] {s.Signature}");
-        return Scrubber.Clean(sb.ToString());
+        return Scrubber.Clean(sb.ToString(), keepContacts: b.AllowContacts);
     }
 
     /// <summary>Measures exact token savings of RepoMap + FindSymbol + FindReferences + ReadCodeSlice vs reading full project files.</summary>

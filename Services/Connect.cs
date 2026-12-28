@@ -48,4 +48,22 @@ public static class Connect
         if (old != "") File.WriteAllText(a.Config + ".before-pebbles", old, new UTF8Encoding(false));
         AppPaths.SafeWrite(a.Config, new UTF8Encoding(false).GetBytes(next), false); Access.Seen(a.Name);
     }
+
+    /// <summary>Claude-mem style PreToolUse hook snippet that injects a compact Pebbles index before native memory reads.</summary>
+    public static string HookSnippet() => new JsonObject
+    {
+        ["hooks"] = new JsonObject
+        {
+            ["PreToolUse"] = new JsonArray(new JsonObject
+            {
+                ["matcher"] = "Read|Grep|Glob",
+                ["hooks"] = new JsonArray(new JsonObject
+                {
+                    ["type"] = "command",
+                    ["command"] = $"\"{Exe}\" --hook-pretool",
+                    ["timeout"] = 3
+                })
+            })
+        }
+    }.ToJsonString(Brain.Json);
 }

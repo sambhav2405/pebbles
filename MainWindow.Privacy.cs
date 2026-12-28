@@ -15,9 +15,9 @@ namespace Pebbles;
 
 public class AccessRow
 {
-    public string App { get; init; } = ""; public HashSet<string> Parts { get; init; } = new();
+    public string App { get; init; } = ""; public HashSet<string> Parts { get; init; } = new(); public bool Contacts { get; init; }
     public bool Technical => Parts.Contains(Sections.Technical); public bool Professional => Parts.Contains(Sections.Professional); public bool Study => Parts.Contains(Sections.Study); public bool Personal => Parts.Contains(Sections.Personal);
-    public string NameT => App + " may read Technical"; public string NameP => App + " may read Professional"; public string NameS => App + " may read Study"; public string NameX => App + " may read Personal";
+    public string NameT => App + " may read Technical"; public string NameP => App + " may read Professional"; public string NameS => App + " may read Study"; public string NameX => App + " may read Personal"; public string NameC => App + " may read Contacts and Links";
 }
 
 /// <summary>Who may read what, the reading list, the local AI, saving new chats at once, and new projects.</summary>
@@ -37,16 +37,66 @@ public partial class MainWindow
     private void LoadPrivacy()
     {
         var a = Access.Load(); foreach (var c in Connect.Apps().Where(c => c.Connected)) a.TryAdd(c.Name, Access.Start.ToList());
-        AccessList.ItemsSource = a.OrderBy(x => x.Key).Select(x => new AccessRow { App = x.Key, Parts = x.Value.ToHashSet() }).ToList(); AccessNone.Visibility = a.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var ca = Access.ContactsApps();
+        AccessList.ItemsSource = a.OrderBy(x => x.Key).Select(x => new AccessRow { App = x.Key, Parts = x.Value.ToHashSet(), Contacts = ca.Contains(x.Key) }).ToList(); AccessNone.Visibility = a.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var n = Sections.Count(_b); string C(string s) => n.GetValueOrDefault(s).ToString("N0");
         PartCount.Text = $"Your questions so far: {C(Sections.Technical)} technical, {C(Sections.Professional)} professional, {C(Sections.Study)} study, {C(Sections.Personal)} personal and {C(Sections.Unsure)} not clear. Unclear ones go only to an app that may read all four.";
         var l = Access.Reads(_b); ReadsList.ItemsSource = l; ReadsNone.Visibility = l.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var tel = Access.Stats(_b);
+        TelemetrySummary.Text = tel.Calls == 0
+            ? "No MCP reads logged yet."
+            : $"{tel.Calls:N0} MCP calls · {tel.TokensReturned:N0} tok returned vs ~{tel.EstimatedRawTokens:N0} raw ({tel.SavedPct:0.1}% saved)"
+              + (tel.TopTools.Count > 0 ? "\nTop: " + string.Join(" · ", tel.TopTools.Take(3).Select(t => $"{t.Tool} ({t.Count}×, ~{t.AvgTok} tok)")) : "");
+        LoadScopeLocks(a.Keys.OrderBy(x => x).ToList());
     }
+    private void LoadScopeLocks(List<string> apps)
+    {
+        var selApp = ScopeAppPick.SelectedItem as string;
+        ScopeAppPick.ItemsSource = apps;
+        if (apps.Count > 0) ScopeAppPick.SelectedItem = selApp != null && apps.Contains(selApp) ? selApp : apps[0];
+        var projs = _b.Projects().Where(p => !Topics.Is(p.Name) && p.Name != Brain.Unsorted).Select(p => p.Name).ToList();
+        var selProj = ScopeProjPick.SelectedItem as string;
+        ScopeProjPick.ItemsSource = projs;
+        if (projs.Count > 0) ScopeProjPick.SelectedItem = selProj != null && projs.Contains(selProj) ? selProj : projs[0];
+        RefreshScopeButton();
+    }
+    private void RefreshScopeButton()
+    {
+        var app = ScopeAppPick.SelectedItem as string ?? "";
+        var proj = ScopeProjPick.SelectedItem as string ?? "";
+        var locked = app != "" ? Access.LockedProjects(app) : new HashSet<string>();
+        bool isLocked = proj != "" && locked.Contains(proj);
+        ScopeLockBtn.Content = isLocked ? "Unlock project" : "Lock project";
+        ScopeLockBtn.IsEnabled = app != "" && proj != "";
+        ScopeLockedInfo.Text = locked.Count == 0
+            ? $"All projects open to {(app == "" ? "selected app" : app)} (subject to category checkboxes above)."
+            : $"{app} cannot read: {string.Join(", ", locked.OrderBy(x => x))}";
+    }
+    private void ScopeApp_Changed(object s, SelectionChangedEventArgs e) => RefreshScopeButton();
+    private void ScopeProj_Changed(object s, SelectionChangedEventArgs e) => RefreshScopeButton();
+    private async void ScopeLock_Click(object s, RoutedEventArgs e)
+    {
+        if (ScopeAppPick.SelectedItem is not string app || ScopeProjPick.SelectedItem is not string proj) return;
+        bool isLocked = Access.LockedProjects(app).Contains(proj);
+        if (isLocked && !await VerifyOwner($"Allow {app} to read project '{proj}'")) return;
+        Access.SetProjectLock(app, proj, !isLocked);
+        Say(!isLocked ? $"{proj} is now locked for {app}" : $"{proj} unlocked for {app}");
+        RefreshScopeButton();
+    }
+    private void CopyHook_Click(object s, RoutedEventArgs e) => Copy(Connect.HookSnippet(), "PreToolUse hook copied. Paste into Claude Code settings.json.");
     private async void Access_Click(object s, RoutedEventArgs e)
     {
         var box = (CheckBox)s; var row = (AccessRow)box.DataContext; var part = (string)box.Tag; bool on = box.IsChecked == true;
         try
         {
+            if (part == "contacts")
+            {
+                if (on && !await VerifyOwner($"Let {row.App} read phone numbers, emails and public links")) { box.IsChecked = false; return; }
+                Access.SetContacts(row.App, on);
+                Say(on ? $"{row.App} may see phone numbers, emails and public links now" : $"{row.App} no longer sees phone numbers or emails");
+                LoadPrivacy();
+                return;
+            }
             if (on && !await VerifyOwner($"Let {row.App} read your {part} part")) { box.IsChecked = false; return; } // closing needs no PIN, opening does
             var p = Access.Of(row.App); if (on) p.Add(part); else p.Remove(part); Access.Set(row.App, p); Say(on ? $"{row.App} may read {part} now" : $"{row.App} can no longer read {part}"); LoadPrivacy();
         }

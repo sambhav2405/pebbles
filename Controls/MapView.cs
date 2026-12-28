@@ -18,6 +18,9 @@ public class MapView : FrameworkElement
         public int Hub = -1;
         public string? Label;
         public Chat? Chat;
+        public KgFact? Fact;
+        public bool IsSuperseded;
+        public bool Dimmed;
         public Brush Fill = Brushes.White;
         public string Badge = "";
         public string Stats = "";
@@ -42,10 +45,13 @@ public class MapView : FrameworkElement
 
     private readonly List<Dot> _dots = new();
     private readonly List<Chat> _rawChats = new();
+    private readonly List<KgFact> _rawFacts = new();
     private readonly List<(double X, double Y, double R, byte A)> _stars = new();
     private double _yaw = .35, _pitch = .22, _zoom = 1, _spin;
     private Point _from;
-    private bool _drag, _moved, _on;
+    private bool _drag, _moved, _on, _showKg = true;
+    private string _filter = "";
+    private DateTime? _cutoff;
     private Dot? _hot;
     private MapMode _mode = MapMode.Orbit;
     private MapTheme _theme = MapTheme.Aurora;
@@ -124,12 +130,23 @@ public class MapView : FrameworkElement
 
     public void SetMode(MapMode mode) { _mode = mode; RebuildLayout(); if (_mode == MapMode.Branch) { Stop(); _yaw = 0; _pitch = 0; _zoom = 1; } else ResetView(); }
     public void SetTheme(MapTheme theme) { _theme = theme; InvalidateVisual(); }
+    public void SetFilter(string filter) { _filter = (filter ?? "").Trim(); RebuildLayout(); }
+    public void SetShowKg(bool show) { _showKg = show; RebuildLayout(); }
+    public void SetCutoff(DateTime? cutoff) { _cutoff = cutoff; RebuildLayout(); }
+    public (DateTime Min, DateTime Max) DateBounds()
+    {
+        if (_rawChats.Count == 0) return (DateTime.Today.AddMonths(-6), DateTime.Today);
+        var valid = _rawChats.Select(c => c.Updated).Where(d => d.Year > 2000).ToList();
+        return valid.Count == 0 ? (DateTime.Today.AddMonths(-6), DateTime.Today) : (valid.Min().Date, valid.Max().Date.AddDays(1));
+    }
     public void ResetView() { _yaw = _mode == MapMode.Orbit ? .25 : .35; _pitch = _mode == MapMode.Orbit ? .42 : .18; _zoom = 1; if (_mode != MapMode.Branch) Spin(.008); InvalidateVisual(); }
 
-    public void Load(List<Chat> chats)
+    public void Load(List<Chat> chats, List<KgFact>? facts = null)
     {
         _rawChats.Clear();
         _rawChats.AddRange(chats);
+        _rawFacts.Clear();
+        if (facts != null) _rawFacts.AddRange(facts);
         RebuildLayout();
     }
 
@@ -138,13 +155,15 @@ public class MapView : FrameworkElement
         _dots.Clear();
         _hot = null;
         var pal = Palettes[_theme];
-        var totalChats = _rawChats.Count;
-        var totalMsgs = _rawChats.Sum(c => c.Count);
-        var groups = _rawChats.Where(c => !Services.Topics.Is(c.Project))
+        var filteredChats = _cutoff is { } cut ? _rawChats.Where(c => c.Updated <= cut).ToList() : _rawChats;
+        var totalChats = filteredChats.Count;
+        var totalMsgs = filteredChats.Sum(c => c.Count);
+        var groups = filteredChats.Where(c => !Services.Topics.Is(c.Project))
             .GroupBy(c => c.Project)
             .OrderByDescending(g => g.Count())
             .Take(14)
             .ToList();
+        string fl = _filter.ToLowerInvariant();
 
         var root = new Dot
         {
@@ -251,17 +270,50 @@ public class MapView : FrameworkElement
                     cz = h.Z + Math.Sin(sa) * sr * d;
                 }
 
+                bool chMatch = fl == "" || ch.Title.Contains(fl, StringComparison.OrdinalIgnoreCase) || ch.Project.Contains(fl, StringComparison.OrdinalIgnoreCase) || ch.Source.Contains(fl, StringComparison.OrdinalIgnoreCase);
                 _dots.Add(new Dot
                 {
                     X = cx, Y = cy, Z = cz,
                     R = 3.8,
                     Hub = hub,
                     Chat = ch,
+                    Dimmed = fl != "" && !chMatch,
                     Fill = Colors.GetValueOrDefault(ch.Source, pal.Ink),
                     Badge = ch.Source.ToUpperInvariant(),
                     Stats = $"{ch.Project} · {ch.When} · {ch.Count} msgs",
                     Detail = string.IsNullOrWhiteSpace(ch.Snippet) ? "Click dot to open this chat" : ch.Snippet
                 });
+            }
+
+            if (_showKg)
+            {
+                var pFacts = _rawFacts.Where(f => f.Project.Equals(groups[g].Key, StringComparison.OrdinalIgnoreCase)
+                    && (_cutoff == null || DateTime.TryParse(f.ValidFrom, out var fdt) && fdt <= _cutoff.Value))
+                    .Take(10).ToList();
+                for (int fi = 0; fi < pFacts.Count; fi++)
+                {
+                    var kf = pFacts[fi];
+                    bool sup = !string.IsNullOrEmpty(kf.ValidTo) || !string.IsNullOrEmpty(kf.InvalidatedAt);
+                    double ang = gold * (items.Count + fi + 3);
+                    double rad = _mode == MapMode.Branch ? 120 : 62 + (fi % 2) * 14;
+                    double fx = h.X + (_mode == MapMode.Branch ? 145 : Math.Cos(ang) * rad);
+                    double fy = h.Y + (_mode == MapMode.Branch ? (fi - pFacts.Count / 2.0) * 13 : Math.Sin(ang) * rad * 0.65);
+                    double fz = _mode == MapMode.Branch ? 0 : h.Z + Math.Sin(ang + 1.2) * rad;
+                    bool fMatch = fl == "" || kf.FactText.Contains(fl, StringComparison.OrdinalIgnoreCase) || kf.Subject.Contains(fl, StringComparison.OrdinalIgnoreCase) || kf.Project.Contains(fl, StringComparison.OrdinalIgnoreCase);
+                    _dots.Add(new Dot
+                    {
+                        X = fx, Y = fy, Z = fz,
+                        R = 4.6,
+                        Hub = hub,
+                        Fact = kf,
+                        IsSuperseded = sup,
+                        Dimmed = fl != "" && !fMatch,
+                        Fill = sup ? B(245, 158, 11) : B(45, 212, 191),
+                        Badge = sup ? "SUPERSEDED FACT" : "ACTIVE FACT",
+                        Stats = $"{kf.Project} · since {kf.ValidFrom}" + (sup ? $" → {kf.ValidTo ?? kf.InvalidatedAt}" : " · live"),
+                        Detail = kf.FactText
+                    });
+                }
             }
         }
 
@@ -344,13 +396,31 @@ public class MapView : FrameworkElement
         foreach (var d in _dots.OrderBy(d => d.Sz))
         {
             double r = d.R * d.Sz * (d == _hot ? 1.55 : 1);
+            if (d.Dimmed) dc.PushOpacity(0.18);
             if (d.Label != null || d == _hot)
             {
                 double hr = r * (d == _hot ? 2.8 : 2.2);
                 dc.DrawEllipse(d == _hot ? pal.HotHalo : pal.Halo, null, new Point(d.Sx, d.Sy), hr, hr);
             }
             var fill = d.Label != null ? pal.HubFill : d.Fill;
-            dc.DrawEllipse(fill, d == _hot ? pal.HotRing : null, new Point(d.Sx, d.Sy), r, r);
+            if (d.Fact != null)
+            {
+                var diamond = new StreamGeometry();
+                using (var ctx = diamond.Open())
+                {
+                    ctx.BeginFigure(new Point(d.Sx, d.Sy - r * 1.25), true, true);
+                    ctx.LineTo(new Point(d.Sx + r * 1.25, d.Sy), true, false);
+                    ctx.LineTo(new Point(d.Sx, d.Sy + r * 1.25), true, false);
+                    ctx.LineTo(new Point(d.Sx - r * 1.25, d.Sy), true, false);
+                }
+                diamond.Freeze();
+                dc.DrawGeometry(d.IsSuperseded ? null : fill, d == _hot ? pal.HotRing : new Pen(fill, d.IsSuperseded ? 1.6 : 1.0), diamond);
+            }
+            else
+            {
+                dc.DrawEllipse(fill, d == _hot ? pal.HotRing : null, new Point(d.Sx, d.Sy), r, r);
+            }
+            if (d.Dimmed) dc.Pop();
         }
 
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
@@ -373,7 +443,7 @@ public class MapView : FrameworkElement
         }
     }
 
-    private Dot? At(Point p) => _dots.Where(d => d.Chat != null || d.Hub == 0 || d.Label == "You")
+    private Dot? At(Point p) => _dots.Where(d => d.Chat != null || d.Fact != null || d.Hub == 0 || d.Label == "You")
         .Select(d => (d, l: Math.Sqrt(Math.Pow(d.Sx - p.X, 2) + Math.Pow(d.Sy - p.Y, 2))))
         .Where(x => x.l < Math.Max(11, x.d.R * x.d.Sz + 5))
         .OrderBy(x => x.l)

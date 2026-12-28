@@ -116,12 +116,12 @@ try {
         }
     }
 
-    $oldDisableGui = $env:DOTNET_DISABLE_GUI_ERRORS
-    try {
-        $env:DOTNET_DISABLE_GUI_ERRORS = '1'
-        $probe = & $curExe --setup | Out-String
-        if ($LASTEXITCODE -ne 0 -or !($probe | ConvertFrom-Json).mcpServers) { throw "Installed runtime check failed" }
-    } finally { $env:DOTNET_DISABLE_GUI_ERRORS = $oldDisableGui }
+    foreach ($oldPrev in Get-ChildItem $InstallDir -Filter "*.previous-*" -File -ErrorAction SilentlyContinue) {
+        Remove-Item -LiteralPath $oldPrev.FullName -Force -ErrorAction SilentlyContinue
+    }
+
+    $probe = & $curExe --setup | Out-String
+    if ($LASTEXITCODE -ne 0 -or !($probe | ConvertFrom-Json).mcpServers) { throw "Installed runtime check failed" }
 
     # Verify DB counts did not drop
     if (Test-Path $dbPath) {

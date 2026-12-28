@@ -13,15 +13,17 @@ namespace Pebbles.Services;
 public partial class Importer
 {
     public record Web(string Source, int Chats, int NewMessages, int NewKeys);
-    private enum Kind { None, Chats, Gemini, GeminiHtml }
+    private enum Kind { None, Chats, Gemini, GeminiHtml, WhatsAppMeta }
 
     private static Kind Look(ZipArchive z)
     {
         if (z.Entries.Any(e => IsChats(e.Name))) return Kind.Chats;
+        if (z.Entries.Any(e => IsWhatsAppMetaName(e.Name))) return Kind.WhatsAppMeta;
         var g = z.Entries.Where(e => Regex.IsMatch(e.FullName, @"Gemini", RegexOptions.IgnoreCase) && Regex.IsMatch(e.Name, @"\.(json|html)$", RegexOptions.IgnoreCase)).ToList();
         return g.Any(IsGemini) ? Kind.Gemini : g.Any(IsGeminiPage) ? Kind.GeminiHtml : Kind.None; // pictures, videos and other files in it are never opened
     }
     private static bool IsChats(string name) => Regex.IsMatch(name, @"^conversations([-_]\d+)?\.json$", RegexOptions.IgnoreCase);
+    private static bool IsWhatsAppMetaName(string name) => Regex.IsMatch(name, @"WhatsApp.*Meta\s*AI.*\.txt$", RegexOptions.IgnoreCase);
     private static bool IsGemini(ZipArchiveEntry e) => Regex.IsMatch(e.FullName, @"Gemini[^/]*/[^/]*Activity[^/]*\.json$", RegexOptions.IgnoreCase);
 
     private static bool IsGeminiPage(ZipArchiveEntry e) => Regex.IsMatch(e.FullName, @"Gemini[^/]*/[^/]*Activity[^/]*\.html$", RegexOptions.IgnoreCase);
@@ -58,6 +60,7 @@ public partial class Importer
             foreach (var open in parts)
             {
                 using var s = open();
+                if (kind == Kind.WhatsAppMeta) { foreach (var p in WhatsAppMeta(s)) Keep(p); continue; }
                 if (kind != Kind.Chats) { foreach (var p in kind == Kind.Gemini ? Gemini(s, one) : GeminiPage(s, one)) { Keep(p); if (chats % 50 == 0) Progress?.Invoke(chats, 0); } continue; }
                 foreach (var o in Items(s)) if (o.ValueKind == JsonValueKind.Object) { Keep(o.TryGetProperty("mapping", out _) ? ChatGpt(o) : ClaudeWeb(o)); if (chats % 50 == 0) Progress?.Invoke(chats, 0); }
             }
@@ -77,6 +80,47 @@ public partial class Importer
     }
     private static Parsed New(string source, string id, string title) => new() { Job = new("web", "", id, 0, 0, 0), Source = source, Title = Scrubber.Clean(Brain.First(title, 120)) };
     private static DateTime Unix(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number && v.GetDouble() is > 1e9 and < 4e9 and var d ? DateTimeOffset.FromUnixTimeMilliseconds((long)(d * 1000)).LocalDateTime : default;
+
+    private static IEnumerable<Parsed> WhatsAppMeta(Stream s)
+    {
+        using var r = new StreamReader(s);
+        var lineRx = new Regex(@"^\[?(\d{1,2}/\d{1,2}/\d{2,4},?\s+\d{1,2}:\d{2}(?:\s*[APMapm]{2})?)\]?\s*[-–]\s*([^:]+):\s*(.*)$");
+        var byDay = new Dictionary<DateTime, List<(DateTime At, string Role, string Text)>>();
+        DateTime curAt = DateTime.Now; string curRole = ""; var curText = new System.Text.StringBuilder();
+        void Flush()
+        {
+            var txt = curText.ToString().Trim();
+            curText.Clear();
+            if (curRole == "" || txt == "" || txt.Contains("<Media omitted>", StringComparison.OrdinalIgnoreCase) || txt.Contains("end-to-end encrypted", StringComparison.OrdinalIgnoreCase)) return;
+            var d = curAt.Date;
+            if (!byDay.TryGetValue(d, out var list)) byDay[d] = list = new();
+            list.Add((curAt, curRole, txt));
+        }
+        string? ln;
+        while ((ln = r.ReadLine()) != null)
+        {
+            var m = lineRx.Match(ln);
+            if (m.Success)
+            {
+                Flush();
+                DateTime.TryParse(m.Groups[1].Value, CultureInfo.CurrentCulture, DateTimeStyles.None, out curAt);
+                if (curAt == default) curAt = DateTime.Now;
+                var sender = m.Groups[2].Value.Trim();
+                curRole = sender.Equals("Meta AI", StringComparison.OrdinalIgnoreCase) ? "ai" : "user";
+                curText.Append(m.Groups[3].Value);
+            }
+            else if (curRole != "") curText.Append('\n').Append(ln);
+        }
+        Flush();
+        foreach (var (day, list) in byDay.OrderBy(x => x.Key))
+        {
+            if (!list.Any(x => x.Role == "user") || !list.Any(x => x.Role == "ai")) continue;
+            var p = New("Meta AI", "wa-" + day.ToString("yyyy-MM-dd"), "WhatsApp Meta AI (" + day.ToString("d MMM") + ")");
+            int k = 0;
+            foreach (var x in list) Add(p, x.Role, x.At, x.Text, $"wa/{day:yyyyMMdd}/{k++}");
+            yield return p;
+        }
+    }
 
     private static Parsed ChatGpt(JsonElement o)
     {

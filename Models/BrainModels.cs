@@ -19,6 +19,27 @@ public class Chat
         : Updated.Year == DateTime.Today.Year ? Updated.ToString("d MMM") : Updated.ToString("d MMM yyyy");
     public string From => Member == "" ? Source : $"{Member}, {Source}";
     public string FromCount => $"{From}, {Count:N0} message{(Count == 1 ? "" : "s")}";
+    public string MsgBadge => $"{Count:N0}";
+    public string SourceBg => Source switch
+    {
+        "Claude" or "Claude.ai" => "#FFF1E6",
+        "Codex" or "ChatGPT" => "#E8F4FF",
+        "Gemini" or "AI Studio" => "#F1EBFF",
+        "Antigravity" => "#E4F8F0",
+        "GitHub" or "LinkedIn" => "#EDF1F5",
+        _ when Source.StartsWith("Phone", StringComparison.Ordinal) => "#E6F6F2",
+        _ => "#EEF4F2"
+    };
+    public string SourceFg => Source switch
+    {
+        "Claude" or "Claude.ai" => "#9A4A12",
+        "Codex" or "ChatGPT" => "#17548B",
+        "Gemini" or "AI Studio" => "#5B34A6",
+        "Antigravity" => "#0B6649",
+        "GitHub" or "LinkedIn" => "#3B4A5A",
+        _ when Source.StartsWith("Phone", StringComparison.Ordinal) => "#0B5D4E",
+        _ => "#35534F"
+    };
 }
 
 public record Msg(string Role, DateTime Ts, string Text, string Key);

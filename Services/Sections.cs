@@ -156,6 +156,8 @@ CREATE TABLE IF NOT EXISTS reads(id INTEGER PRIMARY KEY, at TEXT, app TEXT, tool
 public static class Access
 {
     private static readonly byte[] Salt = Encoding.UTF8.GetBytes("pebbles access 1"); private static string PathOf => AppPaths.File("access.dat");
+    private static string ContactsPath => AppPaths.File("contacts-access.dat");
+    private static string ProjectLocksPath => AppPaths.File("project-access.dat");
     public static readonly string[] Start = { Sections.Technical };
     public static Dictionary<string, List<string>> Load()
     {
@@ -164,8 +166,35 @@ public static class Access
     }
     public static HashSet<string> Of(string app) => (Load().TryGetValue(app, out var l) ? l : Start.ToList()).Where(Sections.All.Contains).ToHashSet();
     public static void Set(string app, IEnumerable<string> parts) => AppPaths.Locked("access", 5000, () => { var d = Load(); d[app] = parts.Distinct().ToList(); AppPaths.SafeWrite(PathOf, ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(d), Salt, DataProtectionScope.CurrentUser), false); });
+    public static HashSet<string> ContactsApps()
+    {
+        try { return File.Exists(ContactsPath) ? new(JsonSerializer.Deserialize<List<string>>(ProtectedData.Unprotect(File.ReadAllBytes(ContactsPath), Salt, DataProtectionScope.CurrentUser))!, StringComparer.OrdinalIgnoreCase) : new(StringComparer.OrdinalIgnoreCase); }
+        catch (Exception e) { Log.Write(e); return new(StringComparer.OrdinalIgnoreCase); }
+    }
+    public static bool ContactsAllowed(string app) => !string.IsNullOrWhiteSpace(app) && ContactsApps().Contains(app);
+    public static void SetContacts(string app, bool allowed) => AppPaths.Locked("access", 5000, () => { var c = ContactsApps(); if (allowed) c.Add(app); else c.Remove(app); AppPaths.SafeWrite(ContactsPath, ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(c.ToList()), Salt, DataProtectionScope.CurrentUser), false); });
+    public static Dictionary<string, List<string>> LoadProjectLocks()
+    {
+        try { return File.Exists(ProjectLocksPath) ? new(JsonSerializer.Deserialize<Dictionary<string, List<string>>>(ProtectedData.Unprotect(File.ReadAllBytes(ProjectLocksPath), Salt, DataProtectionScope.CurrentUser))!, StringComparer.OrdinalIgnoreCase) : new(StringComparer.OrdinalIgnoreCase); }
+        catch (Exception e) { Log.Write(e); return new(StringComparer.OrdinalIgnoreCase); }
+    }
+    public static HashSet<string> LockedProjects(string app) => !string.IsNullOrWhiteSpace(app) && LoadProjectLocks().TryGetValue(app, out var list) ? new(list, StringComparer.OrdinalIgnoreCase) : new(StringComparer.OrdinalIgnoreCase);
+    public static void SetProjectLock(string app, string project, bool locked) => AppPaths.Locked("access", 5000, () =>
+    {
+        if (string.IsNullOrWhiteSpace(app) || string.IsNullOrWhiteSpace(project)) return;
+        var d = LoadProjectLocks();
+        var set = d.TryGetValue(app, out var cur) ? new HashSet<string>(cur, StringComparer.OrdinalIgnoreCase) : new(StringComparer.OrdinalIgnoreCase);
+        if (locked) set.Add(project.Trim()); else set.Remove(project.Trim());
+        if (set.Count == 0) d.Remove(app); else d[app] = set.OrderBy(x => x).ToList();
+        AppPaths.SafeWrite(ProjectLocksPath, ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(d), Salt, DataProtectionScope.CurrentUser), false);
+    });
     /// <summary>Removes an app's saved permissions (Disconnect). If it connects again later, it starts with technical only.</summary>
-    public static void Remove(string app) => AppPaths.Locked("access", 5000, () => { var d = Load(); if (d.Remove(app)) AppPaths.SafeWrite(PathOf, ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(d), Salt, DataProtectionScope.CurrentUser), false); });
+    public static void Remove(string app) => AppPaths.Locked("access", 5000, () =>
+    {
+        var d = Load(); if (d.Remove(app)) AppPaths.SafeWrite(PathOf, ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(d), Salt, DataProtectionScope.CurrentUser), false);
+        var c = ContactsApps(); if (c.Remove(app)) AppPaths.SafeWrite(ContactsPath, ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(c.ToList()), Salt, DataProtectionScope.CurrentUser), false);
+        var pl = LoadProjectLocks(); if (pl.Remove(app)) AppPaths.SafeWrite(ProjectLocksPath, ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(pl), Salt, DataProtectionScope.CurrentUser), false);
+    });
     /// <summary>Lists an app that connected for the first time, so the user sees it in Settings.</summary>
     public static void Seen(string app) { if (!Load().ContainsKey(app)) Set(app, Start); }
 
@@ -177,6 +206,25 @@ public static class Access
     }
 
     public record Row(DateTime At, string App, string Tool, string What, int Size) { public string When => At.Date == DateTime.Today ? At.ToString("HH:mm") : At.ToString("d MMM, HH:mm"); public string Line => App + (Tool switch { "get_profile" => " read your profile", "search_chats" => " searched chats", "read_chat" => " opened a chat", "get_project_context" or "get_project_dossier" => " read about a project", "find_chats_for_commit" => " looked up a commit", "review_public_profiles" => " read your public profiles", "save_note" => " saved a note", "scan_projects" => " listed your projects", "get_repo_map" => " read a code map", "find_symbol" or "search_code" => " searched code", "read_code_slice" => " read part of a code file", _ => " used " + Tool }) + (What == "" ? "" : ": " + What); }
+    public record Telemetry(int Calls, long TokensReturned, long EstimatedRawTokens, double SavedPct, List<(string Tool, int Count, long AvgTok)> TopTools);
+    public static Telemetry Stats(Brain b)
+    {
+        using var c = b.Open();
+        using var q = Brain.Cmd(c, "SELECT tool, COUNT(*), SUM(MAX(0, n)) FROM reads GROUP BY tool ORDER BY 2 DESC LIMIT 12");
+        using var r = q.ExecuteReader();
+        int totalCalls = 0; long charsOut = 0;
+        var tops = new List<(string, int, long)>();
+        while (r.Read())
+        {
+            var tool = r.GetString(0); int cnt = r.GetInt32(1); long ch = r.GetInt64(2);
+            totalCalls += cnt; charsOut += ch;
+            tops.Add((tool, cnt, Math.Max(1, ch / Math.Max(1, cnt) / 4)));
+        }
+        long tokOut = charsOut / 4;
+        long rawBaseline = Math.Max(tokOut, (long)totalCalls * 45000L);
+        double pct = totalCalls == 0 || rawBaseline == 0 ? 0.0 : Math.Clamp((1.0 - (double)tokOut / rawBaseline) * 100.0, 0.0, 99.9);
+        return new(totalCalls, tokOut, rawBaseline, pct, tops);
+    }
     public static void Note(Brain b, string app, string tool, string what, int size) { try { using var c = b.Open(); Brain.Exec(c, "INSERT INTO reads(at,app,tool,what,n) VALUES($a,$p,$t,$w,$n); DELETE FROM reads WHERE id<=(SELECT MAX(id) FROM reads)-3000", ("$a", Brain.D(DateTime.Now)), ("$p", app), ("$t", tool), ("$w", Sections.Of(what) == Sections.Personal ? "personal words, not written down" : Brain.First(Scrubber.Clean(what), 120)), ("$n", size)); } catch (Exception e) { Log.Write(e); } }
     public static List<Row> Reads(Brain b, int limit = 60) { using var c = b.Open(); using var q = Brain.Cmd(c, $"SELECT at,app,tool,what,n FROM reads ORDER BY id DESC LIMIT {limit}"); using var r = q.ExecuteReader(); var l = new List<Row>(); while (r.Read()) l.Add(new(Brain.Time(r.GetString(0), out var t) ? t : default, r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt32(4))); return l; }
 }

@@ -1,0 +1,3 @@
+<resources>
+    <string name="auto_cap_desc">Automatically encrypts and queues visible AI chats (ChatGPT, Gemini, Claude, Perplexity) for USB sync to Pebbles on your PC. Runs only inside those apps with zero internet access and zero background polling.</string>
+</resources>

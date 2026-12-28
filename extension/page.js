@@ -37,7 +37,20 @@
     'chat.deepseek.com': { source: 'DeepSeek', id: /\/s\/([0-9a-f-]{20,})/ },
     'www.perplexity.ai': { source: 'Perplexity', id: /\/search\/([\w.-]{12,})/ },
     'grok.com': { source: 'Grok', id: /\/(?:c|chat)\/([0-9a-f-]{20,})/ },
-    'copilot.microsoft.com': { source: 'Copilot', id: /\/chats\/([\w-]{12,})/ }
+    'copilot.microsoft.com': { source: 'Copilot', id: /\/chats\/([\w-]{12,})/ },
+    'www.meta.ai': { source: 'Meta AI', id: /\/(?:c|prompt)\/([\w-]{8,})/ },
+    'meta.ai': { source: 'Meta AI', id: /\/(?:c|prompt)\/([\w-]{8,})/ },
+    'web.whatsapp.com': {
+      source: 'Meta AI',
+      id: () => /^meta\s*ai$/i.test((document.querySelector('#main header span[title], #main header span[dir="auto"]')?.textContent || '').trim()) ? 'whatsapp-meta-ai' : null,
+      read: () => {
+        const hdr = (document.querySelector('#main header span[title], #main header span[dir="auto"]')?.textContent || '').trim();
+        if (!/^meta\s*ai$/i.test(hdr)) return [];
+        return [...document.querySelectorAll('#main div.message-in, #main div.message-out')]
+          .map(e => ({ role: e.classList.contains('message-out') ? 'user' : 'ai', text: text(e.querySelector('.copyable-text') || e) }))
+          .filter(m => m.text);
+      }
+    }
   };
   const site = SITES[location.hostname]; if (!site || window.__pebbles) return; window.__pebbles = true;
   let sent = new Map(), chat = '', timer = 0, last = '', first = 0, empty = 0, seen = 0;
@@ -46,7 +59,7 @@
 
   function look() {
     timer = 0; if (!chrome.runtime?.id) { eyes.disconnect(); return; } // the extension was updated or removed
-    const id = temporary() ? null : (location.pathname.match(site.id) || [])[1]; if (!id) return;
+    const id = temporary() ? null : (typeof site.id === 'function' ? site.id() : (location.pathname.match(site.id) || [])[1]); if (!id) return;
     if (id !== chat) { chat = id; sent = new Map(); last = ''; empty = seen = 0; }
     let list = site.read ? site.read().filter(m => m.text) : [], whole = false; if (!list.some(m => m.role === 'ai')) { const other = byButtons(); if (other.length > list.length) list = other; }
     // a page Pebbles does not know in detail, or whose design changed: the visible text as one piece
