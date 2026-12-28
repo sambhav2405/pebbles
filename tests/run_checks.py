@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 
 def main():
+    # Windows runners default to a legacy code page when stdout is redirected.
+    sys.stdout.reconfigure(encoding='utf-8')
     exe = Path(sys.argv[1]).resolve(strict=True)
     failures = []
     for name in sys.argv[2:] or ['guard', 'journey', 'vault', 'luna', 'web', 'privacy']:
