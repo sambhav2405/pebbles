@@ -34,5 +34,11 @@ jobs:
       - run: dotnet build -c Release
       - if: contains(matrix.suites, 'browser')
         run: python -m pip install playwright
+      - name: Share the model downloaded by extras with multilingual retrieval tests
+        if: contains(matrix.suites, 'strangers')
+        shell: pwsh
+        run: |
+          "PEBBLES_MODEL=$env:RUNNER_TEMP\pebbles-e5" >> $env:GITHUB_ENV
+          "PEBBLES_TEST_MODEL=$env:RUNNER_TEMP\pebbles-e5" >> $env:GITHUB_ENV
       - run: python tests/run_checks.py bin/Release/net8.0-windows10.0.19041.0/Pebbles.exe ${{ matrix.suites }}
 
