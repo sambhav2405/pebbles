@@ -72,6 +72,25 @@ jobs:
           $sums = (Get-FileHash dist/Pebbles-Setup.exe, dist/Pebbles-Portable.zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" }) -join "`n"
           [IO.File]::WriteAllText("$PWD/dist/SHA256SUMS.txt", "$sums`n")
 
+      - name: Verify clean Windows setup and settings survival on reinstall
+        shell: pwsh
+        run: |
+          $install = Join-Path $env:RUNNER_TEMP 'Pebbles-setup-check'
+          $env:PEBBLES_HOME = Join-Path $env:RUNNER_TEMP 'Pebbles-fake-home'
+          $env:PEBBLES_DATA = Join-Path $env:RUNNER_TEMP 'Pebbles-fake-data'
+          New-Item -ItemType Directory -Force $env:PEBBLES_HOME, $env:PEBBLES_DATA | Out-Null
+          function Invoke-SetupCheck {
+            $args = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$install")
+            $setup = Start-Process -FilePath dist/Pebbles-Setup.exe -ArgumentList $args -WindowStyle Hidden -Wait -PassThru
+            if ($setup.ExitCode -ne 0) { throw "Setup failed with exit code $($setup.ExitCode)" }
+            $info = & "$install/Pebbles.exe" --test-update-status | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or !$info.installer) { throw 'Setup edition was not detected' }
+            return $info
+          }
+          if ((Invoke-SetupCheck).autoInstall) { throw 'Auto install unexpectedly enabled' }
+          Set-Content -LiteralPath "$env:PEBBLES_DATA/settings.json" -Value '{"AutoInstallUpdates":true,"TellUpdates":false}' -Encoding utf8
+          if (!(Invoke-SetupCheck).autoInstall) { throw 'Update preference was lost during reinstall' }
+
       - uses: actions/upload-artifact@v4
         with:
           name: pebbles-windows-release
