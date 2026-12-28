@@ -141,7 +141,7 @@ public static class Program
                 case "--test-cloud" when AppPaths.IsTest: try { o.WriteLine("ready in " + new Cloud(b, t => o.WriteLine(t)).Connect(default).GetAwaiter().GetResult()); } catch (Cloud.Problem x) { o.WriteLine($"no: {x.Message} {x.Page}"); } return 0;
                 case "--test-changed" when AppPaths.IsTest: o.WriteLine(new TeamSync(b).Changed(a.Length > 1)); return 0;
                 case "--test-receive" when AppPaths.IsTest: var rc = new TeamSync(b).Sync(true); o.WriteLine($"sent {rc.Sent} received {rc.Received}"); return 0;
-                case "--team-start" when Accounts.Testing: var su = Teams.Start(b, a[1], a[2], a[3]); var sr = new TeamSync(b, su).Sync(); o.WriteLine($"{su} sent {sr.Sent}"); return 0;
+                case "--team-start" when Accounts.Testing: var su = Teams.Start(b, a[1], a[2], a[3], hub: a.Length > 4 && a[4] == "hub"); var sr = new TeamSync(b, su).Sync(); o.WriteLine($"{su} sent {sr.Sent}"); return 0;
                 case "--team-letter" when Accounts.Testing: o.WriteLine(Teams.Letter(b, b.Settings().TeamRepo)); return 0;
                 case "--team-paste" when Accounts.Testing: var pu = Teams.JoinWith(b, a[1]); var pr = new TeamSync(b, pu).Sync(true); o.WriteLine($"received {pr.Received} project {b.Settings().TeamProject} as {b.Settings().TeamAs}"); return 0;
                 case "--team-share" when AppPaths.IsTest: Teams.ShareProject(b, b.Settings().TeamRepo, a[1]); return 0;

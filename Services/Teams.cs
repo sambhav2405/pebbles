@@ -6,7 +6,7 @@ namespace Pebbles.Services;
 /// <summary>Someone can work with several teams. One is open on the Team page, in the Team fields of the settings; the others wait in the list and stay in sync too.</summary>
 public static class Teams
 {
-    public static string Key(string u) => Regex.Replace(u.Trim().TrimEnd('/'), @"\.git$", "", RegexOptions.IgnoreCase).ToLowerInvariant();
+    public static string Key(string u) => Regex.Replace(u.Trim().TrimEnd('/'), @"\.git(?=#|$)", "", RegexOptions.IgnoreCase).ToLowerInvariant();
     public static bool Same(string a, string b) => Key(a) == Key(b);
     private static readonly object Gate = new();
 
@@ -89,15 +89,25 @@ public static class Teams
     /// <summary>One step from a name to a shared project: its own project here, its own private repository, the invitation, and the first sending.</summary>
     /// <param name="from">An existing project whose chats are shared, or empty for a new one.</param>
     /// <param name="single">Only chats the user picks one by one go out.</param>
-    public static string Start(Brain b, string name, string from, string friend, string repo = "", bool single = false)
+    public static string Start(Brain b, string name, string from, string friend, string repo = "", bool single = false, bool hub = false)
     {
         friend = friend.Trim().TrimStart('@'); var a = new Accounts(b); if (friend != "") a.MustExist(friend); var project = from;
         if (project == "") { project = Brain.First(name, 60); project = b.Projects().FirstOrDefault(p => p.Name.Equals(project, StringComparison.OrdinalIgnoreCase) && !Topics.Is(p.Name))?.Name ?? b.NewProject(project, "", ""); }
         var shown = name.Trim() != "" ? Brain.First(name, 60) : project;
-        if (All(b.Settings()).FirstOrDefault(t => t.Project.Equals(project, StringComparison.OrdinalIgnoreCase) && repo == "") is { } there) { Open(b, there.Repo); if (friend != "") Invite(b, there.Repo, friend); return there.Repo; }
-        var r = a.Place(shown, repo); var me = Accounts.Login();
-        lock (Gate) { Open(b, ""); var s = b.Settings(); if (Share.Name(s.TeamName) == "") s.TeamName = me; Fill(s, new Team { Repo = r.Url, Project = project, As = shown, Auto = true, Some = single }); b.SaveSettings(s); }
-        if (friend != "") Invite(b, r.Url, friend); return r.Url;
+        if (!hub && All(b.Settings()).FirstOrDefault(t => t.Project.Equals(project, StringComparison.OrdinalIgnoreCase) && repo == "") is { } there) { Open(b, there.Repo); if (friend != "") Invite(b, there.Repo, friend); return there.Repo; }
+        var targetUrl = repo;
+        if (hub && repo == "")
+        {
+            var hubRepo = a.PlaceHub();
+            targetUrl = hubRepo.Url + "#team/" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
+        }
+        else
+        {
+            targetUrl = a.Place(shown, repo).Url + (repo.Contains('#') ? "#" + TeamSync.BranchOf(repo) : "");
+        }
+        var me = Accounts.Login();
+        lock (Gate) { Open(b, ""); var s = b.Settings(); if (Share.Name(s.TeamName) == "") s.TeamName = me; Fill(s, new Team { Repo = targetUrl, Project = project, As = shown, Auto = true, Some = single }); b.SaveSettings(s); }
+        if (friend != "") Invite(b, targetUrl, friend); return targetUrl;
     }
     public static string Invite(Brain b, string repo, string friend) { friend = friend.Trim().TrimStart('@'); var v = View(b, repo); var r = new Accounts(b).Invite(v.TeamAs != "" ? v.TeamAs : v.TeamProject, friend, repo); Change(b, repo, t => { if (!t.Friends.Contains(friend, StringComparer.OrdinalIgnoreCase)) t.Friends.Add(friend); }); return r.Note; }
     /// <summary>What to send to a friend. Pebbles reads the whole message, so nothing has to be picked out of it.</summary>
@@ -106,14 +116,16 @@ public static class Teams
     public static string JoinWith(Brain b, string text)
     {
         var code = TeamCode.Read(text); var a = new Accounts(b); a.Use(null); var offers = a.Offers(); var mine = All(b.Settings()); string? repo = null;
-        foreach (var o in offers) if (text.Contains(o.Url, StringComparison.OrdinalIgnoreCase)) { a.Join(o); repo = o.Url; break; }
-        repo ??= mine.FirstOrDefault(t => text.Contains(Regex.Replace(t.Repo.Trim().TrimEnd('/'), @"\.git$", ""), StringComparison.OrdinalIgnoreCase))?.Repo;
+        var br = Regex.Match(text, @"#(team/[A-Za-z0-9._-]+|pebbles-sync)(?![A-Za-z0-9._-])", RegexOptions.IgnoreCase);
+        var frag = br.Success ? "#" + br.Groups[1].Value : "";
+        foreach (var o in offers) if (text.Contains(o.Url, StringComparison.OrdinalIgnoreCase)) { repo = o.Url + frag; a.Join(o, repo); break; }
+        repo ??= mine.FirstOrDefault(t => text.Contains(Regex.Replace(t.Repo.Trim().TrimEnd('/'), @"\.git(?=#|$)", ""), StringComparison.OrdinalIgnoreCase))?.Repo;
         if (repo == null && Regex.IsMatch(text.Replace(Updates.File, ""), @"github\.com/[\w.-]+/[\w.-]+", RegexOptions.IgnoreCase)) throw new Accounts.Problem($"GitHub has no invitation to this project for {Accounts.Login()}. Ask your friend to invite this GitHub name.");
         if (code == null) throw new Accounts.Problem("There is no complete team code in this. Copy the whole message again.");
         if (repo == null)
         {
-            var need = mine.Where(t => TeamCode.For(t.Repo) == null).ToList(); var fresh = offers.Where(o => !mine.Any(t => Same(t.Repo, o.Url))).ToList(); if (need.Count + fresh.Count != 1) throw new Accounts.Problem(need.Count + fresh.Count == 0 ? $"There is no invitation for {Accounts.Login()} yet." : "This fits more than one project. Paste the whole message, with its link.");
-            if (need.Count == 1) repo = need[0].Repo; else { a.Join(fresh[0]); repo = fresh[0].Url; }
+            var need = mine.Where(t => TeamCode.For(t.Repo) == null).ToList(); var fresh = offers.Where(o => !mine.Any(t => Teams.Same(TeamSync.RemoteUrl(t.Repo), TeamSync.RemoteUrl(o.Url)))).ToList(); if (need.Count + fresh.Count != 1) throw new Accounts.Problem(need.Count + fresh.Count == 0 ? $"There is no invitation for {Accounts.Login()} yet." : "This fits more than one project. Paste the whole message, with its link.");
+            if (need.Count == 1) repo = need[0].Repo; else { repo = fresh[0].Url + frag; a.Join(fresh[0], repo); }
         }
         TeamCode.Save(repo, code); Open(b, repo); return repo;
     }

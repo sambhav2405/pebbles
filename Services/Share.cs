@@ -107,12 +107,15 @@ public class TeamSync
     [ThreadStatic] private static bool _ask;
     public record Report(int Sent, int Received, List<string> People, List<string> Elsewhere);
 
-    public static string CleanUrl(string u)
+    public static string BranchOf(string u) => Regex.Match(u ?? "", @"#([A-Za-z0-9][A-Za-z0-9._/-]*)$") is { Success: true } m && !m.Groups[1].Value.Contains("..") ? m.Groups[1].Value : "pebbles-sync";
+    public static string RemoteUrl(string u)
     {
-        u = u.Trim().Trim('"'); if (Regex.Match(u, @"^(?:https?://)?(?:www\.)?github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?(?:/.*)?$", RegexOptions.IgnoreCase) is { Success: true } m) return $"https://github.com/{m.Groups[1].Value}/{m.Groups[2].Value}.git";
-        if (Regex.IsMatch(u, @"^https?://[^/]*@")) throw new Problem("Remove the user name or key from the link. Git signs in on its own.");
-        return Regex.IsMatch(u, @"^(https://|ssh://|git@)") || Directory.Exists(u) ? u : throw new Problem("Paste a link like https://github.com/name/repo");
+        var raw = (u ?? "").Split('#')[0].Trim().Trim('"');
+        if (Regex.Match(raw, @"^(?:https?://)?(?:www\.)?github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?(?:/.*)?$", RegexOptions.IgnoreCase) is { Success: true } m) return $"https://github.com/{m.Groups[1].Value}/{m.Groups[2].Value}.git";
+        if (Regex.IsMatch(raw, @"^https?://[^/]*@")) throw new Problem("Remove the user name or key from the link. Git signs in on its own.");
+        return Regex.IsMatch(raw, @"^(https://|ssh://|git@)") || Directory.Exists(raw) ? raw : throw new Problem("Paste a link like https://github.com/name/repo");
     }
+    public static string CleanUrl(string u) => RemoteUrl(u) + (u != null && u.Contains('#') ? "#" + BranchOf(u) : "");
 
     public List<Chat> Mine(string project)
     {
@@ -147,8 +150,9 @@ public class TeamSync
     public bool Changed(bool receive = false, bool mine = false)
     {
         var set = Teams.View(_b, _team); var me = Share.Name(set.TeamName); if (set.TeamRepo.Trim() == "" || me == "") return false;
+        var branch = BranchOf(set.TeamRepo);
         var dir = Dir(CleanUrl(set.TeamRepo), me); var seen = Path.Combine(dir, ".git", "pebbles-seen"); if (!Directory.Exists(Path.Combine(dir, ".git"))) return true; if (!receive && (!File.Exists(seen) || File.ReadAllText(seen) != Mark(Mine(set.TeamProject), set))) return true;
-        if (mine) return false; var there = Git(dir, 60, "ls-remote", "origin", "refs/heads/" + Branch); if (there.Code != 0 && Signed(there.Err)) throw new NeedSignIn(); if (there.Code != 0 || receive && there.Out.Trim() == "") return false; // offline or nothing there: look again later
+        if (mine) return false; var there = Git(dir, 60, "ls-remote", "origin", "refs/heads/" + branch); if (there.Code != 0 && Signed(there.Err)) throw new NeedSignIn(); if (there.Code != 0 || receive && there.Out.Trim() == "") return false; // offline or nothing there: look again later
         var now = there.Out.Split('\t')[0].Trim(); if (!receive) return Git(dir, 20, "rev-parse", "HEAD").Out.Trim() != now;
         var got = Path.Combine(dir, ".git", "pebbles-got"); return !File.Exists(got) || File.ReadAllText(got) != now + "4" + TeamCode.For(set.TeamRepo)?.Check; // fetched is not enough: without the code nothing was read
     }
@@ -166,22 +170,22 @@ public class TeamSync
 
     private Report Work(bool receive)
     {
-        var set = Teams.View(_b, _team); if (set.TeamRepo.Trim() == "") throw new Problem("Invite a teammate first. If someone invited you, press \"I was invited\"."); var url = CleanUrl(set.TeamRepo); var me = Share.Name(set.TeamName); var project = set.TeamProject; var shared = set.TeamAs != "" ? set.TeamAs : project;
+        var set = Teams.View(_b, _team); if (set.TeamRepo.Trim() == "") throw new Problem("Invite a teammate first. If someone invited you, press \"I was invited\"."); var url = CleanUrl(set.TeamRepo); var remote = RemoteUrl(set.TeamRepo); var branch = BranchOf(set.TeamRepo); var me = Share.Name(set.TeamName); var project = set.TeamProject; var shared = set.TeamAs != "" ? set.TeamAs : project;
         if (me == "") throw new Problem("Write your name under More options, so your teammate knows whose chats these are."); if (project == "" && !set.TeamJoin) throw new Problem("Choose a project first.");
         if (!HasGit()) throw new Problem("Git is missing. Install Pebbles again with Pebbles-Setup.exe, or get Git from git-scm.com.");
-        MustBePrivate(url);
+        MustBePrivate(remote);
         var dir = Dir(url, me); var hooks = Path.Combine(AppPaths.Data, "team", "no-hooks"); Directory.CreateDirectory(hooks);
         Git.Result G(int sec, params string[] a) => Git(dir, sec, new[] { "-c", "core.hooksPath=" + hooks, "-c", "core.symlinks=false", "-c", "core.autocrlf=false", "-c", "core.longpaths=true" }.Concat(a).ToArray());
         void Must(Git.Result r) { if (r.Code != 0) throw Fail(r.Err); }
-        if (!Directory.Exists(Path.Combine(dir, ".git"))) { Directory.CreateDirectory(dir); Must(G(20, "init", "-q")); Must(G(20, "remote", "add", "origin", url)); }
+        if (!Directory.Exists(Path.Combine(dir, ".git"))) { Directory.CreateDirectory(dir); Must(G(20, "init", "-q")); Must(G(20, "remote", "add", "origin", remote)); }
 
         var mine = new List<Chat>(); var code = TeamCode.For(url); var older = new List<string>();
         for (int attempt = 1; ; attempt++)
         {
-            var f = G(180, "fetch", "-q", "--depth", "1", "origin", $"+refs/heads/{Branch}:refs/remotes/origin/{Branch}");
+            var f = G(180, "fetch", "-q", "--depth", "1", "origin", $"+refs/heads/{branch}:refs/remotes/origin/{branch}");
             bool exists = f.Code == 0; if (!exists && !f.Err.Contains("couldn't find remote ref", StringComparison.OrdinalIgnoreCase)) throw Fail(f.Err);
-            if (exists) { Must(G(60, "checkout", "-q", "-f", "-B", Branch, "origin/" + Branch)); Must(G(60, "clean", "-fdq")); }
-            else { G(20, "symbolic-ref", "HEAD", "refs/heads/" + Branch); G(20, "rm", "-rfq", "--cached", "."); }
+            if (exists) { Must(G(60, "checkout", "-q", "-f", "-B", branch, "origin/" + branch)); Must(G(60, "clean", "-fdq")); }
+            else { G(20, "symbolic-ref", "HEAD", "refs/heads/" + branch); G(20, "rm", "-rfq", "--cached", "."); }
 
             var lockFile = Path.Combine(dir, "pebbles", "lock.json"); bool fresh = false;
             if (File.Exists(lockFile))
@@ -223,7 +227,7 @@ public class TeamSync
             {
                 Must(G(60, "-c", "user.name=Pebbles", "-c", "user.email=pebbles@localhost", "-c", "commit.gpgsign=false", "commit", "-q", "-m", fresh ? "Pebbles: locked with a new team code" : "Pebbles: chats updated"));
                 // a new start replaces the branch, but only if nobody pushed in between
-                var p = fresh && exists ? G(300, "push", "-q", $"--force-with-lease=refs/heads/{Branch}:{G(20, "rev-parse", "origin/" + Branch).Out.Trim()}", "origin", $"HEAD:refs/heads/{Branch}") : G(300, "push", "-q", "origin", $"HEAD:refs/heads/{Branch}");
+                var p = fresh && exists ? G(300, "push", "-q", $"--force-with-lease=refs/heads/{branch}:{G(20, "rev-parse", "origin/" + branch).Out.Trim()}", "origin", $"HEAD:refs/heads/{branch}") : G(300, "push", "-q", "origin", $"HEAD:refs/heads/{branch}");
                 if (p.Code != 0)
                 {
                     // the teammate pushed at the same moment: take their version and add ours again
@@ -256,6 +260,13 @@ public class TeamSync
         return new(mine.Count, got, people, other);
     }
 
+    public bool DeleteBranch(string repoUrl)
+    {
+        var remote = RemoteUrl(repoUrl); var branch = BranchOf(repoUrl); if (branch == Branch) return false;
+        MustBePrivate(remote);
+        var res = Git(null, 60, "push", remote, "--delete", branch);
+        return res.Code == 0 || res.Err.Contains("remote ref does not exist", StringComparison.OrdinalIgnoreCase);
+    }
     private record Person { public string Name { get; init; } = ""; public string Project { get; init; } = ""; public string Pc { get; init; } = ""; public string Login { get; init; } = ""; public string Key { get; init; } = ""; public bool Live { get; init; } public string Relay { get; init; } = ""; } // not in brackets: hiding names in the release changes those
     private static string Place(string dir, string file) => Path.GetRelativePath(Path.Combine(dir, "pebbles"), file).Replace('\\', '/');
     private static Person? Who(TeamCode code, string dir, string file) { try { return File.Exists(file) && code.Open(Place(dir, file), File.ReadAllBytes(file)) is { } b && JsonSerializer.Deserialize<Person>(b) is { Name: not null, Project: not null } p ? p with { Name = Share.Name(p.Name), Login = p.Login ?? "", Key = p.Key ?? "", Relay = p.Relay ?? "", Project = Brain.First(p.Project, 60) } : null; } catch (JsonException) { return null; } }

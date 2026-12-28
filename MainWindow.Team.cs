@@ -224,7 +224,7 @@ public partial class MainWindow
     {
         var name = NpName.Text.Trim(); var from = (NpFrom.SelectedItem as FromRow)?.Project ?? ""; var friend = NpFriend.Text.Trim(); if (name == "" && from == "") { NpName.Focus(); NpState.Text = "Write a name for the project."; return; }
         NpCreate.IsEnabled = false; NpState.Text = "Making a private place on GitHub. If your browser opens, sign in."; string url;
-        try { if (!await HasGitHub(NpState)) return; var repo = _formRepo; url = await Task.Run(() => Teams.Start(_b, name, from, friend, repo, from == "")); }
+        try { if (!await HasGitHub(NpState)) return; var repo = _formRepo; var hub = NpHubBox.IsChecked == true; url = await Task.Run(() => Teams.Start(_b, name, from, friend, repo, from == "", hub)); }
         catch (Exception x) { Log.Write(x); NpState.Text = x.Message; LoadTeams(); return; } finally { NpCreate.IsEnabled = true; }
         if (friend != "") _waiting[url] = new() { friend.TrimStart('@') }; LoadTeams(); ShowTeam(true); if (from == "") OpenPick(""); await Sync(url, true, false, true); _ = LookWaiting();
     }
@@ -250,7 +250,7 @@ public partial class MainWindow
         if (Services.Accounts.Testing || Accounts.Login() == "") return; _lastOffers = DateTime.Now;
         try
         {
-            var l = (await Task.Run(() => new Accounts(_b).Offers())).Where(o => !Teams.All(_b.Settings()).Any(t => Teams.Same(t.Repo, o.Url))).Select(o => new OfferRow(o)).ToList(); OfferList.ItemsSource = l; OfferList.Visibility = l.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            var l = (await Task.Run(() => new Accounts(_b).Offers())).Where(o => !Teams.All(_b.Settings()).Any(t => Teams.Same(TeamSync.RemoteUrl(t.Repo), TeamSync.RemoteUrl(o.Url)))).Select(o => new OfferRow(o)).ToList(); OfferList.ItemsSource = l; OfferList.Visibility = l.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (l.FirstOrDefault(r => r.O.Id != 0 && _told.Add(r.O.Full)) is { } n && !TeamView.IsVisible) Say($"{n.O.From} invited you to {n.Name}. Open Team to join.");
         }
         catch (Exception x) { Log.Write(x); }
@@ -355,7 +355,7 @@ public partial class MainWindow
     private void InviteCopy_Click(object s, RoutedEventArgs e) => Try(() => { Clipboard.SetText(Teams.Letter(_b, TeamUrl)); Say("Copied. Send it to your friend directly, for example on WhatsApp."); });
     private void TeamAuto_Click(object s, RoutedEventArgs e) => Try(() => { Teams.Change(_b, TeamUrl, t => t.Auto = TeamAuto.IsChecked == true); ShowState(); });
     private void TeamName_Click(object s, RoutedEventArgs e) => Try(() => { var n = Share.Name(TeamName.Text); if (n == "") { Say("Write your name first"); return; } var x = _b.Settings(); if (x.TeamName == n) return; x.TeamName = n; _b.SaveSettings(x); Say("Saved"); });
-    private void TeamWeb_Click(object s, RoutedEventArgs e) => Try(() => { if (TeamUrl.StartsWith("https://github.com/")) Process.Start(new ProcessStartInfo(TeamUrl) { UseShellExecute = true }); });
+    private void TeamWeb_Click(object s, RoutedEventArgs e) => Try(() => { if (TeamUrl.StartsWith("https://github.com/")) { var baseU = TeamSync.RemoteUrl(TeamUrl); var web = baseU.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? baseU[..^4] : baseU; if (TeamUrl.Contains('#')) web += "/tree/" + TeamSync.BranchOf(TeamUrl); Process.Start(new ProcessStartInfo(web) { UseShellExecute = true }); } });
     private bool _renew;
     private void CodeNew_Click(object s, RoutedEventArgs e) => Try(() =>
     {
@@ -368,7 +368,7 @@ public partial class MainWindow
     {
         var t = ((FrameworkElement)s).DataContext is TeamRow r ? r.T.Repo : TeamUrl; if (t == "") return; _gone = t; var own = Accounts.Own(t); var name = Teams.All(_b.Settings()).FirstOrDefault(x => Teams.Same(x.Repo, t)) is { } x2 ? TeamTitleOf(x2) : TeamTitle.Text;
         GoneTitle.Text = $"Remove {name}?"; GoneState.Text = ""; GoneAll.Visibility = own != "" ? Visibility.Visible : Visibility.Collapsed; var who = System.Text.RegularExpressions.Regex.Match(t, @"github\.com/([\w.-]+)/").Groups[1].Value;
-        GoneText.Text = own != "" ? $"Deletes the private repository {own} on GitHub with everything in it, for all of you. This cannot be undone. Chats already on your PCs stay." : $"{(who == "" ? "Your friend" : who)} owns the place on GitHub, so only they can delete it for everyone."; TeamPanel(TeamGone);
+        GoneText.Text = own != "" ? (t.Contains("#team/", StringComparison.OrdinalIgnoreCase) ? $"Deletes ONLY this team's encrypted branch ({TeamSync.BranchOf(t)}) inside {own}. Other teams in {own} stay untouched." : $"Deletes the private repository {own} on GitHub with everything in it, for all of you. This cannot be undone. Chats already on your PCs stay.") : $"{(who == "" ? "Your friend" : who)} owns the place on GitHub, so only they can delete it for everyone."; TeamPanel(TeamGone);
     }
     private void GoneHere_Click(object s, RoutedEventArgs e) => Try(() => { Teams.Leave(_b, _gone); _teamNote.Remove(_gone); LoadTeam(); Say("Removed from this PC"); });
     private async void GoneAll_Click(object s, RoutedEventArgs e)
@@ -376,7 +376,11 @@ public partial class MainWindow
         var url = _gone; var full = Accounts.Own(url); if (full == "") return; GoneAll.IsEnabled = false; GoneState.Text = "Deleting";
         try
         {
-            bool done = await Task.Run(() => new Accounts(_b).DeletePlace(full)); Teams.Leave(_b, url); _teamNote.Remove(url); LoadTeam(); if (done) { Say("Deleted for everyone"); return; }
+            bool branchOnly = url.Contains("#team/", StringComparison.OrdinalIgnoreCase);
+            bool done = branchOnly
+                ? await Task.Run(() => new TeamSync(_b, url).DeleteBranch(url))
+                : await Task.Run(() => new Accounts(_b).DeletePlace(full));
+            Teams.Leave(_b, url); _teamNote.Remove(url); LoadTeam(); if (done) { Say(branchOnly ? "Deleted branch for everyone" : "Deleted for everyone"); return; }
             Process.Start(new ProcessStartInfo($"https://github.com/{full}/settings#danger-zone") { UseShellExecute = true }); Say("Removed here. GitHub wants you to confirm on its own page, which is open now: at the bottom, press Delete this repository.");
         }
         catch (Exception x) { Log.Write(x); GoneState.Text = x.Message; } finally { GoneAll.IsEnabled = true; }

@@ -86,7 +86,7 @@ Pebbles Android has **zero `INTERNET` permission** — nothing ever leaves your 
 - **Who can read what (`Settings → Who can read what`):** Every chat is classified into `Technical`, `Professional`, `Study`, or `Personal`. Every new AI tool starts with **`Technical` only**. Granting `Personal` or `Contacts` prompts for your Windows Hello PIN / fingerprint.
 - **Per-Project Lock:** Block specific AI tools from reading sensitive projects even when a category is enabled.
 - **Vault (`Vault`):** Automatically extracts API keys, tokens, `.env`, `.pem`, `.key`, and credentials out of indexed text into DPAPI/Windows Hello protection. Connected AI tools **never** receive raw API secrets.
-- **Encrypted Team Sync (`Team`):** Collaborate on shared projects across different AI tools using private GitHub repositories (`pebbles-sync` branch) + optional free Cloudflare relay for instant offline-PC delivery. Local LAN discovery/server is permanently disabled.
+- **Encrypted Team Sync (`Team`):** Collaborate on shared projects across different AI tools without cluttering GitHub: by default, **Single Hub Repo** keeps all shared groups inside **one** private `pebbles-teams` repository on **separate isolated encrypted branches** (`team/<hash>`), each protected by its own independent 140-bit `TeamCode` (`AES-256-GCM` + obfuscated filenames). Only people holding a branch's `TeamCode` can decrypt or read that branch's chats. Add optional Cloudflare Live Relay for instant offline-PC delivery. Local LAN discovery/server is permanently disabled.
 
 ---
 

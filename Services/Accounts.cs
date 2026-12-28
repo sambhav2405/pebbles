@@ -96,7 +96,8 @@ public class Accounts
         if (project == "") throw new Problem("Choose a project first."); if (friend.Equals(Use(null), StringComparison.OrdinalIgnoreCase)) throw new Problem("This is your own GitHub name. Write your teammate's.");
         var r = Place(project, repo);
         var a = Call(HttpMethod.Put, $"/repos/{r.Full}/collaborators/{friend}", new { permission = "push" }); if (a.Code == 404) throw new Problem($"GitHub knows nobody called {friend}. Check the spelling."); Ok(a, "inviting " + friend);
-        return (r.Url, a.Code == 204 ? $"{friend} already has access." : $"{friend} is invited.");
+        var outUrl = repo.Contains('#') ? r.Url + "#" + TeamSync.BranchOf(repo) : r.Url;
+        return (outUrl, a.Code == 204 ? $"{friend} already has access." : $"{friend} is invited.");
     }
     /// <summary>Asked before anything is made, so a typing mistake leaves nothing behind.</summary>
     public void MustExist(string friend)
@@ -104,12 +105,23 @@ public class Accounts
         if (!Regex.IsMatch(friend, "^[A-Za-z0-9-]{1,39}$")) throw new Problem("Write your friend's GitHub name, for example ravi-kumar."); if (friend.Equals(Use(null), StringComparison.OrdinalIgnoreCase)) throw new Problem("This is your own GitHub name. Write your friend's.");
         if (Call(HttpMethod.Get, "/users/" + friend).Code == 404) throw new Problem($"GitHub knows nobody called {friend}. Check the spelling.");
     }
+    /// <summary>One shared private hub repository (pebbles-teams) for isolated encrypted per-group branches.</summary>
+    public Repo PlaceHub()
+    {
+        var me = Use(null); const string name = "pebbles-teams"; var full = $"{me}/{name}";
+        var found = Call(HttpMethod.Get, "/repos/" + full);
+        var r = Read(Ok(found.Code == 404 ? Make(full, name) : found, "opening the hub repository"));
+        if (!r.Private) throw new Problem($"{r.Full} is public, so nobody was invited. Make it private first.");
+        return r;
+    }
     /// <summary>The private repository of one project. Made here when there is none yet.</summary>
     public Repo Place(string project, string repo)
     {
         var me = Use(null);
         var name = Regex.IsMatch(project, @"^[\x00-\x7F]+$") && RepoName(project) is { Length: > 0 } n ? "pebbles-" + n.ToLowerInvariant() : "pebbles-" + AppPaths.Hash(project, 8);
-        var full = Regex.Match(repo.Trim(), @"github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?/?$", RegexOptions.IgnoreCase) is { Success: true } m ? m.Groups[1].Value : $"{me}/{name}";
+        var full = Regex.Match(repo.Trim(), @"github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?(?:[#/?].*)?$", RegexOptions.IgnoreCase) is { Success: true } m ? m.Groups[1].Value
+            : Testing && Regex.Match(repo.Trim(), @"([^/\\#]+?)\.git(?:#.*)?$", RegexOptions.IgnoreCase) is { Success: true } lm ? $"{me}/{lm.Groups[1].Value}"
+            : $"{me}/{name}";
         var found = Call(HttpMethod.Get, "/repos/" + full);
         var r = Read(Ok(found.Code == 404 && full == $"{me}/{name}" ? Make(full, name) : found, "opening the repository"));
         if (!r.Private) throw new Problem($"{r.Full} is public, so nobody was invited. Make it private first.");
@@ -122,7 +134,7 @@ public class Accounts
             catch (Problem e) when (e.Message == Unreachable && i < 2) { Thread.Sleep(700 * (i + 1)); if (Call(HttpMethod.Get, "/repos/" + full) is { Code: 200 } there) return there; }
     }
     /// <summary>The user's own team repository behind a link, as owner/name. Empty for a teammate's.</summary>
-    public static string Own(string url) => Regex.Match(url.Trim(), @"github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", RegexOptions.IgnoreCase) is { Success: true } m && Login() != "" && m.Groups[1].Value.Equals(Login(), StringComparison.OrdinalIgnoreCase) ? m.Groups[1].Value + "/" + m.Groups[2].Value : "";
+    public static string Own(string url) => Regex.Match(url.Trim(), @"github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?(?:[#/?].*)?$", RegexOptions.IgnoreCase) is { Success: true } m && Login() != "" && m.Groups[1].Value.Equals(Login(), StringComparison.OrdinalIgnoreCase) ? m.Groups[1].Value + "/" + m.Groups[2].Value : "";
     /// <summary>Deletes a private team repository that Pebbles made. False when GitHub wants the owner to do it on its website, which is so for most sign-ins.</summary>
     public bool DeletePlace(string full)
     {
@@ -143,16 +155,17 @@ public class Accounts
     /// <summary>Teammates who were invited to this repository and have not accepted yet. Only its owner can see them.</summary>
     public List<string> Waiting(string repo)
     {
-        if (Regex.Match(repo.Trim(), Testing ? @"([\w.-]+)\.git$" : @"github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?/?$", RegexOptions.IgnoreCase) is not { Success: true } m || Login() == "") return new();
+        if (Regex.Match(repo.Trim(), Testing ? @"([\w.-]+?)(?:\.git)?(?:#.*)?$" : @"github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?(?:[#/?].*)?$", RegexOptions.IgnoreCase) is not { Success: true } m || Login() == "") return new();
         var r = Call(HttpMethod.Get, $"/repos/{(Testing ? Login() + "/" : "")}{m.Groups[1].Value}/invitations?per_page=50"); if (r.Code != 200) return new();
         return Ok(r, "reading who was invited").EnumerateArray().Where(x => !B(x, "expired") && x.TryGetProperty("invitee", out var i) && i.ValueKind == JsonValueKind.Object).Select(x => S(x.GetProperty("invitee"), "login")).ToList();
     }
     /// <summary>Accepts the invitation and points the Team page at the repository. Sends no chats.</summary>
-    public void Join(Offer o)
+    public void Join(Offer o, string? targetUrl = null)
     {
+        var url = string.IsNullOrWhiteSpace(targetUrl) ? o.Url : targetUrl;
         if (o.Id != 0) Ok(Call(HttpMethod.Patch, $"/user/repository_invitations/{o.Id}"), "accepting the invitation");
-        if (Teams.All(_b.Settings()).Any(t => Teams.Same(t.Repo, o.Url))) { Teams.Open(_b, o.Url); return; } Teams.Open(_b, "");
-        var s = _b.Settings(); s.TeamRepo = o.Url; s.TeamProject = s.TeamAs = ""; s.TeamRenew = false; s.TeamJoin = true; s.TeamAuto = true; s.TeamSome = true; s.TeamAdd = new(); s.TeamFriends = new(); s.TeamLive = ""; s.TeamOld = false; s.TeamLast = null; if (Share.Name(s.TeamName) == "") s.TeamName = Login(); _b.SaveSettings(s);
+        if (Teams.All(_b.Settings()).Any(t => Teams.Same(t.Repo, url))) { Teams.Open(_b, url); return; } Teams.Open(_b, "");
+        var s = _b.Settings(); s.TeamRepo = url; s.TeamProject = s.TeamAs = ""; s.TeamRenew = false; s.TeamJoin = true; s.TeamAuto = true; s.TeamSome = true; s.TeamAdd = new(); s.TeamFriends = new(); s.TeamLive = ""; s.TeamOld = false; s.TeamLast = null; if (Share.Name(s.TeamName) == "") s.TeamName = Login(); _b.SaveSettings(s);
     }
 
     private static (int Code, string Body) Call(HttpMethod how, string path, object? body = null, bool ask = false, bool raw = false)

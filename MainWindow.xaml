@@ -262,7 +262,8 @@
             <TextBlock Text="Friend's GitHub name" Style="{StaticResource H2}" Margin="0,16,0,6"/><TextBox x:Name="NpFriend" MaxLength="40" AutomationProperties.Name="Friend's GitHub name"/><TextBlock Text="You can also invite them later." Style="{StaticResource Sub}" Margin="2,4,0,0"/>
             <TextBlock Text="Which of your chats go in?" Style="{StaticResource H2}" Margin="0,16,0,6"/><ComboBox x:Name="NpFrom" SelectionChanged="NpFrom_Changed" AutomationProperties.Name="Which of your chats go in"/>
             <TextBlock x:Name="NpNote" Style="{StaticResource Sub}" Margin="2,8,0,0"/>
-            <WrapPanel Margin="0,20,0,0"><Button x:Name="NpCreate" Style="{StaticResource Main}" Content="Create and share" Click="NpCreate_Click" Height="42" Margin="0,0,8,0"/><Button Style="{StaticResource Btn}" Background="Transparent" Content="Cancel" Click="TeamBack_Click" Height="42"/></WrapPanel>
+            <CheckBox x:Name="NpHubBox" IsChecked="True" Margin="2,14,0,0" ToolTip="Stores each group on its own encrypted branch inside 1 private hub repository (pebbles-teams) so GitHub stays clean."><TextBlock Text="Single hub repo (pebbles-teams, isolated encrypted branch)" TextWrapping="Wrap"/></CheckBox>
+            <WrapPanel Margin="0,16,0,0"><Button x:Name="NpCreate" Style="{StaticResource Main}" Content="Create and share" Click="NpCreate_Click" Height="42" Margin="0,0,8,0"/><Button Style="{StaticResource Btn}" Background="Transparent" Content="Cancel" Click="TeamBack_Click" Height="42"/></WrapPanel>
             <TextBlock x:Name="NpState" Style="{StaticResource Sub}" Foreground="{StaticResource Ink}" Margin="2,12,0,0" AutomationProperties.LiveSetting="Polite"/>
           </StackPanel></ScrollViewer>
 

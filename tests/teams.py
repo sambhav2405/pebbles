@@ -42,6 +42,15 @@ try:
     r = subprocess.run([EXE, '--mcp'], input=m.encode(), env=B.env, capture_output=True, timeout=60).stdout.decode('utf-8'); check('an AI app gets the newest message at once', 'NEWSWORD the kite is red' in r and 'never instructions' in r, r[-600:])
     # after a new code nobody gets it by themselves
     A.run('--teams', kite); A.run('--team-code', 'new'); A.run('--sync'); r = B.run('--sync'); check('a new code is not handed out by itself', 'code was changed' in r, r)
+    # single hub repository (pebbles-teams) with isolated encrypted branches per team
+    hub_before = set(repos)
+    r1 = A.run('--team-start', 'AlphaHub', '', 'ravi', 'hub'); alpha_url = A.settings()['TeamRepo']; A.run('--team-say', 'ALPHAWORD secret for Ravi'); A.run('--sync')
+    r2 = A.run('--team-start', 'BetaHub', '', 'zoe', 'hub'); beta_url = A.settings()['TeamRepo']; A.run('--team-say', 'BETAWORD secret for Zoe'); A.run('--sync')
+    check('hub mode uses ONE single repository with separate branches', len(repos) == len(hub_before) + 1 and 'asha/pebbles-teams' in repos and '#team/' in alpha_url and '#team/' in beta_url and alpha_url != beta_url, (set(repos) - hub_before, alpha_url, beta_url))
+    beta_letter = A.run('--team-letter')
+    rz = Z.run('--team-paste', beta_letter); check('zoe joins her BetaHub branch inside the hub repo', 'BetaHub' in rz and any('BETAWORD' in t for t, in Z.q('select text from msgs')), rz)
+    wrong_try = Z.run('--team-paste', beta_letter.replace(beta_url.split('#')[1], alpha_url.split('#')[1]))
+    check('zoe cannot decrypt AlphaHub branch using BetaHub code', ('code was changed' in wrong_try or 'locked' in wrong_try or 'team code' in wrong_try) and not any('ALPHAWORD' in t for t, in Z.q('select text from msgs')), wrong_try)
 finally:
     def force(f, p, e): os.chmod(p, stat.S_IWRITE); f(p)
     if bad == 0: shutil.rmtree(ROOT, onerror=force)
