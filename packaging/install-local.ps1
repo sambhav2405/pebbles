@@ -52,7 +52,7 @@ if ($LASTEXITCODE -eq 2 -or ($cbwOut | Select-Object -First 1) -like "STOP*") {
 $dbPath = Join-Path $DataDir "pebbles.db"
 if ($WhatIf) {
     Write-Host "WHATIF: Ready to install Pebbles $newVer (current: $curVer) from $SourceDir to $InstallDir"
-    Write-Host "WHATIF: Would backup $dbPath, stop Pebbles, copy files, verify chats/msgs counts, and launch Pebbles."
+    Write-Host "WHATIF: Would backup $dbPath, stop Pebbles, copy files, verify chats/msgs counts, and check the installed runtime."
     exit 0
 }
 
@@ -90,6 +90,15 @@ if (Test-Path $InstallDir) {
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 
 try {
+    # A leftover standalone host searches for shared frameworks inside InstallDir.
+    if (!(Test-Path (Join-Path $SourceDir "hostfxr.dll"))) {
+        foreach ($name in "hostfxr.dll","hostpolicy.dll") {
+            $oldHost = Join-Path $InstallDir $name
+            if (Test-Path -LiteralPath $oldHost -PathType Leaf) {
+                Rename-Item -LiteralPath $oldHost -NewName ($name + ".previous-" + [guid]::NewGuid()) -ErrorAction Stop
+            }
+        }
+    }
     $srcFiles = Get-ChildItem $SourceDir -Recurse -File
     foreach ($f in $srcFiles) {
         $rel = $f.FullName.Substring($SourceDir.Length).TrimStart('\')
@@ -106,6 +115,13 @@ try {
             throw "File verification failed for $rel"
         }
     }
+
+    $oldDisableGui = $env:DOTNET_DISABLE_GUI_ERRORS
+    try {
+        $env:DOTNET_DISABLE_GUI_ERRORS = '1'
+        $probe = & $curExe --setup | Out-String
+        if ($LASTEXITCODE -ne 0 -or !($probe | ConvertFrom-Json).mcpServers) { throw "Installed runtime check failed" }
+    } finally { $env:DOTNET_DISABLE_GUI_ERRORS = $oldDisableGui }
 
     # Verify DB counts did not drop
     if (Test-Path $dbPath) {
