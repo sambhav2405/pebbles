@@ -9,11 +9,23 @@ For full mobile instructions, see **[USER_GUIDE.md](USER_GUIDE.md#4-android-comp
 1. Install the Windows app and the generic Pebbles Android APK. Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) on Windows.
 2. In Android developer options, enable USB debugging and leave wireless debugging off. Connect the phone by cable, approve your trusted PC, and open Pebbles on Android.
 3. In Windows, open **Settings → Website chats → Pair phone**. If asked, select adb.exe from the extracted Platform-Tools folder.
-4. On Android, tap **Pair PC** and confirm. The APK contains no receiver key. Pairing exchanges public keys over USB. The app sends a fixed test receipt.
+4. On Android, tap **Confirm PC**, compare the eight digits with the ones Pebbles shows on Windows, press **Pair** and unlock the phone. The APK contains no receiver key. Pairing exchanges public keys over USB. The app sends a fixed test receipt.
 5. Use Android Share or paste to queue selected text. Enable Accessibility Auto-Capture only for the apps you want. It works on supported screens that you open and is off for new users.
 6. Use **Get new chats** on Windows to import. The running Windows app also checks for new packets about every 45 seconds. **Pause** stops the receiver. **Send to phone** is a separate action for recent non-Personal Windows excerpts.
 
-Use a trusted cable, PC, and phone. The original chats stay in their apps. Encrypted queue files remain on the phone. Moving to a different PC may require re-sharing old text. Pebbles keeps on-device secret filtering and app permissions separate from Android USB debugging permissions.
+Use a trusted cable, PC, and phone. The original chats stay in their apps. Encrypted queue files remain on the phone. Moving to a different PC may require re-sharing old text.
+
+### What happens if I plug my phone into somebody else's PC?
+
+Their Pebbles cannot read your chats. Each chat is locked with the key of the one PC you paired, before it is saved for the cable. Another PC has a different key.
+
+For another PC to get chats, all of this must happen on your phone: allow USB debugging for that PC, open Pebbles, press **Pair**, and unlock with your PIN, pattern or fingerprint. The phone says "A different PC wants your chats" and shows that PC's code. After a change of PC, the new one gets only what you collect from then on.
+
+- Android itself asks **Allow USB debugging?** for each new computer. Choose Cancel on a PC that is not yours. A computer you allow there can reach much more than Pebbles, such as your photos and files.
+- **PC paired** in the phone app shows the code of your PC. **Remove this PC** stops collecting until you pair again.
+- A PC you allowed USB debugging can still delete the waiting locked files, but not read them.
+
+ Pebbles keeps on-device secret filtering and app permissions separate from Android USB debugging permissions.
 
 ## USB share counts and the Android viewing window
 

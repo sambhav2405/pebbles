@@ -88,6 +88,23 @@ final class CryptoBox {
         }
     }
 
+    static void clearQueue(Context ctx) {
+        File dir = ctx.getExternalFilesDir(null);
+        File[] all = dir == null ? null : dir.listFiles();
+        if (all != null) for (File f : all) if (f.getName().endsWith(".pbu")) f.delete();
+    }
+
+    /** Eight digits of a PC's key. Pebbles on that PC shows the same ones. */
+    static String code(byte[] key) {
+        try {
+            long n = java.nio.ByteBuffer.wrap(java.security.MessageDigest.getInstance("SHA-256").digest(key)).getLong() & Long.MAX_VALUE;
+            String s = String.format(java.util.Locale.ROOT, "%08d", n % 100000000L);
+            return s.substring(0, 4) + " " + s.substring(4);
+        } catch (Exception impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
     static PublicKey receiverKey(File file) throws Exception {
         if (!file.isFile() || file.length() < 200 || file.length() > 1024)
             throw new IOException("Connect your PC and choose Pair phone first.");

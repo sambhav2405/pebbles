@@ -263,12 +263,12 @@ public partial class MainWindow : Window
             if (picker.ShowDialog(this) != true) return;
             adb = picker.FileName;
         }
-        if (MessageBox.Show(this, "Open Pebbles on your phone. Connect the USB cable and authorize USB debugging for this PC. This replaces the currently selected phone. Use a trusted device.", "Pair phone by USB", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(this, "Open Pebbles on your phone. Connect the USB cable and authorize USB debugging for this PC. This replaces the phone selected now. The phone sends chats only after you confirm this PC on it.", "Pair phone by USB", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
         PairUsbButton.IsEnabled = false;
         try
         {
             await Task.Run(() => UsbInbox.PairPhone(adb));
-            PhoneStatus.Text = "On the phone, tap Pair PC and confirm the receiver key.";
+            PhoneStatus.Text = $"On the phone, tap Confirm PC. Pair only if it shows {UsbInbox.Code()}.";
         }
         catch (Exception error) { Log.Write(error); PhoneStatus.Text = "Pairing failed. Open Pebbles on the phone and check the cable and USB debugging authorization."; }
         finally { PairUsbButton.IsEnabled = true; }

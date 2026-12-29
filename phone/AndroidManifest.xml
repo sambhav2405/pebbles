@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.pebbles.usbinbox" android:versionCode="14" android:versionName="3.11">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.pebbles.usbinbox" android:versionCode="15" android:versionName="3.12">
   <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <application android:label="Pebbles" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">

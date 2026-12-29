@@ -18,7 +18,7 @@ These are the results for questions and projects that were **not** used while Pe
 
 New in 2.36.0. Say it as you would to a colleague, in English, Hinglish or Hindi: *"wo reminder wala feature jo pehle banaya tha"*. One call (`feature_history`) returns the whole story from old to new: every code change in Git, what was said about it, and where the code is now.
 
-![Story of a feature: code changes 22% by Git search, 0% with the older tools, 96% now](feature-story.png)
+![Story of a feature: 96% of the code changes with Pebbles, 22% by Git search](feature-story.png)
 
 - 18 questions about two made-up projects that were not used while building. No wrong code change was listed.
 - An answer is about 240 tokens here. On a large real project it was about 1,250 tokens and took 5 to 7 seconds.
@@ -28,23 +28,23 @@ New in 2.36.0. Say it as you would to a colleague, in English, Hinglish or Hindi
 
 ## Finding what you once discussed
 
-![Answer on the first try: without Pebbles 56%, before 34%, now 84%](first-try.png)
+![Of 100 questions, 56 answered on the first try without Pebbles, 84 with it](first-try.png)
 
-The old version was worse than a plain word search. It named the right chat but not the right message.
+The old version 2.33.1 reached only 34 and was worse than a plain word search. It named the right chat but not the right message.
 
-![Average reading per question: 51,350 tokens without, 1,172 with Pebbles](reading.png)
+![An AI reads 79 pages per answer without Pebbles, 2 with it](reading.png)
 
 The average without Pebbles is this high because 4 of the 16 searches reached the limit of 200,000 tokens without the full answer. An easy question costs little either way, as the middle value shows.
 
 ## Understanding code
 
-![Users of a function found: before 49%, now 95%](code-callers.png)
+![Reading per function: 4,138 tokens without, 166 with Pebbles](code.png)
 
-![Average reading per function: 4,138 tokens without, 166 with Pebbles](code-reading.png)
+Pebbles 2.33.1 found 49% of the users of a function, now it is 95%.
 
 ## Where it is strong and where it is weak
 
-![First try by kind of question, before and now](kinds.png)
+![First try by kind of question](kinds.png)
 
 This chart uses all 48 questions, also those used while improving.
 
@@ -74,12 +74,12 @@ This chart uses all 48 questions, also those used while improving.
 - **Code:** open source Python projects. The right list comes from Python's own parser. 14 functions of four projects were used while improving, 8 functions of `rich` and `paramiko` only for the final result.
 - **No AI model took part.** The test checks whether the answer is in the text an AI would receive, and how long that text is. A real AI can still misread it, and it may search better or worse than the fixed rule used here.
 - "Without Pebbles" searches all history files for the words of the question and reads the best lines first.
-- Measured again with 2.37.1: the answer in one call stays at 90% over all 48 questions. The plain chat list (`search_chats`) went from 66% to 81%. That number includes questions seen while improving.
+- Measured again with 2.39.0, without a local AI or search model: every result is the same as in the table above. The pictures show this run. The answer in one call is at 90% over all 48 questions. The plain chat list (`search_chats`) went from 66% to 81%. That number includes questions seen while improving.
 - The numbers of questions are small: one question more or less changes the result by about 6 points.
 - An earlier test **with a real AI** (12 tasks, Pebbles 2.33.1) went **against** Pebbles: 86% correct with it, 100% without it, and 5% more tokens, but 2,254 instead of 7,106 seconds. It led to these changes and was not repeated with 2.35.0 yet.
 
 ## All numbers
 
-[summary.csv](summary.csv) · [chats.csv](chats.csv) · [code.csv](code.csv) · [features.csv](features.csv)
+[latest.csv](latest.csv) (2.39.0) · [summary.csv](summary.csv) · [chats.csv](chats.csv) · [code.csv](code.csv) · [features.csv](features.csv)
 
-Repeat it (Python 3 and matplotlib): `tests/bench/make_world.py` makes the histories, `recall.py` and `effort.py` measure, `report.py` draws the charts. `feature.py` and `feature_report.py` do the same for the story of a feature.
+Repeat it (Python 3 and matplotlib): `tests/bench/make_world.py` makes the histories, `recall.py` and `effort.py` measure, `feature.py` does the same for the story of a feature. `charts.py` draws the pictures, `report.py` and `feature_report.py` write the CSV files.

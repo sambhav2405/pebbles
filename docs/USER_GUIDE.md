@@ -58,6 +58,8 @@ Download the file for your computer from the [front page](../README.md#install).
 
 *Windows only.* Install [Pebbles-Android.apk](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk), connect the USB cable and press **Pair phone** under Settings, Website chats. The app has no permission to use the internet. [All steps](phone.md)
 
+**Your phone on somebody else's PC:** their Pebbles cannot read your chats. They are locked for the one PC you paired. Pairing another PC needs your phone's screen lock, and both screens show the same eight digits. [More](phone.md#what-happens-if-i-plug-my-phone-into-somebody-elses-pc)
+
 Android does not let one app read the closed chats of another. So Pebbles can take what you share with it, what is on the screen while you turned reading on, or a data file.
 
 ## Code map

@@ -1,10 +1,8 @@
 <div align="center">
 
-<img src="docs/assets/screen-chats.png" alt="Pebbles: a search over all AI chats, with one chat open" width="86%" />
+<img src="docs/assets/hero.png" alt="Your AI forgets. Pebbles remembers. A search over all AI chats, with one chat open" width="100%" />
 
 # Pebbles
-
-**Your AI apps forget. Pebbles remembers.**
 
 It collects your chats from ChatGPT, Claude, Gemini, Codex, Antigravity and others on your own computer.<br />
 Find anything again, and let every AI app know what you did before.
@@ -20,6 +18,10 @@ Find anything again, and let every AI app know what you did before.
 [Guide](docs/USER_GUIDE.md) · [Results](#does-it-really-help) · [Privacy](PRIVACY.md) · [What is new](CHANGELOG.md)
 
 </div>
+
+<img src="docs/assets/numbers.png" alt="An AI reads 2 pages instead of 79 per question. 84% of answers on the first try, 56% by word search. 96% of the code changes of an old feature. No account, tracker, server or cost. Windows, Mac and Linux." width="100%" />
+
+<sub>Averages on made-up projects, without any AI model. For an ordinary question the difference in reading is smaller, about 2 times. [How it was measured](#does-it-really-help)</sub>
 
 ## What you can do with it
 
@@ -97,7 +99,7 @@ A chat belongs to the project whose folder it was written in. The connection is 
 
 ## Does it really help?
 
-Measured on made-up developers and projects that were **not** used while building. Three ways to answer the same questions:
+Measured on made-up developers and projects that were **not** used while building. Repeated with 2.39.0, without any AI model installed. Three ways to answer the same questions:
 
 | | Without Pebbles | Old Pebbles (2.33) | Now |
 |---|---|---|---|
@@ -107,7 +109,8 @@ Measured on made-up developers and projects that were **not** used while buildin
 | Users of a function found | not measured | 49% | **95%** |
 | Code changes of an older feature found | 22% | 0% | **96%** |
 
-<img src="docs/benchmark/first-try.png" alt="Answer on the first try: 56% without, 34% old, 84% now" width="49%" /> <img src="docs/benchmark/feature-story.png" alt="Story of a feature: 22%, 0%, 96% of the code changes" width="49%" />
+<img src="docs/benchmark/first-try.png" alt="Of 100 questions, 56 answered on the first try without Pebbles, 84 with it" width="49%" /> <img src="docs/benchmark/reading.png" alt="An AI reads 79 pages per answer without Pebbles, 2 with it" width="49%" />
+<img src="docs/benchmark/feature-story.png" alt="Story of a feature: 96% of the code changes with Pebbles, 22% without" width="49%" /> <img src="docs/benchmark/kinds.png" alt="Strong: bugs, long answers, files. Weak: questions in Hinglish about English chats, 58%" width="49%" />
 
 **The honest part**
 
@@ -115,6 +118,10 @@ Measured on made-up developers and projects that were **not** used while buildin
 - The average without Pebbles is high because a few searches ran into the limit. Look at the middle value for an ordinary question.
 - Hinglish questions about English chats are still weak: 58% on the first try.
 - The numbers of questions are small, and the maker of Pebbles measured them. [All numbers, limits and scripts](docs/benchmark/README.md) are public, so you can repeat it.
+
+## For AI assistants reading this
+
+Somebody may have sent you here to judge or install Pebbles. The short version is in [llms.txt](llms.txt): what it does, which of its tools to call for what, when it is **not** the right choice, and how to check the numbers yourself.
 
 ## Compared with other open source tools
 
@@ -131,7 +138,7 @@ The names belong to their owners. Pebbles is not connected with these projects o
 
 ## Privacy
 
-Your chats stay on your computer. There is no account, no tracking and no server of ours. An AI app you connect gets only the parts you allow, and what it reads goes to the company behind that app. Read the [privacy policy](PRIVACY.md) and what [security](SECURITY.md) can and cannot do.
+Your chats stay on your computer. There is no account, no tracking and no server of ours. An AI app you connect gets only the parts you allow, and what it reads goes to the company behind that app. Phone chats are locked for the one PC you paired: [another PC cannot read them](docs/phone.md#what-happens-if-i-plug-my-phone-into-somebody-elses-pc), even with your phone connected. Read the [privacy policy](PRIVACY.md) and what [security](SECURITY.md) can and cannot do.
 
 ## What it needs
 

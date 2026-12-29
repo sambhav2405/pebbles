@@ -1,0 +1,31 @@
+name: Android app
+on:
+  push:
+    paths: ['phone/**', 'tests/phone_ui.py', '.github/workflows/phone.yml']
+permissions:
+  contents: read
+jobs:
+  pairing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Allow the fast emulator
+        run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Build with a throwaway key
+        run: |
+          S=$ANDROID_HOME; B=$(ls -d $S/build-tools/* | sort -V | tail -1); yes | $S/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" >/dev/null || true
+          J=$S/platforms/android-36/android.jar; mkdir -p o/c o/res; cp -r phone/res/* o/res/; mkdir -p o/res/mipmap-xxhdpi
+          python3 -c "import zlib,struct as s;c=lambda t,d:s.pack('>I',len(d))+t+d+s.pack('>I',zlib.crc32(t+d));open('o/res/mipmap-xxhdpi/ic_launcher.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',s.pack('>IIBBBBB',48,48,8,2,0,0,0))+c(b'IDAT',zlib.compress((b'\0'+b'\x0a\x7f\x6a'*48)*48))+c(b'IEND',b''))"
+          javac --release 11 -classpath $J -d o/c phone/*.java; jar cf o/i.jar -C o/c .; $B/d8 --lib $J --min-api 28 --output o o/i.jar
+          $B/aapt2 compile --dir o/res -o o/res.zip; $B/aapt2 link -o o/base.apk -I $J --manifest phone/AndroidManifest.xml o/res.zip; (cd o; zip -q base.apk classes.dex); $B/zipalign -f 4 o/base.apk o/a.apk
+          keytool -genkeypair -keystore o/k -storepass throwaway -keypass throwaway -alias t -dname CN=test -keyalg RSA -validity 9; $B/apksigner sign --ks o/k --ks-pass pass:throwaway --out o/p.apk o/a.apk
+      - name: Start an Android phone
+        run: |
+          export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
+          S=$ANDROID_HOME; I="system-images;android-34;google_apis;x86_64"; yes | $S/cmdline-tools/latest/bin/sdkmanager "$I" emulator platform-tools >/dev/null || true
+          echo no | $S/cmdline-tools/latest/bin/avdmanager create avd -n p -k "$I" -d pixel_5
+          nohup $S/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > o/emu.log 2>&1 &
+          for i in $(seq 1 90); do [ "$(timeout 5 $S/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && exit 0; sleep 3; done; tail -40 o/emu.log; exit 1
+      - name: Pair, refuse and remove a PC
+        run: python3 tests/phone_ui.py $ANDROID_HOME/platform-tools/adb o/p.apk

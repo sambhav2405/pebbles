@@ -1,0 +1,42 @@
+"""Pictures and one CSV from the measured results. No AI model, only Edge or Chrome to draw.   python charts.py <world folder> <output folder> <version> [browser]
+Needs recall.json, effort-chats.json, effort-code.json and feature.json in the world folder."""
+import csv, json, math, shutil, statistics as st, subprocess, sys, tempfile
+from pathlib import Path
+W, O, V = Path(sys.argv[1]), Path(sys.argv[2]).resolve(), sys.argv[3]
+EDGE = sys.argv[4] if len(sys.argv) > 4 else next(p for p in (shutil.which('msedge'), shutil.which('google-chrome'), shutil.which('chromium'), r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe') if p and Path(p).exists())
+R, C, F, S = (json.loads((W / f'{n}.json').read_text('utf-8')) for n in ('recall', 'effort-chats', 'effort-code', 'feature'))
+X = [r for r in C if r['group'] == 'held out']; Q = [q for q in S if q['group'] == 'held out']; F = [r for r in F if r['version'] == 'new']; mean = lambda l: st.mean(list(l))
+first = [100 * mean(r[k]['first'] for r in X) for k in ('without', 'new')]; end = [100 * mean(r[k]['found'] for r in X) for k in ('without', 'new')]
+read = [mean(r[k]['tokens'] for r in X) for k in ('without', 'new')]; mid = [st.median(r[k]['tokens'] for r in X) for k in ('without', 'new')]
+code = [mean(r[k] for r in F) for k in ('tokens_without', 'tokens_with')]; callers = 100 * sum(r['found'] * r['right'] for r in F) / sum(r['right'] for r in F)
+story = [(n, 100 * mean(q['git'][k] for q in Q), 100 * mean(q['one'][k] for q in Q)) for k, n in (('commits', 'What changed in the code'), ('said', 'What was said about it'), ('code', 'Where the code is now'))]
+NAMES = {'old decision': 'Why did we decide this?', 'changed value': 'A value that changed later', 'helper report': 'What a helper agent found', 'long answer': 'A detail in a long answer', 'bug cause': 'What caused the bug?', 'two apps': 'Half in one app, half in another', 'Hinglish question': 'Asked in Hinglish, chat in English', 'file place': 'Where was the file saved?'}
+kinds = sorted(((NAMES[k], 100 * mean(r['evidence'] for r in R if r['kind'] == k)) for k in dict.fromkeys(r['kind'] for r in R)), key=lambda x: -x[1])
+CSS = '''*{box-sizing:border-box;margin:0}body{width:1200px;font-family:"Segoe UI",Inter,system-ui,sans-serif;color:#12322d;background:#eef5f2}
+main{padding:52px 60px 40px}h1{font-size:42px;line-height:1.15;letter-spacing:-.8px;font-weight:700}.s{font-size:22px;color:#4a645f;margin-top:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:34px}.c{background:#fff;border-radius:22px;padding:32px 36px}.n{font-size:23px;color:#4a645f}.b{font-size:74px;font-weight:700;letter-spacing:-2px;line-height:1.1}.b small{font-size:25px;font-weight:400;letter-spacing:0;color:#4a645f}
+.new .b,.new .n{color:#0b4b43}.f{font-size:18px;color:#5b736e;margin-top:26px;line-height:1.45}svg{display:block;margin-top:20px}.t{fill:#0a7f6a}.g{fill:#a9b8b4}.e{fill:#e6edeb}
+.r{display:grid;grid-template-columns:410px 1fr;align-items:center;gap:22px;font-size:24px;padding:12px 0}.h{display:flex;align-items:center;gap:14px;font-weight:700;font-size:24px}.h i{display:block;height:26px;border-radius:0 7px 7px 0;background:#0a7f6a}.h.o{font-weight:400;color:#4a645f}.h.o i{background:#a9b8b4}.h+.h{margin-top:5px}
+.k{display:flex;gap:34px;font-size:20px;color:#4a645f;margin-bottom:12px}.k b{display:inline-block;width:18px;height:18px;border-radius:5px;margin-right:10px;vertical-align:-2px;background:#0a7f6a}.k b.o{background:#a9b8b4}'''
+def dots(v, c): return '<svg width="450" height="450">' + ''.join(f'<rect class="{c if i < round(v) else "e"}" x="{i % 10 * 45}" y="{i // 10 * 45}" width="37" height="37" rx="11"/>' for i in range(100)) + '</svg>'
+def pages(n, c): n = max(1, round(n)); return f'<svg width="450" height="{math.ceil(n / 13) * 45}">' + ''.join(f'<rect class="{c}" x="{i % 13 * 34.5}" y="{i // 13 * 45}" width="28" height="38" rx="5"/><path d="M{i % 13 * 34.5 + 7} {i // 13 * 45 + 12}h14m-14 7h14m-14 7h9" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>' for i in range(n)) + '</svg>'
+def pair(a, b): return f'<div class="two"><div class="c"><div class="n">Without Pebbles</div>{a}</div><div class="c new"><div class="n">With Pebbles</div>{b}</div></div>'
+def bar(v, old=False): return f'<div class="h{" o" if old else ""}"><i style="width:{max(v, .6) * 4.9:.0f}px"></i>{v:.0f}%</div>'
+KEY = '<div class="k"><span><b></b>With Pebbles</span><span><b class="o"></b>Without (word search in Git)</span></div>'
+PAGE = 650
+PICS = {
+ 'first-try': ('Is the answer there on the first try?', 'Out of 100 questions about old AI chats', pair(f'<div class="b">{first[0]:.0f}</div>{dots(first[0], "g")}', f'<div class="b">{first[1]:.0f}</div>{dots(first[1], "t")}'), f'Measured with {len(X)} questions about made-up projects that were not used while improving Pebbles, shown per 100. No AI model took part. Without Pebbles means a word search in the history files.'),
+ 'reading': ('How much must your AI read for one answer?', 'Average per question. Less is better: it saves time and your limit.', pair(f'<div class="b">{read[0] / PAGE:.0f} <small>pages</small></div>{pages(read[0] / PAGE, "g")}', f'<div class="b">{read[1] / PAGE:.0f} <small>pages</small></div>{pages(read[1] / PAGE, "t")}'), f'{read[0]:,.0f} and {read[1]:,.0f} tokens, with about {PAGE} tokens to a page. A few hard questions make the left average this high. For the question in the middle it is {mid[0]:,.0f} and {mid[1]:,.0f} tokens.'),
+ 'feature-story': ('“That feature we built earlier”', 'How much of its story does one question bring back?', '<div class="c" style="margin-top:34px">' + KEY + ''.join(f'<div class="r"><span>{n}</span><div>{bar(b)}{bar(a, True)}</div></div>' for n, a, b in story) + '</div>', f'{len(Q)} questions in English, Hinglish and Hindi about two made-up projects not used while building. Git holds no chats, so a search there cannot find what was said.'),
+ 'kinds': ('What Pebbles finds well, and what not yet', 'Answer there on the first try, by kind of question', '<div class="c" style="margin-top:34px">' + ''.join(f'<div class="r"><span>{n}</span>{bar(v)}</div>' for n, v in kinds) + '</div>', f'{len(R)} questions, 6 of each kind, about made-up projects. Two thirds of them were also used while improving Pebbles.'),
+ 'code': ('“Who uses this function?”', 'What an AI must read to answer. Less is better.', pair(f'<div class="b">{code[0]:,.0f} <small>tokens</small></div><svg width="450" height="58"><rect class="g" width="450" height="46" rx="10"/></svg>', f'<div class="b">{code[1]:,.0f} <small>tokens</small></div><svg width="450" height="58"><rect class="t" width="{max(12, 450 * code[1] / code[0]):.0f}" height="46" rx="6"/></svg>'), f'Average of {len(F)} functions from two open source projects. Pebbles found {callers:.0f}% of the places that use them.')}
+import re
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+    def shot(html, png, h): p = Path(t) / 'p.html'; p.write_text(html, 'utf-8'); subprocess.run([EDGE, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1.5', f'--user-data-dir={t}/u', f'--window-size=1200,{h}', f'--screenshot={png}', p.as_uri()], capture_output=True, timeout=60)
+    from PIL import Image
+    for n, (h, s, body, foot) in PICS.items():
+        f = O / f'{n}.png'; shot(f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><main id="m"><h1>{h}</h1><p class="s">{s}</p>{body}<p class="f">{foot}</p></main><div style="height:3px;background:#f0f"></div>', f, 1400)
+        i = Image.open(f).convert('RGB'); y = next(y for y in range(i.height) if i.getpixel((5, y)) == (255, 0, 255)); i.crop((0, 0, i.width, y)).save(f, optimize=True)
+rows = [('chats: answer on the first try %, 16 unseen questions', *first, 'more'), ('chats: found after reading on %, 16 unseen questions', *end, 'more'), ('chats: average tokens read', *read, 'less'), ('chats: middle (median) tokens read', *mid, 'less'), ('code: places that use a function found %', '', callers, 'more'), ('code: average tokens read', *code, 'less')] + [(f'feature: {n.lower()} %', a, b, 'more') for n, a, b in story] + [(f'kind (all questions): {n} %', '', v, 'more') for n, v in kinds]
+with open(O / 'latest.csv', 'w', newline='', encoding='utf-8-sig') as f: w = csv.writer(f); w.writerow(['measure', 'without_pebbles', f'pebbles_{V}', 'better_is']); w.writerows([(a, *(round(v, 1) if v != '' else '' for v in (b, c)), d) for a, b, c, d in rows])
+print((O / 'latest.csv').read_text('utf-8-sig'))

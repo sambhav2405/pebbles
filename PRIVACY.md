@@ -29,7 +29,7 @@ The makers of Pebbles run no server for it. It has no account, no ads and no usa
 
 **On macOS and Linux** the copy is in `~/Library/Application Support/Pebbles` or `~/.local/share/Pebbles`. The key for locked parts is a file there that only your user account may read, which is weaker than the lock of Windows. Personal chats are not encrypted there, and cannot be opened for AI apps. The vault is encrypted with a password only you know. If you forget it, nobody can open the vault.
 
-**Android:** the app has no permission to use the internet. It sends encrypted chats to your own PC over the USB cable only.
+**Android:** the app has no permission to use the internet. It sends encrypted chats to your own PC over the USB cable only. Another PC cannot read them. Pairing a different PC needs the screen lock of the phone.
 
 **Your rights:** as we receive no data, there is nothing we could show, correct or delete for you. You do it yourself on your own computer. Pebbles is not made for children under 13.
 

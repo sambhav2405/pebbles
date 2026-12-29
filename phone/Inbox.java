@@ -49,6 +49,7 @@ public final class Inbox extends Activity {
     private static final String KEY_ALIAS_SHA1 = "pebbles_phone_view_sha1_v2";
     private static final int REQ_AUTH = 4091;
     private static final int REQ_NOTIF = 4092;
+    private static final int REQ_PAIR = 4093;
     private static final String[] AUTO_APPS = { "ChatGPT", "Gemini", "Claude", "Perplexity", "Copilot", "Grok",
             "Meta AI" };
     private static final String[] SOURCES = { "ChatGPT", "Claude", "Gemini", "Antigravity", "Perplexity", "Copilot",
@@ -1207,54 +1208,96 @@ public final class Inbox extends Activity {
                 : clayBg(C_PILL_BG, 0xFFD4DBF7, 0xFFB8C2E6, 0xFFFFFFFF, 12));
     }
 
+    /** The key waiting for the phone lock. What was shown is what gets saved, even if the file changes meanwhile. */
+    private PublicKey pendingReceiver;
+
+    private byte[] savedReceiver() {
+        try {
+            return CryptoBox.receiverKey(new File(getFilesDir(), "receiver.der")).getEncoded();
+        } catch (Exception none) {
+            return null;
+        }
+    }
+
     private void confirmReceiver() {
         File external = getExternalFilesDir(null);
         if (external == null) return;
         File pending = new File(external, "pending_receiver.der");
+        byte[] saved = savedReceiver();
         if (!pending.isFile()) {
-            boolean paired = new File(getFilesDir(), "receiver.der").isFile();
-            new android.app.AlertDialog.Builder(this)
-                .setTitle(paired ? "Windows PC paired" : "Pair your Windows PC")
-                .setMessage(paired
-                    ? "Your receiver key is saved. Use Get new chats on Windows to import queued shares. To change PCs, choose Pair phone on the new PC first."
-                    : "Connect the USB cable, open Pebbles on Windows, then choose Settings → Website chats → Pair phone.")
-                .setPositiveButton("Done", null)
-                .show();
+            android.app.AlertDialog.Builder box = new android.app.AlertDialog.Builder(this)
+                .setTitle(saved != null ? "This phone sends to one PC" : "Pair your Windows PC")
+                .setMessage(saved != null
+                    ? "Code of your PC: " + CryptoBox.code(saved) + "\n\nNo other computer can read these chats, even with the cable connected."
+                    : "Connect the USB cable, open Pebbles on Windows, then choose Settings, Website chats, Pair phone.")
+                .setPositiveButton("Done", null);
+            if (saved != null) box.setNegativeButton("Remove this PC", (dialog, which) -> {
+                new File(getFilesDir(), "receiver.der").delete();
+                refreshQueue();
+                Toast.makeText(this, "Removed. Nothing is collected until you pair a PC.", Toast.LENGTH_LONG).show();
+            });
+            box.show();
             return;
         }
         try {
             PublicKey receiver = CryptoBox.receiverKey(pending);
+            boolean other = saved != null && !java.util.Arrays.equals(saved, receiver.getEncoded());
+            int waiting = CryptoBox.queueCount(this);
             new android.app.AlertDialog.Builder(this)
-                .setTitle("Pair this Windows PC?")
-                .setMessage("Confirm only if you just clicked Pair phone on a Windows PC you trust.")
-                .setNegativeButton("Cancel", null)
+                .setTitle(other ? "A different PC wants your chats" : "Pair this PC?")
+                .setMessage("Code: " + CryptoBox.code(receiver.getEncoded())
+                    + "\n\nPair only if this is your own PC and Pebbles there shows the same code. That PC will get the chats you collect on this phone."
+                    + (other ? "\n\nYour PC until now gets nothing more." + (waiting > 0 ? " " + waiting + " waiting chats are removed, only the old PC could open them." : "") : ""))
+                .setNegativeButton("Do not pair", (dialog, which) -> {
+                    pending.delete();
+                    refreshPairPill();
+                })
                 .setPositiveButton("Pair", (dialog, which) -> {
-                    android.util.AtomicFile stored = new android.util.AtomicFile(new File(getFilesDir(), "receiver.der"));
-                    FileOutputStream stream = null;
-                    try {
-                        stream = stored.startWrite();
-                        stream.write(receiver.getEncoded());
-                        stored.finishWrite(stream);
-                        stream = null;
-                        pending.delete();
-                        CryptoBox.queue(this, "PairCheck", "PairCheck");
-                        refreshPairPill();
-                        refreshQueue();
-                        shareStatus.setText("PC paired · Ready to share");
-                        shareStatus.setTextColor(C_ACCENT_DEEP);
-                        Toast.makeText(this, "PC paired. Use Get new chats on Windows to check the connection.", Toast.LENGTH_LONG).show();
-                    } catch (Exception failure) {
-                        if (stream != null) stored.failWrite(stream);
-                        Toast.makeText(this, "Could not complete pairing. Retry on Windows.", Toast.LENGTH_LONG).show();
+                    KeyguardManager lock = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+                    Intent ask = lock != null && lock.isDeviceSecure()
+                            ? lock.createConfirmDeviceCredentialIntent("Pair this PC", "Unlock to send your chats to this PC") : null;
+                    if (ask == null) {
+                        Toast.makeText(this, "Set a screen lock on this phone first. It keeps others from pairing their PC.", Toast.LENGTH_LONG).show();
+                        return;
                     }
+                    pendingReceiver = receiver;
+                    startActivityForResult(ask, REQ_PAIR);
                 }).show();
         } catch (Exception failure) {
             Toast.makeText(this, "On Windows, open Settings, Website chats and choose Pair phone.", Toast.LENGTH_LONG).show();
         }
     }
 
+    private void saveReceiver(PublicKey receiver) {
+        byte[] saved = savedReceiver();
+        android.util.AtomicFile stored = new android.util.AtomicFile(new File(getFilesDir(), "receiver.der"));
+        FileOutputStream stream = null;
+        try {
+            stream = stored.startWrite();
+            stream.write(receiver.getEncoded());
+            stored.finishWrite(stream);
+            stream = null;
+            if (saved != null && !java.util.Arrays.equals(saved, receiver.getEncoded())) CryptoBox.clearQueue(this);
+            new File(getExternalFilesDir(null), "pending_receiver.der").delete();
+            CryptoBox.queue(this, "PairCheck", "PairCheck");
+            refreshPairPill();
+            refreshQueue();
+            shareStatus.setText("PC paired · Ready to share");
+            shareStatus.setTextColor(C_ACCENT_DEEP);
+            Toast.makeText(this, "PC paired. Use Get new chats on Windows to check the connection.", Toast.LENGTH_LONG).show();
+        } catch (Exception failure) {
+            if (stream != null) stored.failWrite(stream);
+            Toast.makeText(this, "Could not complete pairing. Retry on Windows.", Toast.LENGTH_LONG).show();
+        }
+    }
+
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_PAIR) {
+            PublicKey receiver = pendingReceiver;
+            pendingReceiver = null;
+            if (res == RESULT_OK && receiver != null) saveReceiver(receiver);
+        }
         if (req == REQ_AUTH && res == RESULT_OK) {
             unlockedSession = true;
             lockCard.setVisibility(View.GONE);

@@ -81,6 +81,15 @@ internal static class UsbInbox
         AppPaths.SafeWrite(Config, JsonSerializer.SerializeToUtf8Bytes(new[] { adb, AppPaths.Hash(serial, 32) }), false);
     }
 
+    /// <summary>Eight digits of this PC's key. The phone shows the same ones before it pairs.</summary>
+    internal static string Code(byte[] key)
+    {
+        var n = System.Buffers.Binary.BinaryPrimitives.ReadInt64BigEndian(SHA256.HashData(key)) & long.MaxValue;
+        var s = (n % 100_000_000).ToString("D8", System.Globalization.CultureInfo.InvariantCulture);
+        return s[..4] + " " + s[4..];
+    }
+    internal static string Code() { using var rsa = Receiver(); return Code(rsa.ExportSubjectPublicKeyInfo()); }
+
     internal static void PairPhone(string adb)
     {
         if (!AppPaths.Locked("phone-pair", 100, () =>
@@ -187,6 +196,12 @@ internal static class UsbInbox
         using var aes = new AesGcm(secret,16);
         aes.Encrypt(nonce,plain,cipher,tag);
         var packet = rsa.Encrypt(secret,RSAEncryptionPadding.OaepSHA256).Concat(nonce).Concat(cipher).Concat(tag).ToArray();
+        using (var otherPc = RSA.Create(3072))
+        {
+            var foreign = otherPc.Encrypt(secret,RSAEncryptionPadding.OaepSHA256).Concat(packet.Skip(384)).ToArray();
+            try { Accept(brain,foreign); throw new InvalidDataException("Chat for another PC accepted"); }
+            catch (CryptographicException) { }
+        }
         packet[^1] ^= 1;
         try { Accept(brain,packet); throw new InvalidDataException("Invalid tag accepted"); }
         catch (CryptographicException) { }

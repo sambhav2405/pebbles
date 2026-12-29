@@ -1,0 +1,18 @@
+﻿measure,without_pebbles,pebbles_2.39.0,better_is
+"chats: answer on the first try %, 16 unseen questions",56.2,84.4,more
+"chats: found after reading on %, 16 unseen questions",78.1,87.5,more
+chats: average tokens read,51350.4,1172.4,less
+chats: middle (median) tokens read,1475.0,693.5,less
+code: places that use a function found %,,94.9,more
+code: average tokens read,4137.8,166.2,less
+feature: what changed in the code %,22.2,96.3,more
+feature: what was said about it %,0.0,100.0,more
+feature: where the code is now %,0.0,100.0,more
+kind (all questions): What a helper agent found %,,100.0,more
+kind (all questions): A detail in a long answer %,,100.0,more
+kind (all questions): What caused the bug? %,,100.0,more
+kind (all questions): Where was the file saved? %,,100.0,more
+"kind (all questions): Half in one app, half in another %",,91.7,more
+kind (all questions): Why did we decide this? %,,83.3,more
+kind (all questions): A value that changed later %,,83.3,more
+"kind (all questions): Asked in Hinglish, chat in English %",,58.3,more

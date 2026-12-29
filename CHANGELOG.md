@@ -1,5 +1,10 @@
 # What is new
 
+## 2.39.0, 29 December 2026
+- **Your phone on somebody else's PC:** their Pebbles still cannot read your chats, and now it is also hard to pair by mistake. Pairing needs the phone's screen lock, and phone and PC show the same eight digits to compare.
+- The phone app warns when a different PC wants your chats, and **Remove this PC** stops collecting.
+- New pictures for the test results, measured again without any AI model.
+
 ## 2.38.0, 29 December 2026
 - **Mac and Linux look and work like Windows:** Ask, Chats, Projects, Map, Code map, About you, Team, Vault, User guide and Settings are all there. The vault opens with your own password.
 - **Written answers on Mac and Linux:** the free local AI can be set up in the app (Mac with Apple chip, and Linux). Macs with an Intel chip can use Ollama.
