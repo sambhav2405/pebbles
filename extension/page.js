@@ -2,9 +2,17 @@
 // It only reads. It never clicks, types or changes the page, and it does nothing on pages without a saved chat.
 (() => {
   // words that belong to the page and not to the chat: names of icons and hidden labels for screen readers
-  const ICON = /^(?:[a-z]+(?:_[a-z0-9]+)+|edit|refresh|mic|flag|add|share|You said:?|Gemini said:?|ChatGPT said:?|Show thinking|Copy|Edit|Retry|Share)$/;
+  const ICON = /^(?:[a-z]+(?:_[a-z0-9]+)+|edit|refresh|mic|flag|add|share|You said:?|Gemini said:?|ChatGPT said:?|Show thinking|Conversation with Gemini|Copy|Edit|Retry|Share)$/;
   const clean = s => s.split('\n').filter(l => !ICON.test(l.trim())).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-  const text = e => clean(e.innerText || '');
+  // a formula is drawn from many small pieces, so its source is taken. Not in the first words, because known messages are recognised by those.
+  const text = e => {
+    let t = e.innerText || '', at = 120;
+    for (const m of e.querySelectorAll('[data-math], .katex')) {
+      if (m.parentElement.closest('[data-math], .katex')) continue; const raw = m.innerText || '', tex = (m.dataset.math || m.querySelector('annotation[encoding="application/x-tex"]')?.textContent || '').trim(); if (!raw.trim() || !tex) continue;
+      const i = t.indexOf(raw, at); if (i < 0) continue; t = t.slice(0, i) + '$' + tex + '$' + t.slice(i + raw.length); at = i + tex.length + 2;
+    }
+    return clean(t);
+  };
   const HIDDEN = '.cdk-visually-hidden,.sr-only,.visually-hidden,button,mat-icon,script,style,noscript,textarea,[contenteditable="true"]';
 
   // Pages change their inner names often. Nearly all of them have a "good answer" button under each answer, so the chat can be found from those.

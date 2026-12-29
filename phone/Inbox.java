@@ -45,6 +45,8 @@ import org.json.JSONObject;
 
 public final class Inbox extends Activity {
     private static final String KEY_ALIAS = "pebbles_phone_view_v1";
+    private static final String KEY_ALIAS_SHA256 = "pebbles_phone_view_sha256_v2";
+    private static final String KEY_ALIAS_SHA1 = "pebbles_phone_view_sha1_v2";
     private static final int REQ_AUTH = 4091;
     private static final int REQ_NOTIF = 4092;
     private static final String[] AUTO_APPS = { "ChatGPT", "Gemini", "Claude", "Perplexity", "Copilot", "Grok",
@@ -98,6 +100,8 @@ public final class Inbox extends Activity {
     private final Typeface fMono = Typeface.create("monospace", Typeface.BOLD);
 
     private TextView queuePill, guidePill, autoBadge, autoCountText, liveDot;
+    private Button pairPill;
+    private String laptopSyncedAt = "";
     private ClayToggle globalSwitch, liveActivitySwitch;
     private Button autoSetupBtn, clearQueueBtn;
     private EditText inputBox, laptopSearch;
@@ -105,7 +109,7 @@ public final class Inbox extends Activity {
     private LinearLayout pageAuto, pageShare, pageLaptop, bottomDockWrap, navHighlight;
     private ScrollView guideOverlay;
     private LinearLayout lockCard, browsePane, laptopList, readerPane;
-    private TextView laptopStatus, emptySearchText, readerTitle, readerMeta, readerBody;
+    private TextView laptopStatus, laptopCountStatus, emptySearchText, readerTitle, readerMeta, readerBody;
     private Button clearSearchBtn;
     private View navPillSlide;
     private ObjectAnimator pulseAnim;
@@ -287,11 +291,24 @@ public final class Inbox extends Activity {
             toggleGuide(guideOverlay.getVisibility() != View.VISIBLE);
         });
         topBar.addView(guidePill);
-        Button pair = new Button(this);
-        pair.setAllCaps(false);
-        pair.setText("Pair PC");
-        pair.setOnClickListener(v -> confirmReceiver());
-        topBar.addView(pair);
+        pairPill = new Button(this);
+        pairPill.setAllCaps(false);
+        pairPill.setTextSize(12);
+        pairPill.setTypeface(fMed);
+        pairPill.setMinWidth(0);
+        pairPill.setMinimumWidth(0);
+        pairPill.setMinHeight(px(48));
+        pairPill.setMinimumHeight(px(48));
+        pairPill.setPadding(px(12), 0, px(12), 0);
+        LinearLayout.LayoutParams pairLayout = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, px(48));
+        pairLayout.setMargins(px(6), 0, px(6), 0);
+        topBar.addView(pairPill, pairLayout);
+        pairPill.setOnClickListener(v -> {
+            pressBounce(v);
+            confirmReceiver();
+        });
+        refreshPairPill();
 
         queuePill = label("Q: 0", 12, C_ACCENT_DEEP, true);
         queuePill.setTypeface(fMono);
@@ -802,6 +819,9 @@ public final class Inbox extends Activity {
         TextView lockTitle = label("Device Lock Required", 16, C_INK, true);
         lockTitle.setPadding(0, 0, 0, px(14));
         lockCard.addView(lockTitle);
+        laptopCountStatus = label("Connect by USB for the automatic share summary.", 13, C_MUTED, false);
+        laptopCountStatus.setPadding(0, 0, 0, px(14));
+        lockCard.addView(laptopCountStatus);
 
         Button unlockBtn = new Button(this);
         unlockBtn.setText("Unlock Chats");
@@ -1022,11 +1042,11 @@ public final class Inbox extends Activity {
         page.addView(headerCard);
 
         String[][] items = {
-            { "1 · Auto-Capture", "Tap Enable Service once in the Auto tab. New AI replies & scrolled old chats merge automatically across ChatGPT, Gemini, Claude, Perplexity, Copilot, Grok & Meta AI." },
+            { "1 · Auto-Capture", "Tap Enable Service once in the Auto tab. Open a chat and it is saved with who said what. Start pages and chat lists are skipped. Pebbles on your PC joins it with the same chat from Share or the browser." },
             { "2 · WhatsApp Meta AI Lock", "For WhatsApp / WA Business, Pebbles checks the top bar and captures ONLY when the header reads Meta AI. Personal friend and group chats are never read." },
             { "3 · Share Tab & Queue", "Select text in any app -> Share -> Pebbles (or paste manually), choose the AI source chip, and tap Encrypt & Queue. Q: N shows packets waiting for USB sync." },
             { "4 · Automatic USB Sync (45s)", "Plug phone into your Windows PC with USB debugging allowed. Pebbles Desktop pulls .pbu packets every 45s with RSA-3072 + AES-GCM (zero internet permission)." },
-            { "5 · Laptop Chats Reader", "Tap 'Push laptop chats' on Windows to send recent non-Personal summaries back to your phone. Reading them unlocks with your phone PIN / fingerprint." }
+            { "5 · Laptop Chats Reader", "Tap 'Send chats to the phone' on Windows to send recent non-Personal summaries back to your phone. Reading them unlocks with your phone PIN / fingerprint." }
         };
         for (String[] it : items) {
             LinearLayout card = new LinearLayout(this);
@@ -1102,12 +1122,16 @@ public final class Inbox extends Activity {
         refreshAutoCard();
         refreshQueue();
         LiveStatus.sync(this);
-        if (activeTab == 2 && unlockedSession && readerPane.getVisibility() != View.VISIBLE) {
+        if (activeTab == 2 && unlockedSession && (readerPane.getVisibility() != View.VISIBLE
+                || System.currentTimeMillis() >= nextLaptopExpiry)) {
             loadLaptopChats();
         }
+        laptopRefresh.removeCallbacks(refreshLaptopView);
+        if (activeTab == 2) laptopRefresh.postDelayed(refreshLaptopView, 5000);
     }
 
     protected void onPause() {
+        laptopRefresh.removeCallbacks(refreshLaptopView);
         if (pulseAnim != null)
             pulseAnim.cancel();
         super.onPause();
@@ -1117,6 +1141,11 @@ public final class Inbox extends Activity {
         if (guideOverlay != null && guideOverlay.getVisibility() == View.VISIBLE) toggleGuide(false);
         int prev = activeTab;
         activeTab = idx;
+        laptopRefresh.removeCallbacks(refreshLaptopView);
+        if (idx == 2) {
+            refreshCountCard();
+            laptopRefresh.postDelayed(refreshLaptopView, 5000);
+        }
         View[] scrolls = { (View) pageAuto.getTag(), (View) pageShare.getTag(), (View) pageLaptop.getTag() };
         float dir = idx >= prev ? 1f : -1f;
 
@@ -1165,15 +1194,39 @@ public final class Inbox extends Activity {
         loadLaptopChats();
     }
 
+    private void refreshPairPill() {
+        if (pairPill == null) return;
+        File external = getExternalFilesDir(null);
+        boolean pending = external != null && new File(external, "pending_receiver.der").isFile();
+        boolean paired = new File(getFilesDir(), "receiver.der").isFile();
+        pairPill.setText(pending ? "Confirm PC" : paired ? "PC paired" : "Pair PC");
+        pairPill.setContentDescription(pending ? "Confirm PC pairing" : paired ? "PC pairing details" : "Pair PC");
+        pairPill.setTextColor(pending ? C_ON_ACCENT : C_ACCENT_DEEP);
+        pairPill.setBackground(pending
+                ? clayBg(C_ACCENT_TOP, C_ACCENT, C_ACCENT_DEEP, 0x55FFFFFF, 12)
+                : clayBg(C_PILL_BG, 0xFFD4DBF7, 0xFFB8C2E6, 0xFFFFFFFF, 12));
+    }
+
     private void confirmReceiver() {
         File external = getExternalFilesDir(null);
         if (external == null) return;
         File pending = new File(external, "pending_receiver.der");
+        if (!pending.isFile()) {
+            boolean paired = new File(getFilesDir(), "receiver.der").isFile();
+            new android.app.AlertDialog.Builder(this)
+                .setTitle(paired ? "Windows PC paired" : "Pair your Windows PC")
+                .setMessage(paired
+                    ? "Your receiver key is saved. Use Get new chats on Windows to import queued shares. To change PCs, choose Pair phone on the new PC first."
+                    : "Connect the USB cable, open Pebbles on Windows, then choose Settings → Website chats → Pair phone.")
+                .setPositiveButton("Done", null)
+                .show();
+            return;
+        }
         try {
             PublicKey receiver = CryptoBox.receiverKey(pending);
             new android.app.AlertDialog.Builder(this)
                 .setTitle("Pair this Windows PC?")
-                .setMessage("Confirm only if you just clicked Pair Android on a Windows PC you trust.")
+                .setMessage("Confirm only if you just clicked Pair phone on a Windows PC you trust.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Pair", (dialog, which) -> {
                     android.util.AtomicFile stored = new android.util.AtomicFile(new File(getFilesDir(), "receiver.der"));
@@ -1185,14 +1238,18 @@ public final class Inbox extends Activity {
                         stream = null;
                         pending.delete();
                         CryptoBox.queue(this, "PairCheck", "PairCheck");
-                        Toast.makeText(this, "Paired. Connect by USB to sync.", Toast.LENGTH_LONG).show();
+                        refreshPairPill();
+                        refreshQueue();
+                        shareStatus.setText("PC paired · Ready to share");
+                        shareStatus.setTextColor(C_ACCENT_DEEP);
+                        Toast.makeText(this, "PC paired. Use Get new chats on Windows to check the connection.", Toast.LENGTH_LONG).show();
                     } catch (Exception failure) {
                         if (stream != null) stored.failWrite(stream);
                         Toast.makeText(this, "Could not complete pairing. Retry on Windows.", Toast.LENGTH_LONG).show();
                     }
                 }).show();
         } catch (Exception failure) {
-            Toast.makeText(this, "On Windows, open Settings, Website chats and choose Pair Android.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "On Windows, open Settings, Website chats and choose Pair phone.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -1291,6 +1348,8 @@ public final class Inbox extends Activity {
     private void refreshQueue() {
         int count = CryptoBox.queueCount(this);
         queuePill.setText("Q: " + count);
+        queuePill.setContentDescription(count + " encrypted shares waiting for USB");
+        refreshPairPill();
         queuePill.setTextColor(count > 0 ? C_ON_ACCENT : C_ACCENT_DEEP);
         queuePill.setBackground(count > 0
                 ? clayBg(C_ACCENT_TOP, C_ACCENT, C_ACCENT_DEEP, 0x55FFFFFF, 12)
@@ -1304,88 +1363,257 @@ public final class Inbox extends Activity {
             File dir = getExternalFilesDir(null);
             if (dir == null)
                 return;
-            File pubFile = new File(dir, "phone_pub.der");
+            boolean modern = android.os.Build.VERSION.SDK_INT >= 35;
+            String alias = modern ? KEY_ALIAS_SHA256 : KEY_ALIAS_SHA1;
             KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
             ks.load(null);
-            if (!ks.containsAlias(KEY_ALIAS)) {
-                KeyPairGenerator kpg = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore");
-                kpg.initialize(new KeyGenParameterSpec.Builder(KEY_ALIAS,
+            if (!ks.containsAlias(alias)) {
+                KeyPairGenerator generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore");
+                KeyGenParameterSpec.Builder builder = new KeyGenParameterSpec.Builder(alias,
                         KeyProperties.PURPOSE_DECRYPT | KeyProperties.PURPOSE_ENCRYPT)
-                        .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA512)
+                        .setDigests(modern ? KeyProperties.DIGEST_SHA256 : KeyProperties.DIGEST_SHA1)
                         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
-                        .setKeySize(2048)
-                        .build());
-                kpg.generateKeyPair();
+                        .setKeySize(2048);
+                if (modern) builder.setMgf1Digests(KeyProperties.DIGEST_SHA256);
+                generator.initialize(builder.build());
+                generator.generateKeyPair();
             }
-            PublicKey pub = ks.getCertificate(KEY_ALIAS).getPublicKey();
-            try (FileOutputStream out = new FileOutputStream(pubFile)) {
-                out.write(pub.getEncoded());
+            try (FileOutputStream out = new FileOutputStream(new File(dir, "phone_pub.der"))) {
+                out.write(ks.getCertificate(alias).getPublicKey().getEncoded());
+            }
+            try (FileOutputStream out = new FileOutputStream(new File(dir, "phone_crypto.txt"))) {
+                out.write((modern ? "sha256" : "sha1").getBytes(StandardCharsets.US_ASCII));
             }
         } catch (Exception ignored) {
         }
     }
 
+    private static final long LAPTOP_WINDOW_MS = 24L * 60L * 60L * 1000L;
+    private final android.os.Handler laptopRefresh = new android.os.Handler(android.os.Looper.getMainLooper());
+    private long nextLaptopExpiry = Long.MAX_VALUE;
+    private String laptopFilesStamp = "";
+    private String laptopReportDay = "";
+    private int lastPcSent = -1, lastPcPending = -1, lastPcReceived = -1;
+    private String laptopSummaryAt = "";
+
+    private long countCardStamp = -1;
+    private void refreshCountCard() {
+        if (laptopCountStatus == null) return;
+        File dir = getExternalFilesDir(null);
+        File file = dir == null ? null : new File(dir, "laptop_summary.pbc");
+        if (file == null || !file.isFile() || file.lastModified() == countCardStamp) return;
+        try {
+            KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+            store.load(null);
+            JSONObject counts = readLaptopPacket(file, store);
+            String when = counts.optString("generated", "");
+            String day = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+            String fromToday = day.equals(counts.optString("day", ""))
+                    ? counts.optInt("sentToday") + " sent from PC today · " + counts.optInt("receivedToday") + " received by PC today\n"
+                    : "";
+            laptopCountStatus.setText(fromToday + counts.optInt("pending") + " eligible, unshared at last sync\nLast USB check " + when);
+            countCardStamp = file.lastModified();
+            android.util.Log.i("PebblesUsb", "Count-only USB summary opened");
+        } catch (Exception error) {
+            android.util.Log.i("PebblesUsb", "USB summary unavailable: " + error.getClass().getSimpleName());
+            countCardStamp = file.lastModified();
+            laptopCountStatus.setText("USB summary unavailable. Connect to your paired PC.");
+        }
+    }
+
+    private File[] laptopPackets() {
+        File dir = getExternalFilesDir(null);
+        if (dir == null) return new File[0];
+        File[] all = dir.listFiles((folder, name) -> name.equals("laptop_chats.pbc")
+                || name.matches("laptop_chats-[0-9]{13}-[0-9a-f]{32}\\.pbc"));
+        return all == null ? new File[0] : all;
+    }
+
+    private final Runnable refreshLaptopView = new Runnable() {
+        @Override public void run() {
+            if (activeTab == 2) refreshCountCard();
+            if (activeTab == 2 && unlockedSession) {
+                long now = System.currentTimeMillis();
+                String stamp = laptopStamp(laptopPackets());
+                if (now >= nextLaptopExpiry || (!stamp.equals(laptopFilesStamp) && readerPane.getVisibility() != View.VISIBLE)) {
+                    loadLaptopChats();
+                } else if (cachedChats.length() > 0 || !laptopSummaryAt.isEmpty()) {
+                    updateLaptopSummary();
+                }
+            }
+            if (activeTab == 2) laptopRefresh.postDelayed(this, 5000);
+        }
+    };
+
+    private String laptopStamp(File[] files) {
+        java.util.Arrays.sort(files, java.util.Comparator.comparing(File::getName));
+        StringBuilder stamp = new StringBuilder();
+        for (File file : files) stamp.append(file.getName()).append('/').append(file.lastModified()).append(';');
+        File dir = getExternalFilesDir(null);
+        if (dir != null) stamp.append(new File(dir, "laptop_summary.pbc").lastModified());
+        return stamp.toString();
+    }
+
+    private JSONObject readLaptopPacket(File file, KeyStore store) throws Exception {
+        long size = file.length();
+        if (size < 286 || size > 3_000_000) throw new IOException("Unexpected USB packet size");
+        byte[] all = new byte[(int)size];
+        try (DataInputStream input = new DataInputStream(new FileInputStream(file))) { input.readFully(all); }
+        int wrapped = (all[0] & 0xff) | ((all[1] & 0xff) << 8);
+        if (wrapped < 256 || wrapped > 512 || all.length < 2 + wrapped + 12 + 16)
+            throw new IOException("Unexpected key size");
+        byte[] aesKey = null;
+        byte[] plain = null;
+        try {
+            String[] aliases = { KEY_ALIAS_SHA256, KEY_ALIAS_SHA1, KEY_ALIAS, KEY_ALIAS };
+            String[] digests = { "SHA-256", "SHA-1", "SHA-256", "SHA-256" };
+            MGF1ParameterSpec[] mgfs = { MGF1ParameterSpec.SHA256, MGF1ParameterSpec.SHA1,
+                    MGF1ParameterSpec.SHA256, MGF1ParameterSpec.SHA1 };
+            for (int i = 0; i < aliases.length; i++) {
+                PrivateKey key = (PrivateKey)store.getKey(aliases[i], null);
+                if (key == null) continue;
+                try {
+                    Cipher unwrap = Cipher.getInstance("RSA/ECB/OAEPWith" + digests[i] + "AndMGF1Padding");
+                    unwrap.init(Cipher.DECRYPT_MODE, key,
+                            new OAEPParameterSpec(digests[i], "MGF1", mgfs[i], PSource.PSpecified.DEFAULT));
+                    aesKey = unwrap.doFinal(all, 2, wrapped);
+                    break;
+                } catch (java.security.GeneralSecurityException unsupportedProfile) { }
+            }
+            if (aesKey == null) throw new java.security.GeneralSecurityException("USB viewer key mismatch");
+            Cipher aes = Cipher.getInstance("AES/GCM/NoPadding");
+            aes.init(Cipher.DECRYPT_MODE, new SecretKeySpec(aesKey, "AES"), new GCMParameterSpec(128, all, 2 + wrapped, 12));
+            plain = aes.doFinal(all, 2 + wrapped + 12, all.length - 2 - wrapped - 12);
+            return new JSONObject(new String(plain, StandardCharsets.UTF_8));
+        } finally {
+            if (aesKey != null) java.util.Arrays.fill(aesKey, (byte)0);
+            if (plain != null) java.util.Arrays.fill(plain, (byte)0);
+        }
+    }
+
+    private long laptopPacketTime(File file) {
+        String name = file.getName();
+        return name.equals("laptop_chats.pbc") ? file.lastModified() : Long.parseLong(name.substring(13, 26));
+    }
+
     private void loadLaptopChats() {
+        if (!unlockedSession) return;
         browsePane.setVisibility(View.VISIBLE);
         readerPane.setVisibility(View.GONE);
+        currentReaderText = "";
+        readerBody.setText("");
         laptopList.removeAllViews();
-        File dir = getExternalFilesDir(null);
-        File pkg = dir == null ? null : new File(dir, "laptop_chats.pbc");
-        if (pkg == null || !pkg.exists()) {
-            laptopStatus.setText("No Synced Chats");
-            return;
-        }
+        cachedChats = new JSONArray();
+        laptopSyncedAt = "";
+        laptopReportDay = "";
+        lastPcSent = lastPcPending = lastPcReceived = -1;
+        laptopSummaryAt = "";
+        nextLaptopExpiry = Long.MAX_VALUE;
+        long now = System.currentTimeMillis();
+        File[] files = laptopPackets();
+        laptopFilesStamp = laptopStamp(files);
+        java.util.Arrays.sort(files, java.util.Comparator.comparingLong(this::laptopPacketTime).reversed());
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        boolean invalid = false;
         try {
-            byte[] all;
-            try (FileInputStream in = new FileInputStream(pkg)) {
-                all = new byte[(int) pkg.length()];
-                new DataInputStream(in).readFully(all);
+            KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+            store.load(null);
+            for (File file : files) {
+                long created = laptopPacketTime(file);
+                if (now - created >= LAPTOP_WINDOW_MS) { file.delete(); continue; }
+                try {
+                    JSONObject packet = readLaptopPacket(file, store);
+                    long validUntil = Math.min(created + LAPTOP_WINDOW_MS,
+                            packet.optLong("expiresMs", created + LAPTOP_WINDOW_MS));
+                    if (now >= validUntil) { file.delete(); continue; }
+                    nextLaptopExpiry = Math.min(nextLaptopExpiry, validUntil);
+                    if (laptopSyncedAt.isEmpty()) {
+                        laptopSyncedAt = packet.optString("generated", "");
+                        laptopReportDay = packet.optString("day", "");
+                        lastPcSent = packet.optInt("sentToday", -1);
+                        lastPcPending = packet.optInt("pending", -1);
+                    }
+                    JSONArray chats = packet.optJSONArray("chats");
+                    if (chats == null) continue;
+                    for (int i = 0; i < chats.length(); i++) {
+                        JSONObject chat = chats.optJSONObject(i);
+                        if (chat != null && seen.add(chat.optString("id", ""))) cachedChats.put(chat);
+                    }
+                } catch (Exception unreadable) { invalid = true; }
             }
-            int wlen = (all[0] & 0xff) | ((all[1] & 0xff) << 8);
-            byte[] wrapped = new byte[wlen];
-            System.arraycopy(all, 2, wrapped, 0, wlen);
-            byte[] iv = new byte[12];
-            System.arraycopy(all, 2 + wlen, iv, 0, 12);
-            int clen = all.length - 2 - wlen - 12 - 16;
-            byte[] cipherPlusTag = new byte[clen + 16];
-            System.arraycopy(all, 2 + wlen + 12, cipherPlusTag, 0, clen + 16);
-
-            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-            ks.load(null);
-            PrivateKey priv = (PrivateKey) ks.getKey(KEY_ALIAS, null);
-            byte[] aesKey;
-            try {
-                Cipher rsa = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
-                rsa.init(Cipher.DECRYPT_MODE, priv,
-                        new OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT));
-                aesKey = rsa.doFinal(wrapped);
-            } catch (Exception fallback) {
-                Cipher rsa = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
-                rsa.init(Cipher.DECRYPT_MODE, priv,
-                        new OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT));
-                aesKey = rsa.doFinal(wrapped);
+            File dir = getExternalFilesDir(null);
+            File status = dir == null ? null : new File(dir, "laptop_summary.pbc");
+            if (status != null && status.isFile()) {
+                try {
+                    JSONObject summary = readLaptopPacket(status, store);
+                    laptopReportDay = summary.optString("day", "");
+                    laptopSummaryAt = summary.optString("generated", "");
+                    lastPcSent = summary.optInt("sentToday", -1);
+                    lastPcReceived = summary.optInt("receivedToday", -1);
+                    lastPcPending = summary.optInt("pending", -1);
+                } catch (Exception unreadableSummary) { }
             }
-
-            Cipher aes = Cipher.getInstance("AES/GCM/NoPadding");
-            aes.init(Cipher.DECRYPT_MODE, new SecretKeySpec(aesKey, "AES"), new GCMParameterSpec(128, iv));
-            byte[] plain = aes.doFinal(cipherPlusTag);
-            JSONObject obj = new JSONObject(new String(plain, StandardCharsets.UTF_8));
-            cachedChats = obj.optJSONArray("chats");
-            if (cachedChats == null)
-                cachedChats = new JSONArray();
-            laptopStatus.setText(cachedChats.length() + " synced · " + obj.optString("generated", ""));
+            if (cachedChats.length() == 0 && laptopSummaryAt.isEmpty()) {
+                laptopStatus.setText(invalid ? "Older USB share could not be opened. Use Pair phone on Windows if pairing changed."
+                        : "No PC shares yet. Connect by USB for an automatic summary.");
+            } else {
+                updateLaptopSummary();
+            }
             renderLaptopList(laptopSearch.getText().toString().trim());
-        } catch (Exception e) {
-            laptopStatus.setText("Decrypt Failed · Re-push USB");
+        } catch (Exception unavailable) {
+            laptopStatus.setText("Could not open USB shares. Send them again from Windows.");
         }
+    }
+
+    private java.util.Set<String> pinnedLaptopChats() {
+        return new java.util.HashSet<>(getPreferences(0).getStringSet("pinned_laptop_chats", java.util.Collections.emptySet()));
+    }
+
+    private void updateLaptopSummary() {
+        java.util.Set<String> pinned = pinnedLaptopChats();
+        int shownPins = 0;
+        for (int i = 0; i < cachedChats.length(); i++) {
+            JSONObject chat = cachedChats.optJSONObject(i);
+            if (chat != null && pinned.contains(chat.optString("id", ""))) shownPins++;
+        }
+        String day = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+        String status = cachedChats.length() + " available for 24h · " + shownPins + " pinned";
+        if (!laptopSyncedAt.isEmpty()) status += "\nLast chat share " + laptopSyncedAt;
+        if (!laptopSummaryAt.isEmpty()) status += "\nUSB summary " + laptopSummaryAt;
+        if (lastPcSent >= 0 && day.equals(laptopReportDay)) {
+            status += "\nToday " + lastPcSent + " sent from PC";
+            if (lastPcReceived >= 0) status += " · " + lastPcReceived + " received by PC";
+        }
+        if (lastPcPending >= 0) status += "\n" + lastPcPending + " eligible, unshared at last sync";
+        status += "\n" + CryptoBox.queueCount(this) + " phone shares waiting for USB";
+        laptopStatus.setText(status);
+    }
+
+    private String chatExcerpt(JSONObject chat) {
+        JSONArray messages = chat.optJSONArray("msgs");
+        if (messages == null) return "";
+        for (int i = messages.length() - 1; i >= 0; i--) {
+            JSONObject message = messages.optJSONObject(i);
+            if (message != null && !message.optString("t", "").trim().isEmpty()) {
+                String text = message.optString("t").trim().replaceAll("\\s+", " ");
+                return text.length() <= 145 ? text : text.substring(0, 145) + "…";
+            }
+        }
+        return "";
     }
 
     private void renderLaptopList(String q) {
         laptopList.removeAllViews();
-        String ql = q.toLowerCase();
+        String ql = q.toLowerCase(java.util.Locale.ROOT);
         int shown = 0;
+        java.util.Set<String> pinned = pinnedLaptopChats();
+        java.util.List<JSONObject> ordered = new java.util.ArrayList<>();
         for (int i = 0; i < cachedChats.length(); i++) {
-            JSONObject c = cachedChats.optJSONObject(i);
+            JSONObject item = cachedChats.optJSONObject(i);
+            if (item != null) ordered.add(item);
+        }
+        ordered.sort(java.util.Comparator.comparing(chat -> !pinned.contains(chat.optString("id", ""))));
+        for (JSONObject c : ordered) {
             if (c == null)
                 continue;
             String title = c.optString("title", "");
@@ -1415,8 +1643,41 @@ public final class Inbox extends Activity {
             m.setMaxLines(1);
             m.setEllipsize(TextUtils.TruncateAt.END);
             m.setPadding(0, px(4), 0, 0);
-            card.addView(t);
+            String id = c.optString("id", "");
+            boolean isPinned = pinned.contains(id);
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (!id.isEmpty()) {
+                Button pin = new Button(this);
+                pin.setAllCaps(false);
+                pin.setText(isPinned ? "Unpin" : "Pin");
+                pin.setTextSize(12);
+                pin.setTextColor(C_ACCENT_DEEP);
+                pin.setMinWidth(0);
+                pin.setMinimumWidth(0);
+                pin.setPadding(px(12), 0, px(12), 0);
+                pin.setBackground(glassBg(isPinned ? C_PILL_BG : C_GLASS_ALT, C_BORDER, 12));
+                pin.setContentDescription((isPinned ? "Unpin " : "Pin ") + title);
+                pin.setOnClickListener(v -> {
+                    java.util.Set<String> saved = pinnedLaptopChats();
+                    if (!saved.add(id)) saved.remove(id);
+                    getPreferences(0).edit().putStringSet("pinned_laptop_chats", saved).apply();
+                    updateLaptopSummary();
+                    renderLaptopList(q);
+                });
+                row.addView(pin, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(48)));
+            }
+            card.addView(row);
             card.addView(m);
+            String excerpt = chatExcerpt(c);
+            if (!excerpt.isEmpty()) {
+                TextView preview = label(excerpt, 13, C_MUTED, false);
+                preview.setMaxLines(2);
+                preview.setEllipsize(TextUtils.TruncateAt.END);
+                preview.setPadding(0, px(6), 0, 0);
+                card.addView(preview);
+            }
 
             card.setAlpha(0f);
             card.setTranslationY(px(12));

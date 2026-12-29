@@ -8,37 +8,25 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Locale;
 
 /**
- * Event-driven, zero-polling, zero-network chat capture with Scroll-Accumulation Merge.
- * Wakes ONLY inside enabled AI packages (~0% idle battery/CPU). Scrolling an old chat
- * or letting a new chat finish automatically merges into one clean encrypted packet.
+ * Reads the text of the AI chat that is open, and nothing else. It wakes only inside the AI apps that are switched on,
+ * takes the app's name from the window that is really shown, skips start pages and lists of old chats, and keeps who wrote
+ * each line. Several looks at one chat become one encrypted packet; Pebbles on the PC joins the packets to one chat.
  */
 public final class AutoCaptureService extends AccessibilityService {
     private static final long SAMPLE_SCROLL_MS = 650L;
     private static final long SAMPLE_CONTENT_MS = 1400L;
     private static final long FLUSH_IDLE_MS = 8000L;
-    private static final Set<String> CHROME_STOP = new HashSet<>(Arrays.asList(
-        "new chat", "ask anything", "message chatgpt", "ask gemini", "talk to claude",
-        "message claude", "ask anything...", "search or ask", "temporary chat",
-        "ask copilot", "ask grok", "think harder", "deepsearch",
-        "ask meta ai or search", "meta ai", "today", "yesterday",
-        "send", "copy", "regenerate", "share", "good response", "bad response",
-        "thinking", "deep research", "model", "upgrade", "menu"
-    ));
+    private static final int MAX_LINES = 1500;
 
     private static WeakReference<AutoCaptureService> activeRef;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final List<String> threadBuffer = new ArrayList<>();
-    private final Set<String> threadSeen = new LinkedHashSet<>();
-    private String activePkg = "";
-    private String activeSource = "";
+    private final List<ScreenText.Line> thread = new ArrayList<>();
+    private String source = "";
 
     private final Runnable sampleTask = this::sampleScreen;
     private final Runnable flushTask = this::flushBuffer;
@@ -54,152 +42,110 @@ public final class AutoCaptureService extends AccessibilityService {
     }
 
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (event == null || event.getPackageName() == null) return;
-        if (!CryptoBox.isGlobalAutoEnabled(this)) return;
-        String pkg = event.getPackageName().toString();
-        String source = mapSource(pkg);
-
-        if (!activePkg.isEmpty() && !pkg.equals(activePkg)) {
-            flushBuffer();
-        }
-        if (source == null || !CryptoBox.isAppEnabled(this, source)) return;
-
-        activePkg = pkg;
-        activeSource = source;
-        int type = event.getEventType();
+        if (event == null || event.getPackageName() == null || !CryptoBox.isGlobalAutoEnabled(this)) return;
+        String from = mapSource(event.getPackageName().toString());
+        if (from == null || !CryptoBox.isAppEnabled(this, from)) return;
         handler.removeCallbacks(sampleTask);
-        handler.postDelayed(sampleTask, type == AccessibilityEvent.TYPE_VIEW_SCROLLED ? SAMPLE_SCROLL_MS : SAMPLE_CONTENT_MS);
+        handler.postDelayed(sampleTask, event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED ? SAMPLE_SCROLL_MS : SAMPLE_CONTENT_MS);
         handler.removeCallbacks(flushTask);
         handler.postDelayed(flushTask, FLUSH_IDLE_MS);
     }
 
-    public void onInterrupt() {
-        handler.removeCallbacks(sampleTask);
-        handler.removeCallbacks(flushTask);
-        flushBuffer();
-    }
+    public void onInterrupt() { flushBuffer(); }
 
     public void onDestroy() {
-        handler.removeCallbacks(sampleTask);
-        handler.removeCallbacks(flushTask);
         flushBuffer();
         if (activeRef != null && activeRef.get() == this) activeRef = null;
         super.onDestroy();
     }
 
+    private static final class Look {
+        final List<ScreenText.Line> lines = new ArrayList<>();
+        int budget = 700, width, height;
+        String pkg = "";
+        boolean cue, start;
+    }
+
     private void sampleScreen() {
-        if (activeSource.isEmpty() || !CryptoBox.isGlobalAutoEnabled(this) || !CryptoBox.isAppEnabled(this, activeSource)) return;
+        if (!CryptoBox.isGlobalAutoEnabled(this)) return;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
         try {
-            List<String> frame = new ArrayList<>();
-            Set<String> frameSeen = new HashSet<>();
-            int mode = "com.google.android.googlequicksearchbox".equals(activePkg) ? 1
-                     : ("com.whatsapp".equals(activePkg) || "com.whatsapp.w4b".equals(activePkg)) ? 2 : 0;
-            boolean[] hasCue = { mode == 0 };
-            int[] budget = { 220 };
-            collectText(root, frame, frameSeen, hasCue, mode, budget, 0);
-            if (!hasCue[0] || frame.size() < 2) return;
-            mergeFrame(frame);
+            // the event may come from an app in the background, so only the window in front counts
+            Look look = new Look();
+            look.pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
+            String now = mapSource(look.pkg);
+            if (now == null || !CryptoBox.isAppEnabled(this, now)) return;
+            look.width = getResources().getDisplayMetrics().widthPixels;
+            look.height = getResources().getDisplayMetrics().heightPixels;
+            look.cue = !needsCue(look.pkg);
+            collect(root, look, 0);
+            if (!look.cue || !ScreenText.isChat(look.lines, look.start)) return;
+            if (!source.equals(now) || thread.size() > MAX_LINES) flushBuffer();
+            source = now;
+            if (!ScreenText.merge(thread, look.lines)) {
+                flushBuffer();
+                source = now;
+                thread.addAll(look.lines);
+            }
         } finally {
             try { root.recycle(); } catch (Exception ignored) {}
         }
-    }
-
-    private void mergeFrame(List<String> frame) {
-        if (threadBuffer.isEmpty()) {
-            for (String l : frame) {
-                if (threadSeen.add(l)) threadBuffer.add(l);
-            }
-            return;
-        }
-        // Check overlap with current thread buffer
-        int firstOverlapInFrame = -1;
-        int firstOverlapInBuf = -1;
-        for (int fi = 0; fi < frame.size(); fi++) {
-            String line = frame.get(fi);
-            if (threadSeen.contains(line)) {
-                firstOverlapInFrame = fi;
-                firstOverlapInBuf = threadBuffer.indexOf(line);
-                break;
-            }
-        }
-
-        if (firstOverlapInFrame < 0 && frame.size() >= 3) {
-            // Completely different conversation screen: flush old thread and start fresh
-            flushBuffer();
-            for (String l : frame) {
-                if (threadSeen.add(l)) threadBuffer.add(l);
-            }
-            return;
-        }
-
-        // Prepend lines scrolled ABOVE earliest overlap
-        if (firstOverlapInBuf == 0 && firstOverlapInFrame > 0) {
-            int ins = 0;
-            for (int i = 0; i < firstOverlapInFrame; i++) {
-                String l = frame.get(i);
-                if (threadSeen.add(l)) threadBuffer.add(ins++, l);
-            }
-        }
-        // Append any unseen lines at bottom / streamed AI reply
-        for (String l : frame) {
-            if (threadSeen.add(l)) threadBuffer.add(l);
-        }
+        // the packet goes out when the chat has been still for a while
+        handler.removeCallbacks(flushTask);
+        handler.postDelayed(flushTask, FLUSH_IDLE_MS);
     }
 
     private void flushBuffer() {
         handler.removeCallbacks(sampleTask);
         handler.removeCallbacks(flushTask);
-        if (threadBuffer.size() >= 2 && !activeSource.isEmpty()) {
-            String joined = String.join("\n", threadBuffer).trim();
-            if (joined.length() >= 70) {
-                CryptoBox.queueIfNew(this, activeSource, joined);
-            }
-        }
-        threadBuffer.clear();
-        threadSeen.clear();
+        if (!source.isEmpty() && !thread.isEmpty()) CryptoBox.queueChat(this, source, thread);
+        thread.clear();
+        source = "";
     }
 
-    private static void collectText(AccessibilityNodeInfo node, List<String> out, Set<String> seen, boolean[] hasCue, int mode, int[] budget, int depth) {
-        if (node == null || budget[0] <= 0 || depth > 26 || out.size() > 140) return;
-        budget[0]--;
+    private static void collect(AccessibilityNodeInfo node, Look look, int depth) {
+        if (node == null || look.budget <= 0 || depth > 40) return;
+        look.budget--;
         if (node.isVisibleToUser()) {
-            CharSequence cls = node.getClassName();
-            boolean isInput = cls != null && cls.toString().endsWith("EditText");
-            CharSequence txt = node.getText();
-            CharSequence desc = node.getContentDescription();
-            if (!hasCue[0]) {
-                String tStr = txt != null ? txt.toString().trim() : "";
-                if (mode == 1) {
-                    String probe = (tStr + " " + (desc != null ? desc.toString() : "")).toLowerCase();
-                    if (probe.contains("gemini") || probe.contains("ask gemini")) hasCue[0] = true;
-                } else if (mode == 2 && !tStr.isEmpty() && tStr.length() <= 24) {
-                    Rect r = new Rect();
-                    node.getBoundsInScreen(r);
-                    if (r.top > 0 && r.top < 360 && (tStr.equalsIgnoreCase("Meta AI") || tStr.toLowerCase().startsWith("meta ai"))) {
-                        hasCue[0] = true;
-                    }
-                }
-            }
-            if (!isInput && txt != null) {
-                String line = txt.toString().trim();
-                String low = line.toLowerCase();
-                if (line.length() >= 18 && !CHROME_STOP.contains(low) && seen.add(line)) {
-                    out.add(line);
-                }
+            String cls = node.getClassName() == null ? "" : node.getClassName().toString();
+            String id = node.getViewIdResourceName() == null ? "" : node.getViewIdResourceName();
+            String text = node.getText() == null ? "" : node.getText().toString().trim();
+            String desc = node.getContentDescription() == null ? "" : node.getContentDescription().toString().trim();
+            boolean input = node.isEditable() || cls.endsWith("EditText");
+            Rect r = new Rect();
+            node.getBoundsInScreen(r);
+            if (!look.cue) look.cue = isCue(look, id, text, desc, input, r);
+            if (!input && !cls.endsWith("Button") && node.getChildCount() == 0 && text.isEmpty() && desc.length() >= 40) text = desc;
+            if (!input && !text.isEmpty()) {
+                if (ScreenText.isStart(text)) look.start = true;
+                else if (!cls.endsWith("Button") && !ScreenText.isApp(text)) look.lines.add(new ScreenText.Line(text, ScreenText.who(r.left, r.right, look.width)));
             }
         }
-        int n = Math.min(node.getChildCount(), 40);
+        int n = Math.min(node.getChildCount(), 200);
         for (int i = 0; i < n; i++) {
-            AccessibilityNodeInfo ch = node.getChild(i);
-            if (ch == null) continue;
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
             try {
-                collectText(ch, out, seen, hasCue, mode, budget, depth + 1);
+                collect(child, look, depth + 1);
             } finally {
-                try { ch.recycle(); } catch (Exception ignored) {}
+                try { child.recycle(); } catch (Exception ignored) {}
             }
         }
+    }
+
+    /** These apps show much more than an AI chat, so the AI chat has to be recognised first. */
+    private static boolean needsCue(String pkg) {
+        return pkg.equals("com.google.android.googlequicksearchbox") || pkg.equals("com.microsoft.bing") || pkg.startsWith("com.whatsapp");
+    }
+
+    private static boolean isCue(Look look, String id, String text, String desc, boolean input, Rect r) {
+        String t = text.toLowerCase(Locale.ROOT), d = desc.toLowerCase(Locale.ROOT);
+        boolean top = r.bottom > 0 && r.bottom < look.height * 0.16;
+        // the name above an open WhatsApp chat; the list of chats has another id, so a chat with a person is never read
+        if (look.pkg.startsWith("com.whatsapp")) return id.endsWith(":id/conversation_contact_name") && t.equals("meta ai");
+        String name = look.pkg.equals("com.microsoft.bing") ? "copilot" : "gemini";
+        return top && (t.equals(name) || d.equals(name)) || input && (t.contains(name) || d.contains(name)) || t.equals("ask " + name) || t.equals("message " + name) || d.equals("ask " + name);
     }
 
     private static String mapSource(String pkg) {

@@ -65,26 +65,16 @@ final class CryptoBox {
         return count;
     }
 
-    static synchronized boolean queueIfNew(Context ctx, String source, String text) {
-        String clean = text == null ? "" : text.trim();
-        if (clean.length() < 55) return false;
-        String hash = sha256(source + "\n" + clean.replaceAll("\\s+", " "));
+    /** One look at a chat, in packets that fit. Each packet starts with the end of the one before, so the PC can join them. */
+    static synchronized boolean queueChat(Context ctx, String source, List<ScreenText.Line> lines) {
+        String[] all = ScreenText.pack(lines);
+        String hash = sha256(source + "\n" + all[0]);
         SharedPreferences p = prefs(ctx);
         String raw = p.getString(KEY_HASHES, "");
         List<String> ring = raw.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(raw.split(",")));
-        if (ring.contains(hash)) return false;
+        if (all[0].isEmpty() || ring.contains(hash)) return false;
         try {
-            if (clean.length() <= CHUNK_LIMIT) {
-                queue(ctx, source, clean);
-            } else {
-                int parts = (clean.length() + CHUNK_LIMIT - 1) / CHUNK_LIMIT;
-                for (int idx = 0; idx < parts; idx++) {
-                    int start = idx * CHUNK_LIMIT;
-                    int end = Math.min(clean.length(), start + CHUNK_LIMIT);
-                    String prefix = parts > 1 ? "[Part " + (idx + 1) + "/" + parts + "]\n" : "";
-                    queue(ctx, source, prefix + clean.substring(start, end));
-                }
-            }
+            for (String[] part : ScreenText.split(all[0], all[1], CHUNK_LIMIT)) queue(ctx, source, part[0], part[1], "screen");
             ring.add(hash);
             if (ring.size() > MAX_HASHES) ring = ring.subList(ring.size() - MAX_HASHES, ring.size());
             p.edit()
@@ -100,7 +90,7 @@ final class CryptoBox {
 
     static PublicKey receiverKey(File file) throws Exception {
         if (!file.isFile() || file.length() < 200 || file.length() > 1024)
-            throw new IOException("Connect your PC and choose Pair Android first.");
+            throw new IOException("Connect your PC and choose Pair phone first.");
         byte[] der = new byte[(int) file.length()];
         try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
             in.readFully(der);
@@ -111,7 +101,10 @@ final class CryptoBox {
         return key;
     }
 
-    static void queue(Context ctx, String source, String text) throws Exception {
+    /** Text that was shared or pasted. */
+    static void queue(Context ctx, String source, String text) throws Exception { queue(ctx, source, text, null, "share"); }
+
+    private static void queue(Context ctx, String source, String text, String roles, String kind) throws Exception {
         PublicKey pub = receiverKey(new File(ctx.getFilesDir(), "receiver.der"));
         KeyGenerator gen = KeyGenerator.getInstance("AES");
         gen.init(256);
@@ -124,6 +117,8 @@ final class CryptoBox {
         String body = new JSONObject()
                 .put("source", source)
                 .put("text", text)
+                .put("roles", roles)
+                .put("kind", kind)
                 .put("time", System.currentTimeMillis())
                 .toString();
         byte[] data = aes.doFinal(body.getBytes(StandardCharsets.UTF_8));

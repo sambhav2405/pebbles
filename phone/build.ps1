@@ -41,7 +41,7 @@ foreach ($spec in @(@{Size=144;Dir="$d\res\mipmap-xxhdpi"},@{Size=192;Dir="$d\re
     $bmp.Dispose()
 }
 
-& "$env:JAVA_HOME\bin\javac.exe" --release 11 -classpath $android -d "$d\classes" phone\CryptoBox.java phone\LiveStatus.java phone\AutoCaptureService.java phone\CaptureTileService.java phone\Inbox.java
+& "$env:JAVA_HOME\bin\javac.exe" --release 11 -classpath $android -d "$d\classes" phone\ScreenText.java phone\CryptoBox.java phone\LiveStatus.java phone\AutoCaptureService.java phone\CaptureTileService.java phone\Inbox.java
 if($LASTEXITCODE){throw 'javac'}
 & "$env:JAVA_HOME\bin\jar.exe" cf "$d\inbox.jar" -C "$d\classes" .
 & "$bt\d8.bat" --lib $android --min-api 28 --output $d "$d\inbox.jar"

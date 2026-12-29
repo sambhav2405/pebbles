@@ -5,6 +5,7 @@
 - **.NET** by Microsoft and contributors, MIT licence: https://github.com/dotnet
 - **SQLite**, public domain, and **SQLitePCLRaw**, Apache License 2.0 (`APACHE-2.0.txt`): https://github.com/ericsink/SQLitePCL.raw
 - **ONNX Runtime**, **Microsoft.ML.Tokenizers** by Microsoft, MIT licence: https://github.com/microsoft/onnxruntime and https://github.com/dotnet/machinelearning
+- Only in the macOS and Linux version: **Avalonia**, MIT licence, https://github.com/AvaloniaUI/Avalonia, **SkiaSharp** and **HarfBuzzSharp**, MIT licence, https://github.com/mono/SkiaSharp, and the font **Inter**, SIL Open Font License 1.1, https://github.com/rsms/inter
 - **Microsoft Visual C++ runtime** files, redistributed unchanged under the Microsoft Visual Studio licence terms
 
 Downloaded only if you turn on search by meaning: **multilingual-e5-small**, MIT licence: https://huggingface.co/intfloat/multilingual-e5-small

@@ -13,7 +13,11 @@ public static class AppPaths
         ? h : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     public static readonly string Data = Environment.GetEnvironmentVariable("PEBBLES_DATA") is { Length: > 0 } d
         ? d : Packaged ? StoreData() : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Pebbles");
+#if CROSS
+    private static string StoreData() => throw new PlatformNotSupportedException();
+#else
     private static string StoreData() => Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, "Pebbles");
+#endif
     /// <summary>A path written the Windows way, with the separators of this computer.</summary>
     public static string P(string path) => path.Replace('\\', Path.DirectorySeparatorChar);
     public static bool IsTest => Environment.GetEnvironmentVariable("PEBBLES_HOME") is { Length: > 0 };

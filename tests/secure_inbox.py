@@ -28,7 +28,8 @@ with tempfile.TemporaryDirectory() as td:
         req = dict(jsonrpc='2.0', id=1, method='tools/call', params=dict(name='find_evidence',arguments=dict(query='tangerine',**args)))
         obj = json.loads(run('--mcp','--app','inbox-test',request=(json.dumps(req)+'\n').encode()))
         return obj['result']['content'][0]['text']
-    assert 'Choose a project' in ask()
+    s = ask()
+    assert 'Header.cs' in s and 'Beta' in s and s.count('PrivateOnly') == 1, s  # all projects, but never the locked chat
     s = ask(project='Alpha',source='Claude',max_chars=320)
     assert s.count('Header.cs')==1 and len(s)<=320 and 'PrivateOnly' not in s and '9876543210' not in s and 'support@example' not in s and '2026-12-25' in s,s
     assert 'No matching' in ask(project='Alpha',source='Gemini')

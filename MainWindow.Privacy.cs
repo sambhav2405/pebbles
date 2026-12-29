@@ -44,8 +44,8 @@ public partial class MainWindow
         var l = Access.Reads(_b); ReadsList.ItemsSource = l; ReadsNone.Visibility = l.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var tel = Access.Stats(_b);
         TelemetrySummary.Text = tel.Calls == 0
-            ? "No MCP reads logged yet."
-            : $"{tel.Calls:N0} MCP calls · {tel.TokensReturned:N0} tok returned vs ~{tel.EstimatedRawTokens:N0} raw ({tel.SavedPct:0.1}% saved)"
+            ? "No AI app has read anything yet."
+            : $"{tel.Calls:N0} answers given, about {tel.TokensReturned:N0} tokens. The full chats behind them hold about {tel.EstimatedRawTokens:N0}."
               + (tel.TopTools.Count > 0 ? "\nTop: " + string.Join(" · ", tel.TopTools.Take(3).Select(t => $"{t.Tool} ({t.Count}×, ~{t.AvgTok} tok)")) : "");
         LoadScopeLocks(a.Keys.OrderBy(x => x).ToList());
     }

@@ -4,7 +4,7 @@ on:
     tags: ['v*']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   release-windows:
     runs-on: windows-2025
@@ -31,7 +31,7 @@ jobs:
           dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=false -p:PublishReadyToRun=false -o dist/Pebbles
           if ($LASTEXITCODE) { exit 1 }
           New-Item -ItemType Directory -Force dist/Pebbles/docs | Out-Null
-          Copy-Item 'START HERE.md', LICENSE, PRIVACY.md, packaging/APACHE-2.0.txt, THIRD-PARTY.md dist/Pebbles
+          Copy-Item 'START HERE.md', LICENSE, COPYRIGHT.md, PRIVACY.md, packaging/APACHE-2.0.txt, THIRD-PARTY.md dist/Pebbles
           Copy-Item docs/USER_GUIDE.md dist/Pebbles/docs/USER_GUIDE.md
 
       - name: Bundle MinGit and VC++ Runtime
@@ -106,14 +106,30 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Attach assets if triggered by release tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  mac-linux:
+    uses: ./.github/workflows/mac-linux.yml
+    permissions:
+      contents: read
+
+  draft:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [release-windows, mac-linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Create a draft with all files
         run: |
-          $tag = $env:GITHUB_REF_NAME
-          gh release view $tag --json isDraft 2>$null | Out-Null
-          if ($LASTEXITCODE -eq 0) { exit 0 }
-          gh release create $tag dist/Pebbles-Setup.exe dist/Pebbles-Portable.zip dist/SHA256SUMS.txt --verify-tag --draft --title "Pebbles $env:VERSION" --notes "Self-contained Windows installer and portable ZIP. See docs/USER_GUIDE.md for instructions."
-          exit $LASTEXITCODE
+          cd files && rm -rf shots SHA256SUMS.txt && ls -la
+          sha256sum Pebbles-* > SHA256SUMS.txt
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && exit 0
+          gh release create "$GITHUB_REF_NAME" * --verify-tag --draft --title "Pebbles ${GITHUB_REF_NAME#v}" --notes-file ../CHANGELOG.md

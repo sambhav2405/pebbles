@@ -1,0 +1,23 @@
+project,function,group,right_callers,found_2.33.1,found_2.35.0,wrong_extra_2.35.0,tokens_without,tokens_pebbles_2.35.0
+flask,update_template_context,used while improving,6,2,6,0,1716,152
+flask,_find_error_handler,used while improving,5,0,5,0,2825,150
+flask,request_context,used while improving,4,0,4,0,2620,121
+flask,iter_blueprints,used while improving,4,4,4,0,1398,133
+click,_force_correct_text_stream,used while improving,5,5,5,0,1408,191
+click,_find_binary_reader,used while improving,4,3,4,2,1818,148
+jinja2,_prepare_attribute_parts,used while improving,12,0,12,0,3797,172
+jinja2,prepare_select_or_reject,used while improving,10,6,10,0,2233,199
+jinja2,parse_call_args,used while improving,7,7,7,0,2893,155
+jinja2,parse_filter,used while improving,5,5,5,0,2928,163
+werkzeug,_wsgi_encoding_dance,used while improving,6,3,6,0,3248,146
+werkzeug,set_etag,used while improving,5,0,5,0,3004,137
+werkzeug,render_traceback_html,used while improving,5,5,5,0,1861,199
+werkzeug,parse_range_header,used while improving,5,0,3,0,4272,126
+paramiko,byte_chr,not seen while improving,11,11,11,0,7579,233
+paramiko,_sanitize_packet_size,not seen while improving,8,3,8,0,3001,190
+paramiko,get_list,not seen while improving,6,6,6,1,2729,179
+paramiko,_set_window,not seen while improving,6,1,6,1,2451,168
+rich,get_truecolor,not seen while improving,10,3,7,0,6454,161
+rich,blend_rgb,not seen while improving,9,5,9,0,5256,171
+rich,split_graphemes,not seen while improving,5,0,5,0,2489,115
+rich,filter_control,not seen while improving,4,0,4,0,3143,113

@@ -111,6 +111,7 @@ public partial class MainWindow : Window
             var full = res;
             try { File.WriteAllText(AppPaths.File("usb-status.txt"), DateTime.Now.ToString("g") + " · " + full); } catch { }
             if (PhoneStatus != null) PhoneStatus.Text = full;
+            if (TabBrowser.IsChecked == true) LoadPhoneReceipts();
             if (!res.Contains("0 new") && res.StartsWith("USB · "))
             {
                 if (WindowState != WindowState.Minimized) { LoadProjects(); await Find(true); }
@@ -147,7 +148,7 @@ public partial class MainWindow : Window
     {
         if (SettingsView == null) return; var n = (RadioButton)sender;
         bool home = n == NavHome, proj = n == NavProjects, set = n == NavSettings;
-        foreach (var (v, on) in new (UIElement, bool)[] { (Browse, home || proj), (MapView, n == NavMap), (JourneyView, false), (VaultView, n == NavVault), (TeamView, n == NavTeam), (AskView, n == NavAsk), (AboutView, n == NavAbout), (GuideView, n == NavGuide), (SettingsTop, set) }) v.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var (v, on) in new (UIElement, bool)[] { (Browse, home || proj), (MapView, n == NavMap), (JourneyView, false), (CodeMapPage, false), (VaultView, n == NavVault), (TeamView, n == NavTeam), (AskView, n == NavAsk), (AboutView, n == NavAbout), (GuideView, n == NavGuide), (SettingsTop, set) }) v.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         if (n != NavVault) LockVault(); if (n != NavAbout) _storyOpen = false;
         if (!set) { foreach (UIElement v in new UIElement[] { SettingsView, PrivacyView, AccountsView }) v.Visibility = Visibility.Collapsed; foreach (var x in Tabs) x.IsChecked = false; }
         Try(() =>
@@ -238,7 +239,7 @@ public partial class MainWindow : Window
         var text = Search.Text.Trim(); var project = _project; int q = ++_q; var id = keep ? (ChatList.SelectedItem as Chat)?.Id : null;
         try
         {
-            var also = new List<string>(); var r = await Task.Run(() => text == "" ? project == "" ? _b.List("c.source NOT IN ('GitHub','LinkedIn')", 150) : _b.List("c.project=$p", 3000, ("$p", project)) : _b.Search(text, 80, project, out also)); if (q != _q) return;
+            var also = new List<string>(); var r = await Task.Run(() => text == "" ? project == "" ? _b.List("c.source NOT IN ('GitHub','LinkedIn')", 150) : _b.List("c.project=$p", 3000, ("$p", project)) : Services.Evidence.Chats(_b, text, 80, project, out also)); if (q != _q) return;
             _loading = true; ChatList.ItemsSource = r; if (id != null) ChatList.SelectedItem = r.FirstOrDefault(c => c.Id == id); _loading = false;
             ListTitle.Text = text == "" ? project == "" ? "Recent" : "" : r.Count == 1 ? "1 result" : $"{r.Count}{(r.Count == 80 ? "+" : "")} results"; if (also.Count > 0 && r.Count > 0) ListTitle.Text += $", also for {string.Join(", ", also.Take(2))}"; ListTitle.Visibility = ListTitle.Text == "" ? Visibility.Collapsed : Visibility.Visible;
             Empty.Visibility = r.Count == 0 ? Visibility.Visible : Visibility.Collapsed; Empty.Text = text != "" ? "No chat has these words. Try fewer words, or a different spelling." : _busy ? "Reading your chats. This takes a minute the first time." : "No chats yet. Use Claude Code, Codex or Antigravity on this PC and they appear here.";
@@ -271,7 +272,7 @@ public partial class MainWindow : Window
             if (picker.ShowDialog(this) != true) return;
             adb = picker.FileName;
         }
-        if (MessageBox.Show(this, "Open Pebbles on your phone. Connect the USB cable and authorize USB debugging for this PC. This replaces the currently selected phone. Use a trusted device.", "Pair Android by USB", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(this, "Open Pebbles on your phone. Connect the USB cable and authorize USB debugging for this PC. This replaces the currently selected phone. Use a trusted device.", "Pair phone by USB", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
         PairUsbButton.IsEnabled = false;
         try
         {
@@ -290,6 +291,7 @@ public partial class MainWindow : Window
             var status = await Task.Run(() => UsbInbox.Poll(_b));
             var full = status;
             PhoneStatus.Text = full;
+            LoadPhoneReceipts();
             try { File.WriteAllText(AppPaths.File("usb-status.txt"), DateTime.Now.ToString("g") + " · " + full); } catch { }
             LoadProjects(); await Find();
         }
@@ -297,22 +299,48 @@ public partial class MainWindow : Window
     }
     private async void PushUsb_Click(object s, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "Send up to 40 recent non-Personal chats to the paired phone? This includes excerpts and project names.", "Send laptop chats", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, "Send up to 40 eligible chat excerpts to the paired phone for 24 hours? Chats that have changed or have not been sent go first.", "Send laptop chats", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         PhoneStatus.Text = "Encrypting & pushing laptop chats to phone…";
         try
         {
             var pushed = await Task.Run(() => UsbInbox.PushChatsToPhone(_b));
             PhoneStatus.Text = pushed;
+            LoadPhoneReceipts();
             Say(pushed);
         }
         catch (Exception error) { Log.Write(error); PhoneStatus.Text = "Could not push chats to phone"; }
     }
+    private void LoadPhoneReceipts()
+    {
+        var summary = UsbInbox.Receipts(_b);
+        PhoneSummary.Text = $"{summary.Received:N0} received on this PC · {summary.Pinned:N0} pinned" +
+            (summary.LastSent is int sent ? $" · Last sent to Android: {sent:N0}" : "") +
+            "\n" + UsbInbox.TransferSummary(_b);
+        PhoneReceipts.ItemsSource = summary.Recent;
+    }
+    private void PinReceipt_Click(object sender, RoutedEventArgs e) => Try(() =>
+    {
+        if (sender is Button { DataContext: UsbInbox.Receipt receipt })
+        {
+            UsbInbox.SetPinned(_b, receipt.Id, !receipt.Pinned);
+            LoadPhoneReceipts();
+        }
+    });
+    private void OpenReceipt_Click(object sender, RoutedEventArgs e) => Try(() =>
+    {
+        if (sender is Button { DataContext: UsbInbox.Receipt receipt } && _b.Get(receipt.Id) is { } chat)
+        {
+            NavHome.IsChecked = true;
+            Read(chat);
+        }
+    });
     private void LoadPhoneStatus()
     {
+        LoadPhoneReceipts();
         var p = AppPaths.File("usb-status.txt");
         if (UsbInbox.IsPaused) PhoneStatus.Text = "USB import paused.";
         else if (File.Exists(p)) PhoneStatus.Text = File.ReadAllText(p).Trim();
-        else PhoneStatus.Text = UsbInbox.Paired ? "Paired. Plug in USB cable to auto-import." : "Open Pebbles on your phone, connect by USB and choose Pair Android.";
+        else PhoneStatus.Text = UsbInbox.Paired ? "Paired. Plug in USB cable to auto-import." : "Open Pebbles on your phone, connect by USB and choose Pair phone.";
     }
     private void PauseUsb_Click(object s, RoutedEventArgs e) => Try(() => { UsbInbox.Pause(true); PhoneStatus.Text = "USB import paused"; });
     private void ResumeUsb_Click(object s, RoutedEventArgs e) => Try(() => { UsbInbox.Pause(false); PhoneStatus.Text = UsbInbox.Paired ? "Ready for paired USB phone" : "Pair a USB phone first"; });
@@ -376,7 +404,7 @@ public partial class MainWindow : Window
         ProjectAbout.Text = full; ProjectAbout.Visibility = full == "" ? Visibility.Collapsed : Visibility.Visible; ProjectBar.Visibility = Visibility.Visible;
         JoinBtn.Visibility = Topics.Is(p.Name) ? Visibility.Collapsed : Visibility.Visible;
         RepoMapBtn.Visibility = cp != null ? Visibility.Visible : Visibility.Collapsed;
-        CodeBox.Visibility = Visibility.Collapsed; CodeBtn.Visibility = _projectDir != "" && !Topics.Is(p.Name) && Directory.Exists(_projectDir) ? Visibility.Visible : Visibility.Collapsed; OpenFolderBtn.Visibility = _projectDir != "" && Directory.Exists(_projectDir) ? Visibility.Visible : Visibility.Collapsed; ProtectBtn.Visibility = OpenFolderBtn.Visibility;
+        CodeBox.Visibility = Visibility.Collapsed; CodeBtn.Visibility = _projectDir != "" && !Topics.Is(p.Name) && Directory.Exists(_projectDir) ? Visibility.Visible : Visibility.Collapsed; CodeMapBtn.Visibility = CodeBtn.Visibility; OpenFolderBtn.Visibility = _projectDir != "" && Directory.Exists(_projectDir) ? Visibility.Visible : Visibility.Collapsed; ProtectBtn.Visibility = OpenFolderBtn.Visibility;
         OldCopyText.Visibility = Visibility.Collapsed;
         if (_projectDir != "" && Directory.Exists(_projectDir))
         {
@@ -440,7 +468,7 @@ public partial class MainWindow : Window
                 sb.AppendLine("\n## Decisions & project context\n" + ctx);
                 return Scrubber.Clean(sb.ToString());
             });
-            Copy(text, "1-Click Limit Handoff copied (newest folder, non-personal, compact).");
+            Copy(text, "Copied. Paste it into the other AI.");
         }
         catch (Exception x) { Log.Write(x); Say(x.Message); }
     }
@@ -477,6 +505,14 @@ public partial class MainWindow : Window
     }
     private async void Dossier_Click(object s, RoutedEventArgs e) { if (_project == "") return; try { var t = await Task.Run(() => ProjectDossier.Build(_b, _project)); Copy(t, "Project dossier copied (days, tokens, files, problems solved)."); } catch (Exception x) { Log.Write(x); Say(x.Message); } }
     private async void RepoMap_Click(object s, RoutedEventArgs e) { if (_project == "") return; try { var t = await Task.Run(() => CodeMap.BuildRepoMap(_b, _project)); Copy(t, "RepoMap copied. Paste it into any AI to avoid full-codebase reads."); } catch (Exception x) { Log.Write(x); Say(x.Message); } }
+    private void CodeMap_Click(object s, RoutedEventArgs e) => Try(() => { if (_projectDir == "" || !Directory.Exists(_projectDir)) return; ShowCodeMap(_projectDir, _project); });
+    private bool _codeMapReady;
+    /// <summary>The code of a project, on the same page where its chats are.</summary>
+    public void ShowCodeMap(string dir, string name)
+    {
+        if (!_codeMapReady) { _codeMapReady = true; CodeMapPage.Leave += () => { CodeMapPage.Visibility = Visibility.Collapsed; Browse.Visibility = Visibility.Visible; CodeMapBtn.Focus(); }; }
+        Browse.Visibility = Visibility.Collapsed; CodeMapPage.Visibility = Visibility.Visible; _ = CodeMapPage.Show(dir, name, ProjectScanner.ListProjects(_b).Where(x => x.Symbols > 0 && Directory.Exists(x.Root)).Select(x => new CodeMapPage.Place(x.Name, x.Root)));
+    }
     private void OpenFolder_Click(object s, RoutedEventArgs e) => Try(() => { if (_projectDir != "" && Directory.Exists(_projectDir)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_projectDir}\"") { UseShellExecute = true }); });
     private void Protect_Click(object s, RoutedEventArgs e) => Try(() =>
     {
@@ -802,7 +838,7 @@ public partial class MainWindow : Window
     private void LoadAppsList()
     {
         var acc = Access.Load();
-        var rows = Connect.Apps().Select(a => new AppRow(a, acc.ContainsKey(a.Name))).ToList();
+        var rows = Connect.Apps().Where(a => a.Installed || a.Connected || !Connect.Apps().Any(x => x.Installed)).Select(a => new AppRow(a, acc.ContainsKey(a.Name))).ToList();
         foreach (var k in acc.Keys.OrderBy(x => x))
             if (!rows.Any(r => r.Name.Equals(k, StringComparison.OrdinalIgnoreCase)))
                 rows.Add(new AppRow(new Connect.App(k, "", ""), true));

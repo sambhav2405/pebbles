@@ -1,128 +1,100 @@
-# Pebbles User Guide
+# User guide
 
-Setup and privacy guide for Pebbles on Windows and Android.
+[Install](#install) · [First five minutes](#the-first-five-minutes) · [Talk to your AI](#let-your-ai-use-it) · [Search and Ask](#search-and-ask) · [Website chats](#website-chats) · [Phone](#android-phone) · [Code map](#code-map) · [Privacy](#who-can-read-what) · [Team](#team) · [Problems](#when-something-does-not-work)
 
-> [!IMPORTANT]
-> **Privacy First:** Pebbles has no cloud account, no analytics, and no LAN listener. All local data lives in `%LOCALAPPDATA%\Pebbles` — **never upload or share this folder**.
+## Install
 
----
+Download the file for your computer from the [front page](../README.md#install). No other program is needed.
 
-## Quick Download & Install
+- **Windows:** open `Pebbles-Setup.exe`. It needs no administrator password.
+- **Mac:** open the file, drag Pebbles to Applications, then open it. If macOS blocks it, go to System Settings, Privacy & Security and press Open Anyway.
+- **Linux:** open `Pebbles-Linux.deb`, or unpack `Pebbles-Linux.tar.gz` and start `pebbles`.
 
-| Package | Best For | Direct Link |
-| --- | --- | --- |
-| **Windows Installer (`Pebbles-Setup.exe`)** | Standard 1-click install on Windows 10/11 (self-contained runtime bundled — no extra `.NET` download needed) | [`Pebbles-Setup.exe`](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Setup.exe) |
-| **Windows Portable (`Pebbles-Portable.zip`)** | Extract & run `Pebbles.exe` directly without installing | [`Pebbles-Portable.zip`](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Portable.zip) |
-| **Android Companion (`Pebbles-Android.apk`)** | Capture phone AI chats & sync over encrypted USB | [`Pebbles-Android.apk`](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk) |
+## The first five minutes
 
-### First-Launch Setup (30 Seconds)
-1. Run `Pebbles-Setup.exe` (no administrator password required). If Windows SmartScreen warns on an unsigned open-source binary, choose **More info → Run anyway** (or verify [`SHA256SUMS.txt`](https://github.com/sambhav2405/pebbles/releases/latest/download/SHA256SUMS.txt)).
-2. Enter your **Name**, **Role**, and preferred **Reply Language** (`English`, `Hindi`, or `Hinglish`), then click **Find my chats**.
-3. Pebbles opens immediately with your **Search** bar focused — start typing keywords in English, Hindi, or Hinglish right away.
-4. Click **User guide** in the bottom-left sidebar any time to open the built-in interactive manual inside the app.
+1. Pebbles looks for AI chats on your computer. The first time can take a few minutes.
+2. A small window shows the **setup steps**. Each one is optional. You find it again under Settings, This app.
+3. Type a word you remember into the search box.
 
----
+## Let your AI use it
 
-## 1. Connect AI Apps via MCP (Claude Code, Codex, Antigravity, Cursor)
+1. Open **Settings, AI apps** (on Mac and Linux: **Setup**) and press **Connect**.
+2. Restart that AI app once.
+3. Talk as usual. Some sentences that work well:
 
-1. Open **Settings → AI apps**.
-2. Click **Connect** beside each coding assistant you use, then restart that AI tool once.
-3. Ask your AI:
-   ```text
-   Use Pebbles. What was I working on?
-   ```
-4. **How it saves ~99% tokens:** Instead of dumping 300k raw conversation tokens, Pebbles serves bounded excerpts (`~300` tokens via `find_evidence`), PageRank codebase maps (`get_repo_map`), and runs `check_before_work` so agents never edit outdated branches or duplicate solved bugs.
+- "Use Pebbles. What was I working on last week?"
+- "The login feature we built earlier: show me every change and why."
+- "Why did we stop using Redis?"
+- "Find everything that belongs to the payment page before you change it."
+- "जो reminder वाला feature पहले बनाया था, उसके सारे updates बताओ।"
 
----
+**What happens then?** The AI app starts Pebbles on your computer and sends your question to it. Pebbles searches your chats, your Git history and your code, and gives back a short answer with dates. The AI writes its reply from that.
 
-## 2. Search, Ask AI & Knowledge Graph Map
+**If the AI does not look by itself,** begin with "Use Pebbles". An AI decides on its own which tools it uses.
 
-- **Multilingual Search:** Handles typos, missing spaces, phonetic Hinglish, and Hindi script (`Devanagari`) across ChatGPT, Claude, Gemini, Codex, Antigravity, Perplexity, Copilot, Grok, and Meta AI.
-- **Ask Your Own Chats:** Go to **Ask → Set up answers** to download the optional `123 MB` multilingual **E5-small ONNX** semantic index and a hardware-matched local **Qwen3.5** model (`2B`, `4B`, or `9B`) or use **Ollama**. Questions run offline on your GPU/CPU and cite exact source chats.
-- **Interactive Knowledge Map (`Map`):** Switch between **Orbit**, **Branch**, and **Galaxy** layouts, toggle **KG** nodes (`Active` vs `Superseded` facts), drag the **Timeline slider**, filter live, and export high-resolution PNG snapshots.
-- **Projects & Journey (`Projects`):** Auto-groups folders and commits, tracks hours worked and lines of code in **Journey**, and offers **1-Click Limit Handoff**, **Code Map**, **Viva / Pitch**, and **Make report (PDF)** under **More**.
+**Websites such as ChatGPT or Gemini** cannot ask Pebbles. Open a chat in Pebbles, press **Copy for another AI** and paste it there.
 
----
+## Search and Ask
 
-## 3. Browser Extension & Official Exports
+- **Chats:** type words in English, Hindi or Hinglish. Spelling mistakes are fine. You can also type a whole question.
+- **Search by meaning:** Settings, Local AI. A free model of 123 MB finds chats even when you use other words.
+- **Ask** *(Windows)*: choose a free model once. It writes an answer on your PC and shows the chats it used. It can be wrong, so check the source.
+- **Projects:** chats are sorted by the folder they were written in. **Copy brief for another AI** copies the state of a project.
+- **Map** *(Windows)*: all projects and chats as a picture.
 
-### Live Browser Capture (Zero Re-Importing)
-1. Open **Settings → Website chats → Save browser chats automatically**.
-2. Click **Set up** next to Chrome, Edge, or Brave, enable **Developer mode**, and click **Load unpacked** with the copied folder path.
-3. Supported sites auto-save while you chat (including scrolled threads):
-   - `chatgpt.com`, `claude.ai`, `gemini.google.com`, `aistudio.google.com`
-   - `chat.deepseek.com`, `www.perplexity.ai`, `grok.com`, `copilot.microsoft.com`
-   - `meta.ai` / `www.meta.ai` and `web.whatsapp.com` (**strictly header-locked to `Meta AI` only** — human and group chats are never read)
+## Website chats
 
-### One-Time Historical Exports (`Downloads`)
-Download your full history ZIP once and leave it in Windows `Downloads` (Pebbles detects and imports it automatically):
-- **ChatGPT:** Settings → Data Controls → Export Data (`.zip` with `conversations.json`).
-- **Claude.ai:** Settings → Export Data (`.zip`).
-- **Gemini:** [Google Takeout](https://takeout.google.com/) → **My Activity → Gemini Apps** (`.zip`).
-- **WhatsApp Meta AI:** Open the **Meta AI** chat on WhatsApp → Menu → **Export chat** (`.txt` or `.zip` containing `WhatsApp Chat with Meta AI.txt`; regular personal exports are skipped).
+**New chats:** Settings, Website chats, **Set up** next to your browser. Turn on Developer mode, press **Load unpacked** and choose the folder that Pebbles copied. The extension reads only the open chat on ChatGPT, Claude, Gemini, AI Studio, DeepSeek, Perplexity, Grok, Copilot, Meta AI, and in WhatsApp Web only the chat with Meta AI.
 
----
+**Old chats:** ask the service for your data. When the file is in your Downloads folder, Pebbles adds it by itself.
 
-## 4. Android Companion and encrypted USB
+| Service | Where |
+|---|---|
+| ChatGPT | Settings, Data controls, Export data |
+| Claude | Settings, Privacy, Export data |
+| Gemini | [Google Takeout](https://takeout.google.com/), My Activity, only Gemini Apps |
 
-Pebbles Android has **zero `INTERNET` permission** — nothing ever leaves your phone over Wi-Fi or mobile data.
+## Android phone
 
-1. **Install APK:** Install [`Pebbles-Android.apk`](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk) on Android 9+ (`minSdk 28`).
-2. **Pair with your own Windows PC (for USB sync into your desktop DB):**
-   ```powershell
-   dotnet build -c Release
-   powershell -ExecutionPolicy Bypass -File phone/build.ps1
-   ```
-   This embeds your PC's RSA public receiver key and installs the paired APK over authorized USB ADB.
-3. **Auto Tab:** Tap **Enable Service** once to turn on `Pebbles Auto-Capture`. Toggle which AI apps are captured (`ChatGPT`, `Gemini`, `Claude`, `Perplexity`, `Copilot`, `Grok`, `Meta AI`). New replies and scrolled old chats merge automatically via **Scroll-Accumulation Merge**.
-   - **WhatsApp Safety Rule:** Pebbles inspects the top bar (`r.top < 360`) and captures **only** when the chat header says `Meta AI`. All friend/family/group chats are ignored.
-4. **Share Tab:** Highlight text anywhere → **Share → Pebbles**, or paste text directly, choose the source chip, and tap **Encrypt & Queue**.
-5. **Automatic 45s USB Sync & Laptop Reader:** While plugged into your Windows PC with USB debugging enabled, Pebbles Desktop automatically pulls queued `.pbu` packets every **45 seconds** (`RSA-3072 OAEP + AES-256-GCM`) and optionally pushes recent non-Personal summaries back to your phone's **Laptop** tab (unlocked via device PIN/biometrics).
+*Windows only.* Install [Pebbles-Android.apk](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk), connect the USB cable and press **Pair phone** under Settings, Website chats. The app has no permission to use the internet. [All steps](phone.md)
 
----
-
-## 5. Privacy Gates, Key Vault & Team Sync
-
-- **Who can read what (`Settings → Who can read what`):** Every chat is classified into `Technical`, `Professional`, `Study`, or `Personal`. Every new AI tool starts with **`Technical` only**. Granting `Personal` or `Contacts` prompts for your Windows Hello PIN / fingerprint.
-- **Per-Project Lock:** Block specific AI tools from reading sensitive projects even when a category is enabled.
-- **Vault (`Vault`):** Automatically extracts API keys, tokens, `.env`, `.pem`, `.key`, and credentials out of indexed text into DPAPI/Windows Hello protection. Connected AI tools **never** receive raw API secrets.
-- **Encrypted Team Sync (`Team`):** Collaborate on shared projects across different AI tools without cluttering GitHub: the optional **Single Hub Repo** keeps all shared groups inside **one** private `pebbles-teams` repository on **separate encrypted branches** (`team/<hash>`), each protected by its own independent 140-bit `TeamCode` (`AES-256-GCM` + obfuscated filenames). GitHub access covers the whole repository. Each TeamCode controls decryption of that team’s chat content. The default creates a separate private repository per team. Add optional Cloudflare Live Relay for instant offline-PC delivery. Local LAN discovery/server is permanently disabled.
-
----
-
-## 6. Why Android Cannot Silently Read Closed Chats
-
-On unrooted stock Android, OS UID sandboxing, SELinux, and `allowBackup="false"` isolate every app's private database. Rooting/unlocking the bootloader wipes `userdata` and breaks UPI/banking apps. To capture full threads effortlessly:
-1. Keep **Auto-Capture** enabled (captures every new reply & scrolled chat automatically),
-2. Use the **Chrome/Edge extension** when chatting on desktop web (reads the full DOM with zero scrolling), and
-3. Drop a **one-time export `.zip`/`.txt`** into `Downloads` for older phone history.
-
-
-## GitHub updates
-
-In **Settings → This app**, turn on **Show GitHub release notifications** for an in-app banner and release notes when a newer stable release is available. Pebbles checks about once a day while open. **Check now** runs a manual check. This uses public release metadata and does not use a GitHub token.
-
-**Automatically install GitHub updates** is off by default and works with the Windows setup edition. Pebbles downloads the installer, checks its SHA-256 against the release manifest, and restarts after starting setup. Turning the toggle off cancels an automatic download in progress. Portable users can download the latest ZIP from the release page. Microsoft Store manages updates for its own edition.
+Android does not let one app read the closed chats of another. So Pebbles can take what you share with it, what is on the screen while you turned reading on, or a data file.
 
 ## Code map
 
-Open **Projects**, choose a project and click **Code map**. Comes with version 2.32.0. It opens on the same page, nothing leaves the PC.
+*Windows only.* Projects, choose a project, **Code map**. Nothing leaves the PC and the code is not run.
 
-![Map](assets/screen-codemap-map.png)
-
-- **Map:** every function is a dot, grouped by file and folder. Point at a dot to see who calls it (blue) and what it calls (orange).
-- **Flow:** one function in the middle, its callers on the left and the functions it calls on the right. Click a box to go on from there.
-- **Files:** folders, files and functions as a list.
-- **Open a folder** shows code that is not a Pebbles project yet.
-- **Show whole feature:** type a feature in the search box, such as `login`, and click it. The map shows only the functions that belong to it. **Copy for AI** then copies their files and lines, so an AI reads those instead of the whole project. Connected AI apps do the same with `find_feature`.
-- **Copy for AI** on one function copies that function's connections as short text. AI apps connected to Pebbles can ask for the same with `trace_calls`.
-
-A feature is found by names, words and calls. A part that uses other words can be missing, so let the AI check before a large change.
+- **Map:** every function is a dot. Point at one to see who calls it (blue) and what it calls (orange).
+- **Flow:** one function in the middle, its callers left, what it calls right.
+- **Files:** folders and functions as a list.
+- **Feature:** type a word such as `login` and choose **Show whole feature**. **Copy for AI** copies its files and lines.
 
 ![Flow](assets/screen-codemap-flow.png)
 
-![Files](assets/screen-codemap-files.png)
+Connections marked *likely* are a guess. Calls made by name at run time are not seen.
 
-![A whole feature](assets/screen-codemap-feature.png)
+## Who can read what
 
-Pebbles reads the text of the code and does not run it. Calls marked *likely* are a guess, and calls made by name at run time are not seen.
+- A new AI app sees only **technical** chats. Open more under Settings, **Who can read what**. On Windows, personal chats and contacts ask for your PIN.
+- You can lock single projects for an app. The page also lists what each app has read.
+- Keys and passwords that Pebbles recognises go into the **Vault**. AI apps never get them. No program recognises every secret.
+
+More: [privacy policy](../PRIVACY.md) and [security](../SECURITY.md).
+
+## Team
+
+*Windows only.* Share the chats of one project with others through a private GitHub repository. Everything is encrypted with a team code first. Open **Team**, choose the project, invite your friend and send them the team code yourself. [Step by step](<../START HERE.md>)
+
+## When something does not work
+
+| Problem | Do this |
+|---|---|
+| The AI says it has no Pebbles | Restart the AI app completely. Then press Connect again. |
+| An answer misses something | Name the project, or ask with a rare word from that time. |
+| Website chats do not arrive | Reload the extension on the extensions page of your browser, then reload the chat. |
+| It should start fresh | Settings, This app, **Restore a backup**. |
+| Something else | Settings, This app, **Report a problem**. Do not write private things there. |
+
+**New versions:** Pebbles looks once a day. Press **Update** when it tells you, or turn on **Install updates by itself**. On Mac and Linux, download the new file.
+
+**Remove it:** uninstall the app, then delete its data folder: `%LOCALAPPDATA%\Pebbles` on Windows, `~/Library/Application Support/Pebbles` on a Mac, `~/.local/share/Pebbles` on Linux.

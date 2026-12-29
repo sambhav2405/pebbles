@@ -1,0 +1,49 @@
+question,kind,group,without_first_try,pebbles_2.33.1_first_try,pebbles_2.35.0_first_try,without_found_in_the_end,pebbles_2.35.0_found_in_the_end,without_tokens_read,pebbles_2.35.0_tokens_read
+shop-1,old decision,used while improving,0.0,1.0,1.0,0.5,1.0,200000,685
+shop-2,changed value,used while improving,1.0,1.0,1.0,1.0,1.0,105,754
+shop-3,helper report,used while improving,1.0,0.0,1.0,1.0,1.0,571,248
+shop-4,long answer,used while improving,0.5,1.0,1.0,0.5,1.0,1000,268
+shop-5,bug cause,used while improving,0.5,1.0,1.0,0.5,1.0,200000,648
+shop-6,two apps,used while improving,1.0,0.0,1.0,1.0,1.0,183,318
+shop-7,Hinglish question,used while improving,0.5,0.0,1.0,1.0,1.0,4540,102
+shop-8,file place,used while improving,1.0,1.0,1.0,1.0,1.0,62,672
+android-1,old decision,used while improving,1.0,0.5,1.0,1.0,1.0,95,999
+android-2,changed value,used while improving,0.0,0.0,1.0,1.0,1.0,1701,999
+android-3,helper report,used while improving,1.0,0.5,1.0,1.0,1.0,119,143
+android-4,long answer,used while improving,0.0,0.0,1.0,0.0,1.0,200000,583
+android-5,bug cause,used while improving,0.5,0.5,1.0,0.5,1.0,200000,876
+android-6,two apps,used while improving,1.0,0.0,1.0,1.0,1.0,178,714
+android-7,Hinglish question,used while improving,0.0,0.0,1.0,0.5,1.0,200000,791
+android-8,file place,used while improving,1.0,1.0,1.0,1.0,1.0,94,143
+data-1,old decision,used while improving,0.0,0.0,1.0,1.0,1.0,1664,92
+data-2,changed value,used while improving,1.0,0.0,1.0,1.0,1.0,248,831
+data-3,helper report,used while improving,1.0,0.0,1.0,1.0,1.0,109,859
+data-4,long answer,used while improving,0.0,0.0,1.0,0.0,1.0,200000,999
+data-5,bug cause,used while improving,0.5,0.0,1.0,0.5,1.0,200000,767
+data-6,two apps,used while improving,0.5,0.0,1.0,1.0,1.0,1804,171
+data-7,Hinglish question,used while improving,0.0,0.0,0.5,1.0,0.5,19447,728
+data-8,file place,used while improving,1.0,0.0,1.0,1.0,1.0,84,777
+game-1,old decision,used while improving,0.0,0.5,0.0,0.0,0.5,0,2441
+game-2,changed value,used while improving,1.0,1.0,1.0,1.0,1.0,56,107
+game-3,helper report,used while improving,1.0,0.5,1.0,1.0,1.0,107,718
+game-4,long answer,used while improving,0.5,0.5,1.0,0.5,1.0,200000,827
+game-5,bug cause,used while improving,0.5,0.5,1.0,0.5,1.0,200000,626
+game-6,two apps,used while improving,0.5,0.0,1.0,1.0,1.0,1074,357
+game-7,Hinglish question,used while improving,0.0,0.0,0.0,0.5,0.0,200000,4454
+game-8,file place,used while improving,1.0,1.0,1.0,1.0,1.0,51,659
+hive-1,old decision,not seen while improving,1.0,0.0,1.0,1.0,1.0,100,846
+hive-2,changed value,not seen while improving,1.0,1.0,1.0,1.0,1.0,60,821
+hive-3,helper report,not seen while improving,1.0,0.0,1.0,1.0,1.0,117,101
+hive-4,long answer,not seen while improving,0.0,0.0,1.0,0.0,1.0,200000,935
+hive-5,bug cause,not seen while improving,1.0,0.5,1.0,1.0,1.0,121,876
+hive-6,two apps,not seen while improving,1.0,1.0,1.0,1.0,1.0,101,715
+hive-7,Hinglish question,not seen while improving,0.5,0.5,1.0,1.0,1.0,1341,101
+hive-8,file place,not seen while improving,0.0,0.0,1.0,0.0,1.0,200000,119
+school-1,old decision,not seen while improving,0.5,0.5,1.0,1.0,1.0,4678,151
+school-2,changed value,not seen while improving,0.0,0.0,0.0,1.0,0.0,1609,4859
+school-3,helper report,not seen while improving,1.0,0.0,1.0,1.0,1.0,111,959
+school-4,long answer,not seen while improving,0.0,0.0,1.0,0.0,1.0,200000,319
+school-5,bug cause,not seen while improving,0.5,0.5,1.0,0.5,1.0,200000,672
+school-6,two apps,not seen while improving,0.5,0.5,0.5,1.0,0.5,3266,6376
+school-7,Hinglish question,not seen while improving,0.0,0.0,0.0,1.0,0.5,10022,662
+school-8,file place,not seen while improving,1.0,1.0,1.0,1.0,1.0,80,246

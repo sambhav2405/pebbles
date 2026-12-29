@@ -8,7 +8,7 @@ namespace Pebbles.Services;
 /// <summary>Adds Pebbles to an AI app's own settings. Keeps a copy of the old file and leaves other servers alone.</summary>
 public static class Connect
 {
-    public record App(string Name, string Folder, string Config, bool Toml = false)
+    public record App(string Name, string Folder, string Config, bool Toml = false, string Key = "mcpServers")
     {
         public bool Installed => Directory.Exists(Folder) || File.Exists(Folder);
         public bool Connected { get { try { return File.Exists(Config) && File.ReadAllText(Config).Contains("pebbles-ai-brain"); } catch { return false; } } }
@@ -20,6 +20,9 @@ public static class Connect
         new("Codex", H(".codex"), H(@".codex\config.toml"), true),
         new("Antigravity", H(".gemini"), H(@".gemini\config\mcp_config.json")),
         new("Cursor", H(".cursor"), H(@".cursor\mcp.json")),
+        new("Gemini CLI", H(@".gemini\tmp"), H(@".gemini\settings.json")),
+        new("Windsurf", H(@".codeium\windsurf"), H(@".codeium\windsurf\mcp_config.json")),
+        new("VS Code", Path.Combine(AppPaths.Roaming, "Code", "User"), Path.Combine(AppPaths.Roaming, "Code", "User", "mcp.json"), Key: "servers"),
         new("Claude Desktop", Path.Combine(AppPaths.Roaming, "Claude"), Path.Combine(AppPaths.Roaming, "Claude", "claude_desktop_config.json")),
     };
     // the Store folder changes with every update, its alias does not
@@ -42,7 +45,7 @@ public static class Connect
             JsonObject root;
             try { root = old.Trim() == "" ? new() : JsonNode.Parse(old) as JsonObject ?? throw new FormatException(); }
             catch (Exception e) when (e is System.Text.Json.JsonException or FormatException) { throw new InvalidOperationException($"The settings file of {a.Name} has a mistake in it, so it was left as it is."); }
-            if (root["mcpServers"] is not JsonObject s) root["mcpServers"] = s = new JsonObject();
+            if (root[a.Key] is not JsonObject s) root[a.Key] = s = new JsonObject();
             var e2 = Entry(a.Name); if (a.Name == "Claude Code") e2["type"] = "stdio"; s["pebbles-ai-brain"] = e2; next = root.ToJsonString(Brain.Json);
         }
         if (old != "") File.WriteAllText(a.Config + ".before-pebbles", old, new UTF8Encoding(false));

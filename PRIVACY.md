@@ -1,4 +1,10 @@
-# Privacy
+# Privacy policy
+
+For Pebbles on Windows, macOS, Linux and Android, and for its browser extension. Valid from 29 December 2026. Pebbles is made by Sambhav Jain.
+
+**In short:** your chats stay on your computer. We run no server for Pebbles, so we receive nothing: no account, no ads, no tracking, nothing to sell. Data leaves your computer only in the cases listed below, and you start each of them yourself, except the daily look for a new version, which you can turn off.
+
+## The details
 
 The makers of Pebbles run no server for it. It has no account, no ads and no usage tracking. The people who make it cannot see your data.
 
@@ -21,7 +27,15 @@ The makers of Pebbles run no server for it. It has no account, no ads and no usa
 - Ask answers with a model on this PC. Your question and the chats it reads stay here. Personal chats are used only after you turn that on with your Windows PIN.
 - LinkedIn data is only read from the file you open.
 
-**Removing it:** delete `%LOCALAPPDATA%\Pebbles`. The Microsoft Store version's data is removed when you uninstall it. Chats already shared stay in that Git repository's history.
+**On macOS and Linux** the copy is in `~/Library/Application Support/Pebbles` or `~/.local/share/Pebbles`. The key for locked parts is a file there that only your user account may read, which is weaker than the lock of Windows. Personal chats cannot be opened for AI apps there.
+
+**Android:** the app has no permission to use the internet. It sends encrypted chats to your own PC over the USB cable only.
+
+**Your rights:** as we receive no data, there is nothing we could show, correct or delete for you. You do it yourself on your own computer. Pebbles is not made for children under 13.
+
+**Changes** to this policy are listed in the [history of this file](https://github.com/sambhav2405/pebbles/commits/main/PRIVACY.md).
+
+**Removing it:** delete `%LOCALAPPDATA%\Pebbles`, or the folder named above. The Microsoft Store version's data is removed when you uninstall it. Chats already shared stay in that Git repository's history.
 
 **AI answers** are written by a model and can be wrong. Report a wrong or offensive one with Report this answer. It opens an empty public page on GitHub; Pebbles sends nothing by itself.
 

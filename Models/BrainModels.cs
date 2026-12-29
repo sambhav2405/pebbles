@@ -143,6 +143,7 @@ public class AppSettings
     public bool AskPersonal { get; set; }
     public string RefineKey { get; set; } = "Ctrl+Alt+P";
     /// <summary>Look once a day for a new version.</summary>
+    public bool SetupSeen { get; set; }
     public bool TellUpdates { get; set; } = true;
     public bool AutoInstallUpdates { get; set; }
     public DateTime? UpdateAt { get; set; }

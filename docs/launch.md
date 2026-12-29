@@ -2,7 +2,7 @@
 
 A useful answer is easy to lose when the question starts in ChatGPT on Android, the code changes in an IDE, and the next debugging session starts in Claude Code. I wanted to find one decision without sending a new assistant an entire archive.
 
-That is the problem behind Pebbles, a Windows app that indexes conversations on your own computer. The source is now available under Apache 2.0.
+That is the problem behind Pebbles, a Windows app that indexes conversations on your own computer. The source is available under AGPL-3.0.
 
 ## Try the handoff
 

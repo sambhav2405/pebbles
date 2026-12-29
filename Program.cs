@@ -16,9 +16,17 @@ public static class Program
         if (args.Contains("--mcp")) { int n = Array.IndexOf(args, "--app"); McpServer.Run(n >= 0 && n + 1 < args.Length ? args[n + 1] : ""); return 0; }
         if (args.Length > 0 && args[0].StartsWith("--") && args[0] != "--background") return Command(args);
         using var one = new Mutex(true, @"Local\PebblesWindow-" + AppPaths.Hash(AppPaths.Data.ToLowerInvariant()), out bool first);
+#if CROSS // named signals exist only on Windows
+        if (!first) return 0;
+#else
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PebblesShow-" + AppPaths.Hash(AppPaths.Data.ToLowerInvariant()));
         if (!first) { show.Set(); return 0; }
+#endif
+#if CROSS
+        return Cross.CrossApp.Start(args);
+#else
         var app = new App { ShowSignal = show }; app.InitializeComponent(); return app.Run();
+#endif
     }
 
     // Small command line, used for tests and automation. The vault is not reachable here.
@@ -31,6 +39,11 @@ public static class Program
             switch (a[0])
             {
                 case "--test-usb" when AppPaths.IsTest: UsbInbox.Verify(b); o.WriteLine("PASS USB integrity, deduplication, personal scope, sealed record, log"); return 0;
+                case "--test-feature" when AppPaths.IsTest: { var fg = CodeGraph.Read(a[1]); var fw = System.Diagnostics.Stopwatch.StartNew(); o.WriteLine(fg.FeatureText(string.Join(' ', a.Skip(2)))); o.WriteLine($"ms {fw.ElapsedMilliseconds}"); return 0; }
+                case "--test-graph" when AppPaths.IsTest: { var gw = System.Diagnostics.Stopwatch.StartNew(); if (a.Length > 2 && a[2] == "slow") CodeGraph.Slow = x => { lock (o) { o.WriteLine(x); o.Flush(); } }; var gg = CodeGraph.Read(a[1]); if (a.Length > 2 && a[2] == "all") { foreach (var x in gg.Fns) foreach (var (gt, gs) in gg.Out[x.Id]) o.WriteLine($"{x.Full} -> {gg.Fns[gt].Full}{(gs ? "" : " ?")}"); foreach (var x in gg.Fns) o.WriteLine($"@ {x.Kind} {x.Full} {x.File}:{x.Line} {x.Args}"); } o.WriteLine($"files {gg.Files.Count} functions {gg.Fns.Count(x => x.Kind == "function")} types {gg.Fns.Count(x => x.Kind == "type")} calls {gg.Calls} sure {gg.Out.Sum(x => x.Count(y => y.Item2))} ms {gw.ElapsedMilliseconds}"); return 0; }
+                case "--test-phone" when AppPaths.IsTest: { using var pd = System.Text.Json.JsonDocument.Parse(File.ReadAllText(a[1])); foreach (var x in pd.RootElement.EnumerateArray()) o.WriteLine(PhoneChats.Accept(b, x.GetProperty("source").GetString()!, x.GetProperty("text").GetString()!, x.TryGetProperty("roles", out var xr) ? xr.GetString() : null, x.TryGetProperty("kind", out var xk) && xk.GetString() == "share", DateTime.Parse(x.GetProperty("at").GetString()!, System.Globalization.CultureInfo.InvariantCulture)) ? "added" : "known"); return 0; }
+                case "--test-phone-show" when AppPaths.IsTest: foreach (var x in b.For(Sections.All).List("c.member='' AND c.updated>=$d AND (c.source LIKE 'Phone %' OR c.source IN ('Gemini','Claude.ai','ChatGPT'))", 1000, ("$d", a.Length > 1 ? a[1] : "")).OrderBy(x => x.Id)) { o.WriteLine($"# {x.Source} | {x.Title}"); foreach (var m in b.For(Sections.All).Messages(x.Id)) o.WriteLine($"{m.Role}: {m.Text.Replace("\n", " / ")}"); } return 0;
+                case "--usb-tidy": var ut = PhoneChats.Tidy(b); o.WriteLine($"phone chats {ut.Before} now {ut.After}"); return 0;
                 case "--usb-pair": UsbInbox.Pair(a[1],a[2]); o.WriteLine("Paired USB receiver"); return 0;
                 case "--usb-pair-phone": UsbInbox.PairPhone(a[1]); o.WriteLine("Confirm pairing on Android"); return 0;
                 case "--usb-import": o.WriteLine(UsbInbox.Poll(b)); return 0;

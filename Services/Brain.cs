@@ -207,6 +207,7 @@ CREATE TRIGGER IF NOT EXISTS msgs_ad AFTER DELETE ON msgs BEGIN INSERT INTO fts(
 
     private static readonly HashSet<string> Stop = new("a an the is are was were be to of in on for and or my me i we what who how why when which did do does about with it this that ka ki ke ko kya hai h me mein se ne aur kaise kaun kab था है का की के को में से क्या और ने हैं कैसे".Split(' '));
 
+    internal static bool IsStop(string w) => Stop.Contains(w);
     private Words? _words;
     /// <summary>The word list, read again only after new chats came in. The first import builds it; until then searches use exact words.</summary>
     private Words? WordList(SqliteConnection c, List<Chat> all)
@@ -263,6 +264,8 @@ CREATE TRIGGER IF NOT EXISTS msgs_ad AFTER DELETE ON msgs BEGIN INSERT INTO fts(
 
         double top = score.Count == 0 ? 5 : score.Values.Max(v => v.S); var res = new List<(Chat C, double S)>();
         bool historical = Regex.IsMatch(query, @"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|202\d|last\s+month|pichle|june|july|august)\b", RegexOptions.IgnoreCase);
+        var bm25Ranks = score.OrderByDescending(kv => kv.Value.S).Select((kv, idx) => (kv.Key, idx + 1)).ToDictionary(x => x.Key, x => x.Item2);
+        var vecRanks = near.OrderByDescending(kv => kv.Value.S).Select((kv, idx) => (kv.Key, idx + 1)).ToDictionary(x => x.Key, x => x.Item2);
         foreach (var ch in all)
         {
             var name = $"{ch.Title} {ch.Project} {ch.Member}".ToLowerInvariant(); var tight = name.Replace(" ", "");
@@ -271,9 +274,11 @@ CREATE TRIGGER IF NOT EXISTS msgs_ad AFTER DELETE ON msgs BEGIN INSERT INTO fts(
             bool body = score.TryGetValue(ch.Id, out var v);
             bool same = near.TryGetValue(ch.Id, out var nr); if (!body && !same && hit < 0.79) continue;
             if (project != "" && !ch.Project.Equals(project, StringComparison.OrdinalIgnoreCase)) continue;
-            ch.Snippet = body ? v.Snip : same ? "Similar: " + First(One(c, "SELECT substr(text,1,300) FROM msgs WHERE id=$i", ("$i", nr.Msg)) as string ?? "", 140) : "";
+            ch.Snippet = body ? v.Snip : same ? "Similar: " + First(One(c, "SELECT substr(text,1,300) FROM msgs WHERE id=$i", ("$i", nr.Msg)) as string ?? "", 180) : "";
             double recency = historical ? 1.0 : (1.0 + 0.20 * Math.Exp(-Math.Max(0, (DateTime.Now - ch.Updated).TotalDays) / 120.0));
-            res.Add((ch, ((body ? v.S : 0) + top * 0.6 * hit + (ch.Source == "Notes" ? top * 0.12 : 0) + (same ? top * 0.45 * nr.S : 0)) * recency));
+            // Hybrid BM25 + semantic Reciprocal Rank Fusion boost so multi-word & paraphrases surface cleanly
+            double rrf = (bm25Ranks.TryGetValue(ch.Id, out var br) ? 1.0 / (60.0 + br) : 0.0) + (vecRanks.TryGetValue(ch.Id, out var vr) ? 1.0 / (60.0 + vr) : 0.0);
+            res.Add((ch, ((body ? v.S : 0) + top * 0.6 * hit + (ch.Source == "Notes" ? top * 0.12 : 0) + (same ? top * 0.45 * nr.S : 0) + top * 18.0 * rrf) * recency));
         }
         // the words around the hit are read only for the chats that are shown
         var top60 = res.OrderByDescending(x => x.S).Take(limit).Select(x => x.C).ToList();
@@ -318,6 +323,30 @@ CREATE TRIGGER IF NOT EXISTS msgs_ad AFTER DELETE ON msgs BEGIN INSERT INTO fts(
             using (var r = q.ExecuteReader()) while (r.Read()) l.Add((r.GetString(0), new(r.GetString(1), T(r.GetString(2)), r.GetString(3), r.GetString(4)))); if (l.Count >= limit / 2 || terms.Count == 1) break;
         }
         return l.DistinctBy(x => x.Item2.Key).ToList();
+    }
+    /// <summary>In how many messages words with this beginning stand.</summary>
+    public Dictionary<string, int> Uses(IEnumerable<string> starts) { using var c = Open(); return starts.Distinct().ToDictionary(w => w, w => Convert.ToInt32(One(c, w.Length > 3 ? "SELECT COALESCE(SUM(n),0) FROM words WHERE w>=$w AND w<$w||char(1114111)" : "SELECT COALESCE(SUM(n),0) FROM words WHERE w=$w", ("$w", w)) ?? 0)); }
+    public record Passage(Chat Chat, Msg M, double Near);
+    /// <summary>Messages that may answer a question, from the word index and by meaning. Long messages count too, and every reader gets only the parts it may see.</summary>
+    public List<Passage> Passages(string question, List<Term> terms, string project, string source, int limit = 240)
+    {
+        var got = new Dictionary<string, Passage>(); if (terms.Count == 0) return new(); using var c = Open(); var chats = List("c.member=''", 1000000).Where(x => (project == "" || x.Project.Equals(project, StringComparison.OrdinalIgnoreCase)) && (source == "" || x.Source.Equals(source, StringComparison.OrdinalIgnoreCase))).ToDictionary(x => x.Id);
+        if (chats.Count == 0) return new(); static string Q(string w) => w.Length > 3 ? $"\"{w}\"*" : $"\"{w}\""; string Or(Term t) => "(" + string.Join(" OR ", t.Forms.Select(Q)) + ")";
+        var strong = terms.OrderByDescending(t => t.Weight).ToList(); var asks = new List<string> { string.Join(" AND ", terms.Select(Or)) };
+        // the rarest words in pairs find the answer when the question holds a word the answer does not
+        for (int i = 0; i < Math.Min(4, strong.Count); i++) for (int j = i + 1; j < Math.Min(5, strong.Count); j++) asks.Add(Or(strong[i]) + " AND " + Or(strong[j]));
+        if (strong.Count > 0) asks.Add(Or(strong[0])); asks.Add(string.Join(" OR ", terms.Select(Or)));
+        bool narrow = project != "" || source != ""; string where = narrow ? " AND m.chat IN (SELECT id FROM chats WHERE ($p='' OR project=$p COLLATE NOCASE) AND ($s='' OR source=$s COLLATE NOCASE))" : "";
+        foreach (var ask in asks.Distinct())
+        {
+            using var q = Cmd(c, $"SELECT m.chat,m.role,m.ts,m.text,m.k FROM (SELECT rowid AS i,rank AS s FROM fts WHERE fts MATCH $q ORDER BY rank LIMIT {(Limited || narrow ? 4000 : 400)}) f JOIN msgs m ON m.id=f.i WHERE m.text<>$l{where}{MayMsg("m.id")} ORDER BY f.s LIMIT 60", ("$q", ask), ("$l", Sections.Locked), ("$p", project), ("$s", source));
+            using var r = q.ExecuteReader(); while (r.Read()) if (chats.TryGetValue(r.GetString(0), out var ch)) got.TryAdd(r.GetString(0) + r.GetString(4), new(ch, new(r.GetString(1), T(r.GetString(2)), r.GetString(3), r.GetString(4)), 0));
+            if (got.Count >= limit) break;
+        }
+        foreach (var (id, m, near, _) in Alike(question, 40)) if (m.Text != Sections.Locked && chats.TryGetValue(id, out var ch)) got[id + m.Key] = new(ch, m, near);
+        // locked texts are not in the word index; only a reader who may open them gets here
+        if (OpenPersonal) foreach (var id in Locked(chats.Keys.ToList())) foreach (var m in Messages(id)) if (m.Text != Sections.Locked && terms.Any(t => t.Forms.Any(f => m.Text.Contains(f, StringComparison.OrdinalIgnoreCase)))) got.TryAdd(id + m.Key, new(chats[id], m, 0));
+        return got.Values.ToList();
     }
     /// <summary>Joined and single facts that hold words of a question, best first, each with its day. What is said about the things they build stands apart from what is said about the person.</summary>
     public List<string> FactsAbout(List<Term> terms, int limit)

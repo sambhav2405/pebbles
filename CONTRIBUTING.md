@@ -17,4 +17,6 @@ The default six suites use synthetic content. Pass suite names after the executa
 - Changes to imports should cover duplicate imports, language variants and malformed input.
 - For disclosure of a sensitive issue, use a private channel with the maintainer. Keep evidence out of public issues.
 
-Contributions are under the [Apache License 2.0](LICENSE).
+- Mac and Linux: `dotnet run --project cross`, test with `python tests/cross.py <path to pebbles>`.
+
+Your contribution comes under the [AGPL-3.0](LICENSE) like the rest. With a pull request you confirm that you wrote it yourself, and you allow Sambhav Jain to offer Pebbles under other licences too. You keep your copyright.

@@ -20,6 +20,7 @@ public static class CodeMap
         [".cs"] = "csharp", [".py"] = "python", [".js"] = "js", [".jsx"] = "js", [".mjs"] = "js",
         [".ts"] = "ts", [".tsx"] = "ts", [".go"] = "go", [".rs"] = "rust", [".java"] = "java",
         [".c"] = "c", [".h"] = "c", [".cpp"] = "cpp", [".cc"] = "cpp", [".hpp"] = "cpp",
+        [".kt"] = "kotlin", [".kts"] = "kotlin", [".dart"] = "dart", [".swift"] = "swift", [".php"] = "php",
         [".xaml"] = "xaml", [".ps1"] = "powershell", [".sql"] = "sql"
     };
 
@@ -46,6 +47,7 @@ public static class CodeMap
     public static List<CodeSymbol> ExtractSymbols(string projectRoot, string relPath, string lang, string[] lines)
     {
         var list = new List<CodeSymbol>();
+        if (lang is "kotlin" or "dart" or "swift" or "php") { var src = string.Join("\n", lines); return CodeGraph.Definitions(relPath, lang, src, CodeGraph.Blank(src, lang)).Select(x => new CodeSymbol(projectRoot, relPath, x.Name, x.Kind == "type" ? "class" : "function", Cut(x.Sig, 110), x.Line, 0)).ToList(); }
         for (int i = 0; i < lines.Length; i++)
         {
             var raw = lines[i];

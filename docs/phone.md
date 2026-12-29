@@ -8,12 +8,20 @@ For full mobile instructions, see **[USER_GUIDE.md](USER_GUIDE.md#4-android-comp
 
 1. Install the Windows app and the generic Pebbles Android APK. Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) on Windows.
 2. In Android developer options, enable USB debugging and leave wireless debugging off. Connect the phone by cable, approve your trusted PC, and open Pebbles on Android.
-3. In Windows, open **Settings → Website chats → Pair Android**. If asked, select adb.exe from the extracted Platform-Tools folder.
+3. In Windows, open **Settings → Website chats → Pair phone**. If asked, select adb.exe from the extracted Platform-Tools folder.
 4. On Android, tap **Pair PC** and confirm. The APK contains no receiver key. Pairing exchanges public keys over USB. The app sends a fixed test receipt.
 5. Use Android Share or paste to queue selected text. Enable Accessibility Auto-Capture only for the apps you want. It works on supported screens that you open and is off for new users.
-6. Use **Sync USB now** on Windows to import. The running Windows app also checks for new packets about every 45 seconds. **Pause** stops the receiver. **Send to phone** is a separate action for recent non-Personal Windows excerpts.
+6. Use **Get new chats** on Windows to import. The running Windows app also checks for new packets about every 45 seconds. **Pause** stops the receiver. **Send to phone** is a separate action for recent non-Personal Windows excerpts.
 
 Use a trusted cable, PC, and phone. The original chats stay in their apps. Encrypted queue files remain on the phone. Moving to a different PC may require re-sharing old text. Pebbles keeps on-device secret filtering and app permissions separate from Android USB debugging permissions.
+
+## USB share counts and the Android viewing window
+
+Open Settings → Website chats → Moved so far on Windows. Today's send total counts distinct chats successfully transferred to the current phone since local midnight. Resending an unchanged chat does not increase it. The pending count includes eligible unsent chats and recently changed chats. Personal chats are excluded, including chats with any Personal messages. A USB push sends up to 40 eligible chat excerpts, with unsent or changed chats first. Sending still uses **Send chats to the phone**.
+
+On Android, open **Laptop** and unlock with the device credential. Each transfer can be viewed for 24 hours from the Windows share time. New transfers preserve recent earlier ones, and duplicates show their newest copy. A pin changes the order without extending the viewing window. Legacy packets use their file timestamp. Expired packets leave the viewer at the next refresh. The Windows originals stay in Pebbles.
+
+The Android sent and unshared figures are from the most recent transfer. A disconnected phone does not see changes made on the computer after that transfer. The Android queue count shows shares still waiting on the phone. Windows shows the queue size at its last USB check.
 
 ## Windows privacy and AI retrieval
 

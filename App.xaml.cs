@@ -18,7 +18,13 @@ public partial class App : Application
         if (!System.IO.File.Exists(b.MePath) && new WelcomeWindow(b).ShowDialog() != true) { Shutdown(); return; }
         var w = new MainWindow(b); MainWindow = w; ShutdownMode = ShutdownMode.OnMainWindowClose;
         if (e.Args.Contains("--background")) w.WindowState = WindowState.Minimized;
+#if SHOTS
+        w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -9000; w.Top = 0; w.ShowActivated = false; w.ShowInTaskbar = false;
+#endif
         w.Show();
+#if !SHOTS
+        if (!e.Args.Contains("--background") && !b.Settings().SetupSeen) Dispatcher.BeginInvoke(new Action(w.ShowSetupSteps), DispatcherPriority.ApplicationIdle);
+#endif
         if (ShowSignal is { } s) new Thread(() => { while (true) { s.WaitOne(); Dispatcher.BeginInvoke(() => { if (!w.IsVisible) w.Show(); if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal; w.Activate(); }); } }) { IsBackground = true }.Start();
 #if SHOTS
         Shots.Take(w);

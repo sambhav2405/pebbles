@@ -1,0 +1,8 @@
+measure,without_pebbles,pebbles_2.33.1,pebbles_2.35.0,better_is
+"chats: answer on first try %, 16 unseen questions",56.2,34.4,84.4,more
+"chats: answer on first try %, all 48 questions",57.3,35.4,89.6,more
+"chats: found in the end %, 16 unseen questions",78.1,,87.5,more
+"chats: average tokens read, 16 unseen questions",51350,,1172,less
+"chats: middle (median) tokens read, 16 unseen questions",1475.0,,693.5,less
+"code: callers found %, 8 unseen functions",,49.2,94.9,more
+"code: average tokens, 8 unseen functions",4138,,166,less

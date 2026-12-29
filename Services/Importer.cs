@@ -18,6 +18,7 @@ public partial class Importer
     {
         public Job Job = null!; public string Source = "", Title = "", Cwd = "", Error = ""; public bool Skip; public long Pos;
         public List<Msg> Msgs = new(); public List<VaultSecret> Keys = new(); public HashSet<string> Repos = new(StringComparer.OrdinalIgnoreCase); public List<(string K, Step S)> Steps = new();
+        public HashSet<string> Scripts = new(StringComparer.OrdinalIgnoreCase); public HashSet<string> Files = new(StringComparer.OrdinalIgnoreCase); public HashSet<string> Media = new(StringComparer.OrdinalIgnoreCase);
     }
     private const int Max = 6000;
     private readonly Brain _b;
@@ -95,6 +96,12 @@ public partial class Importer
         if (Brain.One(c, "SELECT v FROM marks WHERE k='repos'") == null) Brain.Exec(c, "DELETE FROM files WHERE path LIKE '%.jsonl'; INSERT OR REPLACE INTO marks VALUES('repos',1)");
         // what the AI did was not kept before 2.18; the newest chats are read once more for it
         if (Brain.One(c, "SELECT v FROM marks WHERE k='steps'") == null) { using var q0 = Brain.Cmd(c, "DELETE FROM files WHERE path LIKE '%.jsonl' AND mtime>$m; INSERT OR REPLACE INTO marks VALUES('steps',1)", ("$m", DateTime.UtcNow.AddDays(-14).Ticks)); q0.ExecuteNonQuery(); }
+        // v236 indexes Claude subagent reports, excludes zero-user automated subagent logs, preserves .mp4/.mp3 media refs, and restores over-classified AI personal turns in technical sessions
+        if (Brain.One(c, "SELECT v FROM marks WHERE k='v236'") == null)
+        {
+            Brain.Exec(c, "DELETE FROM files WHERE path LIKE '%.jsonl'; DELETE FROM msgs WHERE k LIKE 'files/%'; INSERT OR REPLACE INTO marks VALUES('v236',1)");
+            Sections.UnsealFalsePositives(c);
+        }
         var seen = new Dictionary<string, (long, long, long)>(StringComparer.OrdinalIgnoreCase);
         using (var q = Brain.Cmd(c, "SELECT path,size,mtime,pos FROM files")) using (var r = q.ExecuteReader()) while (r.Read()) seen[r.GetString(0)] = (r.GetInt64(1), r.GetInt64(2), r.GetInt64(3));
         var jobs = Jobs(seen); int done = 0, msgs = 0, keys = 0; var problems = new List<string>(); var touched = new HashSet<string>();
@@ -113,6 +120,8 @@ public partial class Importer
         msgs += GptApp(c, seen, touched, ref keys);
         msgs += LunaDb(c, seen, touched);
         if (touched.Count > 0) { Finish(c, touched); new ProjectSorter(_b).Run(c, touched); }
+        // Purge any orphaned 0-user automated subagent runs left over from earlier imports
+        Brain.Exec(c, "DELETE FROM msgs WHERE chat IN (SELECT id FROM chats c WHERE member='' AND source IN ('Antigravity','Claude','Codex') AND NOT EXISTS(SELECT 1 FROM msgs m WHERE m.chat=c.id AND m.role='user')); DELETE FROM chats WHERE member='' AND source IN ('Antigravity','Claude','Codex') AND NOT EXISTS(SELECT 1 FROM msgs m WHERE m.chat=chats.id AND m.role='user')");
         if (Brain.One(c, "SELECT 1 FROM marks WHERE k='places'") == null) { new ProjectSorter(_b).Run(c); Brain.Exec(c, "INSERT OR REPLACE INTO marks VALUES('places',1)"); } // chats from before there were topics
         Sections.Update(_b, c); Words.Update(c);
         return new(jobs.Count, msgs, keys, problems);
@@ -124,8 +133,15 @@ public partial class Importer
         int X(string sql, params (string, object?)[] a) { using var q = Brain.Cmd(c, sql, a); q.Transaction = t; return q.ExecuteNonQuery(); }
         if (p.Job.Kind == "note") X("DELETE FROM msgs WHERE chat=$i", ("$i", id));
         if (p.Job.Kind == "agdoc") X("DELETE FROM msgs WHERE k=$k", ("$k", p.Msgs[0].Key));
-        foreach (var m in p.Msgs)
+        foreach (var m0 in p.Msgs)
         {
+            var m = m0;
+            // the list of files grows with the chat; what was already on it stays
+            if (!protect && m.Key.StartsWith("files/"))
+            {
+                using var had = Brain.Cmd(c, "SELECT text FROM msgs WHERE k=$k AND text<>$l", ("$k", m.Key), ("$l", Sections.Locked)); had.Transaction = t;
+                if (had.ExecuteScalar() is string old) { var sum = MergeLists(old, m.Text); if (sum == old) continue; m = m with { Text = sum }; X("DELETE FROM msgs WHERE k=$k", ("$k", m.Key)); }
+            }
             if (X("INSERT OR IGNORE INTO msgs(chat,role,ts,text,k) VALUES($i,$r,$t,$x,$k)", ("$i", id), ("$r", m.Role), ("$t", Brain.D(m.Ts)), ("$x", protect ? Sections.Locked : m.Text), ("$k", m.Key)) == 0) continue;
             n++;
             if (!protect) continue;
@@ -147,6 +163,17 @@ public partial class Importer
             touched.Add(id);
         }
         return n;
+    }
+
+    private static string MergeLists(string old, string now)
+    {
+        var o = new List<(string Head, List<string> Items, string Sep)>();
+        foreach (var line in (old + "\n" + now).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int at = line.IndexOf(": "); if (at < 0) continue; var head = line[..at]; var sep = head.StartsWith("Artifact") ? " | " : ", "; var items = line[(at + 2)..].Split(sep, StringSplitOptions.RemoveEmptyEntries);
+            int i = o.FindIndex(x => x.Head == head); if (i < 0) { o.Add((head, new(), sep)); i = o.Count - 1; } foreach (var x in items) if (o[i].Items.Count < 400 && !o[i].Items.Contains(x, StringComparer.OrdinalIgnoreCase)) o[i].Items.Add(x);
+        }
+        return string.Join("\n", o.Select(x => $"{x.Head}: {string.Join(x.Sep, x.Items)}"));
     }
 
     /// <summary>Dates, titles and summaries come from the messages, not from file dates. Chats without a single user message are automatic runs and are dropped.</summary>
@@ -222,9 +249,9 @@ public partial class Importer
         {
             switch (j.Kind)
             {
-                case "claude": p.Source = "Claude"; p.Pos = Lines(j, l => Claude(l, p)); break;
-                case "codex": p.Source = "Codex"; p.Pos = Lines(j, l => Codex(l, p)); break;
-                case "antigravity": p.Source = "Antigravity"; AntigravityLog(j, p); break;
+                case "claude": p.Source = "Claude"; p.Pos = Lines(j, l => Claude(l, p)); AppendArtifactDigest(p); break;
+                case "codex": p.Source = "Codex"; p.Pos = Lines(j, l => Codex(l, p)); AppendArtifactDigest(p); break;
+                case "antigravity": p.Source = "Antigravity"; AntigravityLog(j, p); CollectBrainMedia(j.Path, p); AppendArtifactDigest(p); break;
                 case "agdb": p.Source = "Antigravity"; AntigravityDb(j, p); break;
                 case "agidx": p.Source = "Antigravity"; AntigravitySearch(j, p); break;
                 case "agdoc":
@@ -237,7 +264,7 @@ public partial class Importer
         return p;
     }
 
-    private static readonly byte[][] Wanted = { "\"text\""u8.ToArray(), "\"user\""u8.ToArray(), "itle\""u8.ToArray(), "\"session_meta\""u8.ToArray(), "\"USER_INPUT\""u8.ToArray(), "\"PLANNER_RESPONSE\""u8.ToArray(), "\"Cwd\""u8.ToArray(), "\"file_path\""u8.ToArray(), "\"tool_use\""u8.ToArray(), "\"thinking\""u8.ToArray(), "*** Begin Patch"u8.ToArray(), "\"turn_context\""u8.ToArray() };
+    private static readonly byte[][] Wanted = { "\"text\""u8.ToArray(), "\"user\""u8.ToArray(), "itle\""u8.ToArray(), "\"session_meta\""u8.ToArray(), "\"USER_INPUT\""u8.ToArray(), "\"PLANNER_RESPONSE\""u8.ToArray(), "\"Cwd\""u8.ToArray(), "\"file_path\""u8.ToArray(), "\"tool_use\""u8.ToArray(), "\"thinking\""u8.ToArray(), "*** Begin Patch"u8.ToArray(), "\"turn_context\""u8.ToArray(), "\"attachment\""u8.ToArray(), "\"custom_tool_call\""u8.ToArray(), "\"function_call\""u8.ToArray() };
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Roots = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>The Git project a file or folder belongs to, or empty.</summary>
@@ -289,16 +316,120 @@ public partial class Importer
         return string.Join("\n", content.EnumerateArray().Where(x => S(x, "type") is "text" or "input_text" or "output_text").Select(x => S(x, "text")));
     }
 
+    private static readonly Regex FileRefRx = new(@"(?<![A-Za-z0-9_])(?:[A-Za-z]:)?[A-Za-z0-9_./\\-]+\.(?:cs|xaml|py|ts|tsx|js|jsx|java|kt|go|rs|ps1|sh|cmd|json|yml|yaml|toml|md|sql|css|scss|html|pdf|png|jpg|jpeg|webp|svg|apk|exe|csv|mp4|mov|mkv|mp3|wav)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex CodeExtRx = new(@"\.(?:cs|xaml|py|ts|tsx|js|jsx|java|kt|go|rs|ps1|sh|cmd|sql)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex MediaExtRx = new(@"\.(?:png|jpg|jpeg|webp|pdf|html|svg|apk|exe|csv|mp4|mov|mkv|mp3|wav)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    private static void RecordTouched(Parsed p, string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return;
+        foreach (Match m in FileRefRx.Matches(raw))
+        {
+            var tok = m.Value.Trim('"', '\'', ',', ';', ')', '(', '[', ']');
+            if (tok.Length < 4 || tok.Contains("node_modules", StringComparison.OrdinalIgnoreCase) || tok.Contains("://") || tok.Contains("docs.", StringComparison.OrdinalIgnoreCase)) continue;
+            var cleaned = AppPaths.P(tok.Replace('/', '\\'));
+            if (MediaExtRx.IsMatch(tok) && Path.IsPathFullyQualified(tok)) p.Media.Add(cleaned);
+            var leaf = Path.GetFileName(cleaned);
+            if (string.IsNullOrEmpty(leaf) || leaf.StartsWith('.') || !leaf.Contains('.')) continue;
+            if (CodeExtRx.IsMatch(leaf)) p.Scripts.Add(leaf);
+            else p.Files.Add(leaf);
+        }
+    }
+
+    private static void CollectBrainMedia(string logPath, Parsed p)
+    {
+        try
+        {
+            var brainDir = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(logPath)));
+            if (string.IsNullOrEmpty(brainDir) || !Directory.Exists(brainDir)) return;
+            foreach (var f in Directory.EnumerateFiles(brainDir, "*", SearchOption.TopDirectoryOnly)
+                .Where(x => MediaExtRx.IsMatch(x)).OrderByDescending(File.GetLastWriteTimeUtc).Take(12))
+                p.Media.Add(AppPaths.P(f));
+        }
+        catch { }
+    }
+
+    private static void CollectClaudeSubagentRefs(Job j, Parsed p)
+    {
+        try
+        {
+            var subDir = Path.Combine(Path.GetDirectoryName(j.Path) ?? "", j.Session, "subagents");
+            if (!Directory.Exists(subDir)) return;
+            foreach (var sf in Directory.EnumerateFiles(subDir, "*.jsonl", SearchOption.AllDirectories).OrderByDescending(File.GetLastWriteTimeUtc).Take(60))
+            {
+                if (new FileInfo(sf).Length > 24_000_000) continue;
+                var agentName = Path.GetFileNameWithoutExtension(sf);
+                var findings = new List<(DateTime Ts, string Body, string Id)>();
+                foreach (var raw in File.ReadLines(sf))
+                {
+                    if (raw.Length < 40 || !raw.Contains("\"assistant\"", StringComparison.Ordinal)) continue;
+                    RecordTouched(p, raw);
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(raw);
+                        var o = doc.RootElement;
+                        if (S(o, "type") != "assistant" || B(o, "isMeta")) continue;
+                        if (!o.TryGetProperty("message", out var msg) || !msg.TryGetProperty("content", out var cont)) continue;
+                        var txt = Text(cont).Trim();
+                        if (txt.Length < 120) continue;
+                        findings.Add((Time(S(o, "timestamp")), txt, S(o, "uuid")));
+                    }
+                    catch { }
+                }
+                int idx = 0;
+                foreach (var f in findings.TakeLast(3))
+                {
+                    var key = $"sub/{j.Session}/{agentName}/{(f.Id != "" ? f.Id : idx++.ToString())}";
+                    Add(p, "ai", f.Ts, $"[Subagent {agentName} findings]\n" + f.Body, key, 18000);
+                }
+            }
+        }
+        catch { }
+    }
+
+    private static void AppendArtifactDigest(Parsed p)
+    {
+        // a live chat grows in small steps, and most of them hold only the AI's answer. Whole automatic runs are dropped in Finish
+        if (p.Job.Pos == 0 && !p.Msgs.Any(m => m.Role == "user")) { p.Skip = true; return; } if (p.Msgs.Count == 0) return;
+        if (p.Job.Kind == "claude") CollectClaudeSubagentRefs(p.Job, p);
+        if (p.Scripts.Count == 0 && p.Files.Count == 0 && p.Media.Count == 0) return;
+        var sb = new StringBuilder();
+        if (p.Scripts.Count > 0) sb.AppendLine("Code and script files referenced: " + string.Join(", ", p.Scripts.Take(100)));
+        if (p.Files.Count > 0) sb.AppendLine("Other files referenced: " + string.Join(", ", p.Files.Take(40)));
+        if (p.Media.Count > 0) sb.AppendLine("Artifact and screenshot locations: " + string.Join(" | ", p.Media.Take(16)));
+        var ts = p.Msgs.Max(m => m.Ts);
+        Add(p, "note", ts, sb.ToString().Trim(), $"files/{p.Source}/{p.Job.Session}", 24000);
+    }
+
     private static void Claude(JsonElement o, Parsed p)
     {
         var title = S(o, "customTitle"); if (title == "") title = S(o, "aiTitle"); if (title != "") p.Title = Scrubber.Clean(title);
-        var type = S(o, "type"); if (type is not ("user" or "assistant") || B(o, "isMeta") || B(o, "isSidechain") || B(o, "isCompactSummary")) return;
+        var type = S(o, "type");
+        if (type == "attachment") { RecordTouched(p, o.GetRawText()); return; }
+        bool compact = B(o, "isCompactSummary");
+        if (type is not ("user" or "assistant") || B(o, "isMeta") || B(o, "isSidechain")) return;
         var cwd = S(o, "cwd"); if (p.Cwd == "") p.Cwd = cwd; Worked(p, cwd);
         if (o.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.Object && m.TryGetProperty("content", out var x))
         {
-            if (x.ValueKind == JsonValueKind.Array) foreach (var u in x.EnumerateArray()) if (S(u, "type") == "tool_use" && u.TryGetProperty("input", out var q) && S(u, "name") is "Edit" or "Write" or "MultiEdit" or "NotebookEdit") Worked(p, S(q, "file_path"), true);
+            if (x.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var u in x.EnumerateArray())
+                {
+                    var ut = S(u, "type");
+                    if (ut == "tool_use" && u.TryGetProperty("input", out var q))
+                    {
+                        var tname = S(u, "name");
+                        if (tname is "Edit" or "Write" or "MultiEdit" or "NotebookEdit") Worked(p, S(q, "file_path"), true);
+                        RecordTouched(p, q.GetRawText());
+                    }
+                    else if (ut == "tool_result") RecordTouched(p, u.GetRawText());
+                }
+            }
             if (x.ValueKind == JsonValueKind.Array && type == "assistant") { int i = 0; var at = Time(S(o, "timestamp")); foreach (var u in x.EnumerateArray()) { var k = $"{S(o, "uuid")}/{i++}"; if (S(u, "type") == "thinking") Steps.Think(p.Steps, at, k, S(u, "thinking")); else if (S(u, "type") == "tool_use" && u.TryGetProperty("input", out var ti)) Steps.Tool(p.Steps, at, k, S(u, "name"), ti); } }
-            Add(p, type == "user" ? "user" : "ai", Time(S(o, "timestamp")), Text(x), S(o, "uuid"));
+            var body = Text(x);
+            RecordTouched(p, body);
+            if (compact) RecordTouched(p, x.GetRawText());
+            Add(p, compact || type == "assistant" ? "ai" : "user", Time(S(o, "timestamp")), compact ? "[Session summary]\n" + body : body, S(o, "uuid"));
         }
     }
 
@@ -312,9 +443,10 @@ public partial class Importer
             // automatic reviewers and sub-agents are not the user's chats
             if ((q.TryGetProperty("source", out var s) && s.ValueKind == JsonValueKind.Object) || S(q, "thread_source").Contains("guardian")) p.Skip = true;
         }
-        if (S(q, "type") is "custom_tool_call" or "function_call" && (q.TryGetProperty("input", out var ci) || q.TryGetProperty("arguments", out ci))) Steps.Tool(p.Steps, Time(S(o, "timestamp")), S(q, "call_id") is { Length: > 0 } cid ? cid : AppPaths.Hash(q.GetRawText(), 20), S(q, "name"), ci);
+        if (S(q, "type") is "custom_tool_call" or "function_call" && (q.TryGetProperty("input", out var ci) || q.TryGetProperty("arguments", out ci))) { RecordTouched(p, ci.GetRawText()); Steps.Tool(p.Steps, Time(S(o, "timestamp")), S(q, "call_id") is { Length: > 0 } cid ? cid : AppPaths.Hash(q.GetRawText(), 20), S(q, "name"), ci); }
         if (S(q, "type") != "message" || S(q, "role") is not ("user" or "assistant") || !q.TryGetProperty("content", out var x)) return;
         var text = Text(x); if (text.TrimStart().StartsWith("# AGENTS.md")) return;
+        RecordTouched(p, text);
         var ts = S(o, "timestamp"); var id = S(q, "id");
         Add(p, S(q, "role") == "user" ? "user" : "ai", Time(ts), text, id != "" ? id : "cx" + AppPaths.Hash(ts + text, 20));
     }
@@ -326,12 +458,15 @@ public partial class Importer
         p.Pos = Lines(j, o =>
         {
             if (o.TryGetProperty("tool_calls", out var tc))
+            {
+                RecordTouched(p, tc.GetRawText());
                 foreach (Match m in Work1.Matches(tc.GetRawText()))
                 {
                     var w = Regex.Replace(m.Groups[1].Value.Replace("\\\"", "").Trim('"').Replace('/', '\\'), @"\\+", "\\");
                     if (w.Contains(".gemini", StringComparison.OrdinalIgnoreCase) || w.Length < 4) continue;
                     Worked(p, AppPaths.P(w)); Worked(p, AppPaths.P(w), true); var k = string.Join('\\', w.Split('\\').Take(5)); dirs[k] = dirs.GetValueOrDefault(k) + 1;
                 }
+            }
             var type = S(o, "type"); if (type is not ("USER_INPUT" or "PLANNER_RESPONSE")) return;
             var step = o.TryGetProperty("step_index", out var si) ? si.GetRawText() : "";
             if (type != "USER_INPUT")
@@ -342,6 +477,7 @@ public partial class Importer
             Add(p, type == "USER_INPUT" ? "user" : "ai", Time(S(o, "created_at")), S(o, "content"), $"{j.Session}/{step}/{type[0]}");
         });
         if (dirs.Count > 0) p.Cwd = dirs.MaxBy(d => d.Value).Key;
+        if (j.Pos == 0 && !p.Msgs.Any(m => m.Role == "user")) p.Skip = true;
     }
 
     // Older Antigravity chats: SQLite files with protobuf inside.
@@ -413,8 +549,16 @@ public partial class Importer
         if (s.Length > 400_000) s = s[..400_000];
         s = Scrubber.Clean(s, p.Keys, p.Source, ts);
         s = Regex.Replace(s, @"\n{3,}", "\n\n");
-        if (s.Length > max) s = s[..(max * 2 / 3)] + $"\n\n[{s.Length - max:N0} characters cut]\n\n" + s[^(max / 3)..];
-        p.Msgs.Add(new(role, ts, s, key));
+        if (s.Length <= max) { p.Msgs.Add(new(role, ts, s, key)); return; }
+        // Keep full searchable content by chunking long messages to <=6000 chars instead of dropping the middle
+        int chunkSize = Math.Min(max, 5800), idx = 0;
+        for (int pos = 0; pos < s.Length && idx < 80; idx++)
+        {
+            int len = Math.Min(chunkSize, s.Length - pos);
+            if (pos + len < s.Length && s.LastIndexOfAny(new[] { '\n', ' ' }, pos + len - 1, Math.Min(400, len / 2)) is var br && br > pos) len = br - pos + 1;
+            p.Msgs.Add(new(role, ts, s.Substring(pos, len).Trim(), idx == 0 ? key : $"{key}#c{idx}"));
+            pos += len;
+        }
     }
 }
 

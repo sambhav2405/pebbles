@@ -380,6 +380,7 @@ public class ProjectScanner
         tx.Commit();
     }
 
+    internal static List<string> SourceFiles(string root) => EnumerateSourceFiles(root);
     private static List<string> EnumerateSourceFiles(string root)
     {
         var result = new List<string>();

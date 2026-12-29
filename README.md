@@ -1,217 +1,160 @@
 <div align="center">
 
-<img src="docs/assets/banner-architecture.jpg" alt="Pebbles Local-First Architecture" width="100%" />
+<img src="docs/assets/screen-chats.png" alt="Pebbles: a search over all AI chats, with one chat open" width="86%" />
 
 # Pebbles
 
-**Local-First Shared AI Memory, Privacy Vault & Encrypted USB Phone Companion**
+**Your AI apps forget. Pebbles remembers.**
 
-Search saved ChatGPT, Claude, Gemini, Codex, Antigravity, Copilot, Grok, Perplexity & WhatsApp Meta AI conversation in one Windows workspace — and share bounded, redacted context with any AI agent in **~300 tokens**.
+It collects your chats from ChatGPT, Claude, Gemini, Codex, Antigravity and others on your own computer.<br />
+Find anything again, and let every AI app know what you did before.
 
-<p>
-  <a href="https://github.com/sambhav2405/pebbles/releases/latest">
-    <img src="https://img.shields.io/badge/Release-GitHub%20Releases-0F6458?style=for-the-badge" alt="GitHub Releases" />
-  </a>
-  <a href="https://github.com/sambhav2405/pebbles/actions/workflows/windows.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/sambhav2405/pebbles/windows.yml?style=for-the-badge&label=Windows%20CI" alt="Windows CI" />
-  </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-Apache%202.0-3341A0?style=for-the-badge" alt="Apache 2.0 License" />
-  </a>
-  <a href="PRIVACY.md">
-    <img src="https://img.shields.io/badge/Cloud%20%26%20Telemetry-Zero%20Server-1B2A1E?style=for-the-badge" alt="Zero Cloud" />
-  </a>
-</p>
+[![Windows](https://img.shields.io/badge/Download-Windows-0F4C45?style=for-the-badge)](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Setup.exe)
+[![macOS](https://img.shields.io/badge/Download-Mac-16776F?style=for-the-badge)](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Mac.dmg)
+[![Linux](https://img.shields.io/badge/Download-Linux-257DE0?style=for-the-badge)](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Linux.deb)
 
-<p>
-  <a href="#-quick-download"><strong>Quick Download</strong></a> ·
-  <a href="docs/USER_GUIDE.md"><strong>Full User Guide</strong></a> ·
-  <a href="#-system-architecture"><strong>Architecture</strong></a> ·
-  <a href="#-visual-tour"><strong>Screenshots</strong></a> ·
-  <a href="#-benchmarks--ecosystem-comparison"><strong>Benchmarks</strong></a> ·
-  <a href="#-privacy--security"><strong>Privacy</strong></a>
-</p>
+[![Checks](https://img.shields.io/github/actions/workflow/status/sambhav2405/pebbles/windows.yml?label=checks)](https://github.com/sambhav2405/pebbles/actions)
+[![Version](https://img.shields.io/github/v/release/sambhav2405/pebbles?label=version)](https://github.com/sambhav2405/pebbles/releases/latest)
+[![Licence](https://img.shields.io/badge/licence-AGPL--3.0-blue)](COPYRIGHT.md)
+
+[Guide](docs/USER_GUIDE.md) · [Results](#does-it-really-help) · [Privacy](PRIVACY.md) · [What is new](CHANGELOG.md)
 
 </div>
 
----
+## What you can do with it
 
-## 📦 Quick Download
+**Say it as you would to a colleague.** *"The login feature we built earlier, show me every change."* Your AI app gets every code change, what was said about it and where the code is now.
 
-> [!TIP]
-> **Self-Contained Packages (Zero Extra Installs):** Both Windows builds bundle the .NET runtime natively — no *"Install .NET"* popup on fresh laptops. Open the app and start typing immediately.
-
-| Platform | Package | Download | Notes |
-| --- | --- | --- | --- |
-| **Windows 10 / 11 (x64)** | **`Pebbles-Setup.exe`** | [![Download EXE](https://img.shields.io/badge/Download-Pebbles--Setup.exe-0F6458?style=for-the-badge&logo=windows)](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Setup.exe) | 1-click installer (no Admin needed), bundles MinGit & Search DLLs |
-| **Windows Portable** | **`Pebbles-Portable.zip`** | [![Download ZIP](https://img.shields.io/badge/Download-Pebbles--Portable.zip-3341A0?style=for-the-badge&logo=files)](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Portable.zip) | Extract anywhere and run `Pebbles.exe` directly |
-| **Android 9+ Companion** | **`Pebbles-Android.apk`** | [![Download APK](https://img.shields.io/badge/Download-Pebbles--Android%20companion.apk-2E6F40?style=for-the-badge&logo=android)](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk) | **Zero `INTERNET` permission** · USB encrypted sync & Meta AI guard |
-
-Checksums: [`SHA256SUMS.txt`](https://github.com/sambhav2405/pebbles/releases/latest/download/SHA256SUMS.txt) · Step-by-step setup: **[User Guide (`docs/USER_GUIDE.md`)](docs/USER_GUIDE.md)**
-
----
-
-## ✨ Why Pebbles?
-
-- **99.9% MCP Context Token Savings:** Serves bounded excerpts (`~302` tokens via `find_evidence` and PageRank `get_repo_map`) to **Claude Code, Codex, Antigravity, and Cursor** instead of pasting 300k-token chat histories.
-- **Multilingual Search & Offline Ask:** SQLite **FTS5** + phonetic Hindi/Hinglish matching + optional `123 MB` **E5-small ONNX** vectors (`242–315 ms` warm queries) + offline **Qwen3.5 / Ollama** Q&A citing exact source chats.
-- **Hardware-Bound Privacy & Key Vault:** Personal chats (`Windows DPAPI` + `AES-256-GCM`) and `.env`/API secrets require **Windows Hello PIN / biometrics**; connected AI tools start with **`Technical` only** and never see raw API keys (`36/36` privacy tests passing).
-- **WhatsApp `Meta AI` Safe Guard:** Across Android Accessibility Auto-Capture, Chrome/Edge Extension, and `.txt`/`.zip` exports, WhatsApp reading is strictly **header-locked to `Meta AI` only** — human and group chats are never touched.
-- **Air-Gapped Android Companion (`companion`):** Captures AI chats automatically on new replies or scrolled threads  and transfers `.pbu` packets over **USB ADB (`RSA-3072 OAEP + AES-GCM`)** every **45 seconds** with **LAN disabled**.
-- **Bi-Temporal Knowledge Graph & Branch Guard:** Tracks active vs. superseded architectural decisions, cross-project Tunnels, Journey metrics, and blocks stale-branch edits via `check_before_work`.
-
----
-
-## 🧠 System Architecture
-
-```mermaid
-flowchart LR
-    subgraph Sources["1 · Local & Mobile AI Inputs (Zero Cloud Server)"]
-        A1["Local Coding Agents\nClaude Code · Codex · Antigravity"]
-        A2["Browser Extension\nChatGPT · Claude · Gemini · Meta AI\nWhatsApp Web (Meta AI Header Only)"]
-        A3["Android companion (No INTERNET)\nAuto-Capture + Share -> .pbu"]
-    end
-
-    subgraph Brain["2 · Encrypted Local Brain (Windows PC)"]
-        B1["SQLite WAL + FTS5 + E5 ONNX\nBi-Temporal Knowledge Graph"]
-        B2["DPAPI + AES-256-GCM Vault\nWindows Hello PIN · Secret Scrubber"]
-    end
-
-    subgraph Out["3 · Controlled Consumers"]
-        C1["MCP Server (30 Tools)\n~300 Token Excerpts · Branch Guard"]
-        C2["Desktop WPF UI\nAsk · Map · Journey · User Guide"]
-        C3["Team Sync (GitHub / Cloudflare)\n& PIN-Locked Phone Reader"]
-    end
-
-    A1 --> B1
-    A2 -->|Native Messaging| B1
-    A3 -->|USB ADB every 45s\nRSA-3072 + AES-GCM| B2
-    B1 <--> B2
-    B2 -->|Redacted + Scoped| C1
-    B1 --> C2
-    B2 --> C3
-```
-
----
-
-## 🖼️ Visual Tour (Synthetic Demo Data)
-
-> All screenshots below use isolated synthetic demo data (`tests/demo_data.py`) — zero private chats or keys are displayed.
+- **Find any old chat** by any word, in English, Hindi or Hinglish, even misspelled.
+- **Move between AI apps.** Start in one, go on in another. It already knows the project.
+- **Save website chats** with a small browser extension.
+- **See how your code is connected.** Click a function to see who uses it.
+- **Ask your own chats.** A free model on your PC answers and shows the chats it used.
+- **Decide who reads what.** A new AI app sees only technical chats. Keys go into a locked vault.
+- **Work as a team** and share the chats of one project, encrypted.
 
 <table>
   <tr>
-    <td width="50%" align="center">
-      <img src="docs/assets/screen-chats.png" alt="Multilingual Search and Chat Reader" />
-      <br /><strong>Multilingual Search &amp; Task/Result Cards</strong>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/assets/screen-ask.png" alt="Ask AI with Source Citations" />
-      <br /><strong>Ask Your Chats Offline (With Citations)</strong>
-    </td>
+    <td width="50%"><img src="docs/assets/screen-codemap-map.png" alt="Code map of a made-up project" /><br /><b>Code map:</b> every function and its connections</td>
+    <td width="50%"><img src="docs/assets/screen-ask.png" alt="An answer with its sources" /><br /><b>Ask:</b> answers with the chats they come from</td>
   </tr>
   <tr>
-    <td width="50%" align="center">
-      <img src="docs/assets/screen-map.png" alt="Interactive Knowledge Graph Map" />
-      <br /><strong>3D Orbit / Branch / Galaxy Knowledge Map</strong>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/assets/screen-guide.png" alt="Built-in In-App User Guide" />
-      <br /><strong>Built-In In-App User Guide (Desktop)</strong>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/assets/screen-privacy.png" alt="Per-AI Scopes and Token Telemetry" />
-      <br /><strong>Per-AI Privacy Gates &amp; Token-Savings Audit</strong>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/assets/screen-vault.png" alt="Windows Hello Secret Vault" />
-      <br /><strong>PIN-Locked Key Vault (Hidden from AI)</strong>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/assets/screen-usb.png" alt="Browser Extension and USB Sync" />
-      <br /><strong>Website Auto-Save &amp; Encrypted USB Controls</strong>
-    </td>
-    <td width="50%" align="center">
-      <a href="docs/phone.md">Android setup and USB pairing</a>
-    </td>
+    <td><img src="docs/assets/screen-map.png" alt="Map of projects" /><br /><b>Map:</b> all your projects and chats</td>
+    <td><img src="docs/assets/screen-privacy.png" alt="Permissions for each AI app" /><br /><b>Who can read what</b></td>
   </tr>
 </table>
 
----
+All pictures show made-up chats.
 
-## 🗺️ Code Map
+## Install
 
-Comes with version 2.32.0. Open **Projects**, choose a project and click **Code map**, or open any folder with code. The pictures show a made-up garden planner.
+| | Download | Then |
+|---|---|---|
+| **Windows** 10 or 11 | [Pebbles-Setup.exe](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Setup.exe) or [without installing](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Portable.zip) | Open it. If Windows warns, choose **More info**, **Run anyway**. |
+| **Mac** with Apple chip | [Pebbles-Mac.dmg](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Mac.dmg) | Drag Pebbles to Applications and open it. If macOS blocks it: **System Settings**, **Privacy & Security**, **Open Anyway**. |
+| **Mac** with Intel chip | [Pebbles-Mac-Intel.dmg](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Mac-Intel.dmg) | Same as above. |
+| **Linux** (Ubuntu, Debian) | [Pebbles-Linux.deb](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Linux.deb) or [tar.gz](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Linux.tar.gz) | Open the file, or `sudo apt install ./Pebbles-Linux.deb`. |
+| **Android** 9 or newer | [Pebbles-Android.apk](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk) | Brings phone chats to Windows [over USB](docs/phone.md). |
 
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/assets/screen-codemap-map.png" alt="A function on the map with its callers and calls" />
-      <br /><strong>Map: every function is a dot</strong>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/assets/screen-codemap-flow.png" alt="Callers on the left, calls on the right" />
-      <br /><strong>Flow: who calls it, what it calls</strong>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/assets/screen-codemap-files.png" alt="Folders, files and functions as a list" />
-      <br /><strong>Files: folders and functions as a list</strong>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/assets/screen-codemap-feature.png" alt="All functions that belong to watering" />
-      <br /><strong>Feature: everything that belongs to it</strong>
-    </td>
-  </tr>
-</table>
+The warnings appear because the files are not signed with a paid certificate. You can compare them with [SHA256SUMS.txt](https://github.com/sambhav2405/pebbles/releases/latest/download/SHA256SUMS.txt).
 
-- **Fewer tokens for your AI:** connected apps call `find_feature` and get the files and line ranges of a feature, then read only those. `trace_calls` shows what a change can reach.
-- **On your PC:** Pebbles reads the text of the code. It does not run it and does not send it anywhere.
-- **Languages:** C#, Java, Kotlin, Python, JavaScript, TypeScript, Go, Rust, Swift, Dart, PHP, C, C++ and PowerShell.
-- **Limits:** connections marked *likely* are a guess, calls made by name at run time are not seen, and a feature search can miss parts that use other words.
+> [!NOTE]
+> **Windows has everything.** The Mac and Linux versions are new. They have chats, search, projects and the connection to AI apps. Ask, vault, team, map and phone need Windows for now.
 
----
+## Get the most out of it
 
-## 📊 Benchmarks & Ecosystem Comparison
+1. **Connect your AI apps.** Settings, AI apps, Connect. Restart the app once.
+2. **Add the browser extension.** Settings, Website chats. From then on, website chats save themselves.
+3. **Bring your old chats.** On the same page, press Get my data for ChatGPT, Claude or Gemini.
+4. **Turn on search by meaning.** Settings, Local AI. A free 123 MB model that runs on your computer.
+5. **Talk about earlier work.** For example:
 
-Run the synthetic Windows tests to measure browser and export imports, access control, and bounded MCP retrieval. Results vary with the device, search query, and data set. See [Contributing](CONTRIBUTING.md) for commands.
+| You say | Pebbles gives your AI |
+|---|---|
+| "The payment page we built before, what changed?" | every change, old to new, with the talk behind it |
+| "Why did we drop Redis?" | the message with the decision |
+| "Add a remember me box to the login" | the functions and lines that belong to the login |
+| "वो reminder वाला feature जो पहले बनाया था" | the same, in Hindi or Hinglish |
 
----
-
-## 🛡️ Privacy & Security
-
-- **Zero Telemetry / Zero LAN Ports:** Pebbles leaves LAN discovery and LAN listening off. GitHub updates and optional team sync send network requests (`LanOff` enforced).
-- **Scoped MCP Access:** New AI tools only read `Technical` items. Enabling `Personal` or `Contacts` requires Windows Hello verification, and raw API tokens stay masked inside `Vault`.
-- **Safe Mobile Boundary:** Pebbles never roots Android or bypasses OS sandboxing. See [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md#6-why-android-cannot-silently-read-closed-chats) and [`PRIVACY.md`](PRIVACY.md) for the complete security model.
-
----
-
-## 🛠️ Build from Source
+If an app does not look by itself, start with **"Use Pebbles."**
 
 <details>
-<summary><strong>Click to expand developer build &amp; test commands (.NET 8 + Android JDK 24)</strong></summary>
+<summary><b>Which AI apps work, and how does Pebbles find the chats?</b></summary>
 
-```powershell
-# 1. Build Windows Desktop (Release)
-dotnet build -c Release
+AI apps on your computer keep their chats in fixed folders of your user account. Pebbles looks there and reads only these places. It never changes the files.
 
-# 2. Run core security, privacy, vault, guard & USB tests
-python tests/run_checks.py bin/Release/net8.0-windows10.0.19041.0/Pebbles.exe privacy vault guard secure_inbox
+| App | Chats are found by themselves | Can ask Pebbles |
+|---|---|---|
+| Claude Code | yes, `.claude` | yes |
+| Codex | yes, `.codex` | yes |
+| Antigravity | yes, `.gemini` | yes |
+| Cursor, Windsurf, VS Code, Gemini CLI, Claude Desktop | no | yes |
+| ChatGPT, Claude, Gemini, Perplexity, Grok, Copilot, DeepSeek websites | with the extension, or from your data file | no, use **Copy for another AI** |
 
-# 3. Build & pair Android Companion APK (requires ADB + JDK 24 + Android SDK 36)
-powershell -ExecutionPolicy Bypass -File phone/build.ps1
-```
-
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`START HERE.md`](<START HERE.md>) for contributor setup.
+A chat belongs to the project whose folder it was written in. The connection is [MCP](https://modelcontextprotocol.io), an open standard: the AI app starts Pebbles on your computer and asks it. No port is opened. Any other app that speaks MCP can use the text from **Copy setup text for another app**.
 
 </details>
 
----
+## Does it really help?
 
-## 📄 Licence
+Measured on made-up developers and projects that were **not** used while building. Three ways to answer the same questions:
 
-Copyright © 2026 **Pebbles contributors**. Licensed under the **[Apache License 2.0](LICENSE)**. Third-party notices are listed in [`THIRD-PARTY.md`](THIRD-PARTY.md).
+| | Without Pebbles | Old Pebbles (2.33) | Now |
+|---|---|---|---|
+| Answer from an old chat, on the first try | 56% | 34% | **84%** |
+| Read per question, average | 51,350 tokens | not measured | **1,172 tokens** |
+| Read per question, middle value | 1,475 tokens | not measured | **694 tokens** |
+| Users of a function found | not measured | 49% | **95%** |
+| Code changes of an older feature found | 22% | 0% | **96%** |
+
+<img src="docs/benchmark/first-try.png" alt="Answer on the first try: 56% without, 34% old, 84% now" width="49%" /> <img src="docs/benchmark/feature-story.png" alt="Story of a feature: 22%, 0%, 96% of the code changes" width="49%" />
+
+**The honest part**
+
+- These tests look at what Pebbles hands over. **No AI took part.** The one test with a real AI, on version 2.33.1, went against Pebbles: 86% correct with it, 100% without, although three times faster. It has not been repeated with the new version.
+- The average without Pebbles is high because a few searches ran into the limit. Look at the middle value for an ordinary question.
+- Hinglish questions about English chats are still weak: 58% on the first try.
+- The numbers of questions are small, and the maker of Pebbles measured them. [All numbers, limits and scripts](docs/benchmark/README.md) are public, so you can repeat it.
+
+## Compared with other open source tools
+
+All of these are good at what they are made for. The facts come from their own pages, read on 29 December 2026. We did not measure them against each other. Something wrong or out of date? Please open an issue.
+
+| | Pebbles | [claude-mem](https://github.com/thedotmack/claude-mem) | [Basic Memory](https://github.com/basicmachines-co/basic-memory) | [Mem0](https://github.com/mem0ai/mem0) | [MemPalace](https://github.com/MemPalace/mempalace) |
+|---|---|---|---|---|---|
+| Made for | finding and reusing your own AI chats | notes on what a coding agent does | notes as Markdown that you and AI write | memory inside AI products you build | storing text word for word for AI agents |
+| Memory stays on your computer | yes | yes, cloud optional | yes, cloud optional | self-hosted or cloud | yes |
+| Licence | AGPL-3.0 | Apache-2.0 | AGPL-3.0 | Apache-2.0 | MIT |
+| Choose it when | you want a ready app over many AI apps, with code history and permissions | you mainly use coding agents and want automatic notes | you like Markdown or Obsidian | you are a developer building a product | you want a strong memory engine from the command line |
+
+The names belong to their owners. Pebbles is not connected with these projects or with the AI companies named here.
+
+## Privacy
+
+Your chats stay on your computer. There is no account, no tracking and no server of ours. An AI app you connect gets only the parts you allow, and what it reads goes to the company behind that app. Read the [privacy policy](PRIVACY.md) and what [security](SECURITY.md) can and cannot do.
+
+## What it needs
+
+- **Windows:** 10 or 11, 64 bit, about 400 MB of disk space.
+- **Mac:** macOS 14 or newer. **Linux:** 64 bit with a desktop, tested on Ubuntu 24.04.
+- **Optional:** 1.3 to 5.7 GB for a local model that writes answers. A graphics card makes it fast, but it is not required.
+
+<details>
+<summary><b>Build it yourself</b></summary>
+
+You need the .NET 8 SDK, Git and Python 3.12.
+
+```bash
+dotnet build -c Release                 # Windows app
+dotnet run --project cross -c Release   # macOS and Linux app
+```
+
+Tests and rules for contributions: [CONTRIBUTING.md](CONTRIBUTING.md)
+
+</details>
+
+## Licence
+
+Copyright © 2026 Sambhav Jain. Free and open source under [AGPL-3.0](LICENSE): use it, change it, share it, but keep the copyright notice and publish the source of your version. [In plain words](COPYRIGHT.md) · [Name and logo](TRADEMARK.md) · [Software by others](THIRD-PARTY.md)
+
+If Pebbles helps you, a star helps others find it.

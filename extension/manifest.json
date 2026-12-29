@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pebbles",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Saves your AI chats from the browser into Pebbles on this PC. Nothing is sent to the internet.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA71SLzvit11GFjqzmzDwVg1np+QXP6tUa7vnbQ8yTOYnlRc6DbdX3EbnOkwXaiubpPyRkhqzzLHkVNRDygJNgdhyD0pgAVhy8244+YPLKb8DY+yrDfoKDqDG6eslghVgUSZeIJWePjPQIoQflJvaykpWbx/xjLv00ea7pbQvR488MvxR3enzrrSekg6moe9vgxHUUiHUtJVcdpedMrXYT0W+tsVZ9fD7HhnWicYD6RpXrq+agIgUW8IKl4LlVxE9e5f0MPf4ZfYObC68rwMmr8le4w/es/BsnCdmFUli0TVJZSB81eK7+E1uHtbJlBGZG8bjx0GTyAj01Q1i7XqFkJQIDAQAB",
   "minimum_chrome_version": "110",

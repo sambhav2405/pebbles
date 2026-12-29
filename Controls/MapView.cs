@@ -317,7 +317,7 @@ public class MapView : FrameworkElement
             }
         }
 
-        HoverChanged?.Invoke(new MapHover(true, "WORKSPACE OVERVIEW", $"{groups.Count} Projects Mapped", $"{totalChats:N0} chats · {totalMsgs:N0} messages", "Try Orbit, Branch, or Galaxy modes and 4 themes above.\nHover any project or chat dot for full details.", default));
+        HoverChanged?.Invoke(new MapHover(true, "Overview", $"{groups.Count} projects", $"{totalChats:N0} chats · {totalMsgs:N0} messages", "Hover any project or chat dot for full details.", default));
         InvalidateVisual();
     }
 

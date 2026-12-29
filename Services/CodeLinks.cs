@@ -14,7 +14,8 @@ public class CodeLinks
     private static readonly TimeSpan After = TimeSpan.FromMinutes(45), Before = TimeSpan.FromMinutes(2);
     private readonly Brain _b; public CodeLinks(Brain b) => _b = b;
 
-    private static string? Run(string dir, params string[] args)
+    private static string? Run(string dir, params string[] args) => Run(dir, 15000, args);
+    internal static string? Run(string dir, int ms, params string[] args)
     {
         var i = new ProcessStartInfo(Git.Exe) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, UseShellExecute = false, CreateNoWindow = true, StandardOutputEncoding = Encoding.UTF8 };
         foreach (var a in new[] { "--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-C", dir }.Concat(args)) i.ArgumentList.Add(a);
@@ -22,7 +23,7 @@ public class CodeLinks
         try
         {
             using var p = Process.Start(i)!; p.StandardInput.Close(); var o = p.StandardOutput.ReadToEndAsync(); _ = p.StandardError.ReadToEndAsync();
-            if (!p.WaitForExit(15000)) { p.Kill(true); return null; } return p.ExitCode == 0 ? o.GetAwaiter().GetResult() : null;
+            if (!p.WaitForExit(ms)) { p.Kill(true); return null; } return p.ExitCode == 0 ? o.GetAwaiter().GetResult() : null;
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { return null; }
     }

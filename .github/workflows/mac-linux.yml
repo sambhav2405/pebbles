@@ -1,0 +1,76 @@
+name: Mac and Linux
+on:
+  push:
+    branches: ['**']
+  workflow_call:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, rid: linux-x64, name: Linux }
+          - { os: macos-15, rid: osx-arm64, name: Mac }
+          - { os: macos-15-intel, rid: osx-x64, name: Mac-Intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Build
+        run: |
+          dotnet publish cross -c Release -r ${{ matrix.rid }} --self-contained -p:DebugType=none -o dist/pebbles
+          cp LICENSE COPYRIGHT.md PRIVACY.md THIRD-PARTY.md packaging/APACHE-2.0.txt dist/pebbles/
+          echo "VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' cross/Pebbles.Cross.csproj)" >> "$GITHUB_ENV"
+      - name: Test on Linux
+        if: runner.os == 'Linux'
+        run: |
+          git config --global user.name test && git config --global user.email test@example.com
+          sudo apt-get update -q && sudo apt-get install -yq xvfb libice6 libsm6 libfontconfig1 fonts-noto-core
+          xvfb-run -a python tests/cross.py dist/pebbles/pebbles shots
+          python tests/feature_story.py dist/pebbles/pebbles
+      - name: Test on macOS
+        if: runner.os == 'macOS'
+        run: |
+          git config --global user.name test && git config --global user.email test@example.com
+          python tests/cross.py dist/pebbles/pebbles shots
+          python tests/feature_story.py dist/pebbles/pebbles
+      - name: Package for Linux
+        if: runner.os == 'Linux'
+        run: |
+          tar czf Pebbles-Linux.tar.gz -C dist pebbles
+          mkdir -p deb/DEBIAN deb/opt deb/usr/bin deb/usr/share/applications deb/usr/share/icons/hicolor/128x128/apps
+          cp -r dist/pebbles deb/opt/pebbles && ln -s /opt/pebbles/pebbles deb/usr/bin/pebbles && cp extension/icons/*128*.png deb/usr/share/icons/hicolor/128x128/apps/pebbles.png
+          printf '[Desktop Entry]\nType=Application\nName=Pebbles\nComment=Find your AI chats again\nExec=/opt/pebbles/pebbles\nIcon=pebbles\nCategories=Utility;Development;\nTerminal=false\n' > deb/usr/share/applications/pebbles.desktop
+          printf 'Package: pebbles\nVersion: %s\nArchitecture: amd64\nMaintainer: Sambhav Jain <sambhav2405@users.noreply.github.com>\nDepends: libx11-6, libice6, libsm6, libfontconfig1\nRecommends: git\nHomepage: https://github.com/sambhav2405/pebbles\nDescription: Find your AI chats again\n Keeps the chats of your AI apps on this computer and lets AI apps look things up.\n' "$VERSION" > deb/DEBIAN/control
+          dpkg-deb --root-owner-group --build deb Pebbles-Linux.deb
+          sudo apt-get install -yq ./Pebbles-Linux.deb && python tests/cross.py /usr/bin/pebbles || xvfb-run -a python tests/cross.py /usr/bin/pebbles
+      - name: Package for macOS
+        if: runner.os == 'macOS'
+        run: |
+          A=image/Pebbles.app/Contents; mkdir -p $A/MacOS $A/Resources icon.iconset && cp -R dist/pebbles/ $A/MacOS/
+          for s in 16 32 128 256; do sips -z $s $s extension/icons/*128*.png --out icon.iconset/icon_${s}x${s}.png >/dev/null; done; iconutil -c icns icon.iconset -o $A/Resources/pebbles.icns
+          cat > $A/Info.plist <<P
+          <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleName</key><string>Pebbles</string><key>CFBundleIdentifier</key><string>io.github.sambhav2405.pebbles</string><key>CFBundleExecutable</key><string>pebbles</string><key>CFBundleIconFile</key><string>pebbles</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>$VERSION</string><key>CFBundleVersion</key><string>$VERSION</string><key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/></dict></plist>
+          P
+          codesign --force --deep -s - image/Pebbles.app && codesign --verify --deep image/Pebbles.app
+          python tests/cross.py image/Pebbles.app/Contents/MacOS/pebbles
+          ln -s /Applications image/Applications && hdiutil create -volname Pebbles -srcfolder image -ov -format UDZO Pebbles-${{ matrix.name }}.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pebbles-${{ matrix.name }}
+          path: |
+            Pebbles-*.dmg
+            Pebbles-*.deb
+            Pebbles-*.tar.gz
+            shots/*.png
+          if-no-files-found: error
+          retention-days: 14

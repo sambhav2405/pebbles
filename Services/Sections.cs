@@ -18,7 +18,7 @@ public static class Sections
     /// <summary>What stands in the database in place of a locked text.</summary>
     public const string Locked = "[Personal, locked]", LockedTitle = "Personal chat";
     /// <summary>Goes up when the rules change, so old chats are sorted again. What the AI or the user decided stays.</summary>
-    private const int Version = 1;
+    private const int Version = 2;
 
     private const RegexOptions O = RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
     private const string Me = @"(?:\b(?:my|mine|i|me|i'm|mera|meri|mere|mujhe|mujhko|main|hamare|hamari|apni)\b|मेरा|मेरी|मेरे|मुझे|मैं|हमारे|हमारी)";
@@ -29,7 +29,7 @@ public static class Sections
     private static readonly Regex Self = new(Me, O);
     private static readonly Regex Work = new(@"\b(?:linkedin|resume|c\.?v\.?|portfolio|internship|job|interview|hiring|recruiter|clients?|invoice|quotation|pitch|startup|co-?founder|business|marketing|freelanc\w*|proposal|investors?|funding|revenue|pricing|sales|naukri|cold email|cover letter|hackathon)\b|नौकरी|कंपनी|बिज़नेस|बिजनेस|क्लाइंट|लिंक्डइन|इंटरव्यू|रिज्यूमे", O);
     private static readonly Regex Learn = new(@"\b(?:exams?|gate|semester|sem|assignment|syllabus|homework|lecture notes|notes for|viva|mid ?term|sessional|college|university|professor|marks|padhai|explain (?:the )?concept|important questions|previous year|pyq|dsa|dbms|bcd|k-?map)\b|परीक्षा|कॉलेज|पढ़ाई|सिलेबस|सेमेस्टर", O);
-    private static readonly Regex Tech = new(@"\b(?:code|app|apis?|bugs?|errors?|fix|deploy\w*|server|github|git|build|android|kotlin|java|python|react|node|npm|database|sql\w*|cloudflare|workers?|apk|install\w*|driver|gpu|cpu|ram|game|godot|unreal|unity|website|site|page|login|html|css|javascript|js|script|files?|folder|zip|path|models?|ai|llm|mcp|ui|ux|button|screen|docker|bot|telegram|firebase|supabase|backend|frontend|terminal|command|cmd|laptop|windows|chrome|extension|link|token|prompt|dashboard|engine|dataset|json|pdf|upload\w*|download\w*|update|feature|version|release|test\w*|crash|lag)\b|कोड|ऐप|एप|सर्वर|वेबसाइट|साइट|गेम|फाइल|फ़ाइल|बग|लैपटॉप|डाटाबेस|डेटाबेस|इंस्टॉल|डाउनलोड|अपलोड|फीचर|मॉडल|लिंक|पेज|बटन|टोकन|गिटहब|अपडेट|एरर|फोल्डर|इंजन|स्क्रिप्ट|[;{}]\s*$|</\w+>|^\s*(?:import|def|class|public|const|#include)\b", O | RegexOptions.Multiline);
+    private static readonly Regex Tech = new(@"\b(?:code|app|apis?|bugs?|errors?|fix|deploy\w*|server|github|git|build|android|kotlin|java|python|react|node|npm|database|sql\w*|cloudflare|workers?|apk|install\w*|driver|gpu|cpu|ram|game|godot|unreal|unity|website|site|page|login|html|css|javascript|js|script|files?|folder|zip|path|models?|ai|llm|mcp|ui|ux|button|screen|docker|bot|telegram|firebase|supabase|backend|frontend|terminal|command|cmd|laptop|windows|chrome|extension|link|token|prompt|dashboard|engine|dataset|json|pdf|upload\w*|download\w*|update|feature|version|release|test\w*|crash|lag|video|animation|animate|shorts|youtube|reel|reels|thumbnail|banner|poster|brochure|logo|ffmpeg|tts|audio|render|studio|channel|voiceover)\b|कोड|ऐप|एप|सर्वर|वेबसाइट|साइट|गेम|फाइल|फ़ाइल|बग|लैपटॉप|डाटाबेस|डेटाबेस|इंस्टॉल|डाउनलोड|अपलोड|फीचर|मॉडल|लिंक|पेज|बटन|टोकन|गिटहब|अपडेट|एरर|फोल्डर|इंजन|स्क्रिप्ट|वीडियो|एनिमेशन|यूट्यूब|बैनर|पोस्टर|लोगो|रेंडर|थंबनेल|चैनल|[;{}]\s*$|</\w+>|^\s*(?:import|def|class|public|const|#include)\b", O | RegexOptions.Multiline);
 
     private static int Hits(Regex r, string s) { var h = new HashSet<string>(StringComparer.OrdinalIgnoreCase); for (var m = r.Match(s); m.Success && h.Count < 12; m = m.NextMatch()) h.Add(m.Value); return h.Count; }
     /// <param name="code">The chat ran in a code folder.</param><param name="before">Where the question before it went.</param>
@@ -39,11 +39,26 @@ public static class Sections
         for (var m = Body.Match(s); m.Success; m = m.NextMatch()) { int a = Math.Max(0, m.Index - 45); if (Self.IsMatch(s.Substring(a, Math.Min(s.Length - a, m.Index - a + m.Length + 45)))) life++; }
         // somebody's life, with a lot of technical talk around it, may be an app about it: too close to call
         if (life > 0) return tech >= 4 && tech > life * 3 ? Unsure : Personal;
+        // inside a project folder "invoice" or "cron job" is mostly a part of the program
+        if (code && work + learn > 0 && (work + learn == 1 || tech >= work + learn)) return Technical;
         if (work > learn && work * 2 > tech) return Professional; if (learn > 0 && learn >= work && learn * 2 > tech) return Study;
         if (tech > 0) return tech > work + learn ? Technical : work > learn ? Professional : Study;
         // "yes, do that" belongs to what was said before
         if (s.Trim().Length < 160 && before != Unsure) return before;
         return code ? Technical : Unsure;
+    }
+
+    // a sign of somebody's own life, body, money or papers. One is enough to keep the lock
+    private static readonly Regex Private = new(@"\b(?:famil\w*|mom|mum|mumm\w*|mother|dad|papa|father|parents?|brother|sister|bhai|bhaiya|behen|bahan|didi|wife|husband|girlfriend|boyfriend|gf|bf|son|daughter|uncle|aunt\w*|cousin|dost|friends?|marriage|shaadi|shadi|wedding|birthday|love|pyaar|crush|breakup|ladki|ladka|bank|debit|credit card|card number|upi|ifsc|loan|emi|salary|insurance|rent|aadhaa?r|pan (?:card|number)|passport|gst\w*|licen[cs]e|address|ghar|health|doctor|medicine|hospital|dawai|fever|skin|face|hair|body|weight|diet|selfie|bindi|saree|lehenga|my (?:photo|picture|name|age|life)|mera naam|meri (?:photo|umar|life)|whatsapp image|img_\d+|diary|password|otp|ticket|hotel|trip|kundli|god|mandir|pray\w*)\b|परिवार|फैमिली|मम्मी|पापा|माँ|मां|पिता|भाई|बहन|दीदी|भैया|दोस्त|पत्नी|पति|शादी|जन्मदिन|प्यार|लड़की|लड़का|बैंक|डेबिट|क्रेडिट|कार्ड|लोन|सैलरी|किराया|आधार|पैन|पासपोर्ट|घर|पता मेरा|सेहत|तबीयत|डॉक्टर|दवा|बुखार|चेहरा|फेस|बाल|तिल|बिंदी|साड़ी|मेरा नाम|मेरी फोटो|डायरी|पासवर्ड|मंदिर|भगवान", O);
+    private static readonly Regex Attached = new(@"Attached \d+ files?\.[\s\S]*$|\d+ generated images?\.[\s\S]*$|https?://\S+|\S+\.(?:jpe?g|png|webp|heic|mp4|mov|pdf|docx?|zip)\b", O);
+    private static readonly Regex Anywhere = new(@"\b(?:files?|page|link|image|video|ai|update|laptop|game|channel|button|screen|app|pdf|download\w*|upload\w*|site)\b|फाइल|फ़ाइल|वीडियो|लिंक|पेज|अपडेट|लैपटॉप|गेम|मॉडल|चैनल|ऐप|एप|डाउनलोड|अपलोड|साइट", O);
+    /// <summary>True only when a text is plainly about building something and has no sign of private life. The local AI's "personal" is set aside for nothing less.</summary>
+    public static string? SurelyWork(string text, bool code)
+    {
+        if (text.Length == 0 || text == Locked || Private.IsMatch(text)) return null; var s = Attached.Replace(text, " "); if (s.Length > 3000) s = s[..3000];
+        if (Of(s, code) is not (Technical or Study) || Of(s, code) is not { } part) return null;
+        int all = Hits(part == Study ? Learn : Tech, s), loose = Hits(Anywhere, s), real = all - Math.Min(all, loose);
+        return real >= (code ? 1 : 2) || code && all >= 2 ? part : null;
     }
 
     public const string Table = @"
@@ -55,13 +70,20 @@ CREATE INDEX IF NOT EXISTS facts_chat ON facts(chat);
 CREATE TABLE IF NOT EXISTS refined(chat TEXT PRIMARY KEY, upto INTEGER, at TEXT, maker TEXT);
 CREATE TABLE IF NOT EXISTS reads(id INTEGER PRIMARY KEY, at TEXT, app TEXT, tool TEXT, what TEXT, n INTEGER);";
 
+    /// <summary>A folder made for one thing. The home folder, the desktop and the like hold everything, so they say nothing.</summary>
+    private static bool Folder(string cwd)
+    {
+        var d = cwd.Replace('/', '\\').TrimEnd('\\'); var home = AppPaths.Home.Replace('/', '\\').TrimEnd('\\'); var leaf = d[(d.LastIndexOf('\\') + 1)..].ToLowerInvariant();
+        return d.Length > 3 && !d.Equals(home, StringComparison.OrdinalIgnoreCase) && leaf is not ("desktop" or "documents" or "downloads" or "onedrive" or "pictures" or "videos" or "temp" or "tmp" or "users");
+    }
+
     /// <summary>Sorts what is new, or the given chats. Runs after every import, before anything else can read the new text.</summary>
     public static void Update(Brain b, SqliteConnection c)
     {
-        if (Convert.ToInt32(Brain.One(c, "SELECT v FROM marks WHERE k='sec'") ?? 0) != Version) { Brain.Exec(c, "DELETE FROM sec WHERE by='rule'"); }
+        if (Convert.ToInt32(Brain.One(c, "SELECT v FROM marks WHERE k='sec'") ?? 0) != Version) { Brain.Exec(c, "DELETE FROM sec WHERE by='rule' AND s<>'personal'"); }
         var chats = new List<(string Id, bool Code, string Fixed)>();
         // a chat the user placed by hand stays there; LinkedIn is work and GitHub is code whatever the words are
-        using (var q = Brain.Cmd(c, "SELECT c.id, c.cwd<>'' AND EXISTS(SELECT 1 FROM repos r WHERE r.chat=c.id), COALESCE((SELECT s FROM sec s WHERE s.chat=c.id AND s.by='user' LIMIT 1), CASE c.source WHEN 'LinkedIn' THEN 'professional' WHEN 'GitHub' THEN 'technical' WHEN 'Messages' THEN 'technical' ELSE '' END) FROM chats c WHERE EXISTS(SELECT 1 FROM msgs m WHERE m.chat=c.id AND NOT EXISTS(SELECT 1 FROM sec s WHERE s.m=m.id))")) using (var r = q.ExecuteReader()) while (r.Read()) chats.Add((r.GetString(0), r.GetInt64(1) != 0, r.GetString(2)));
+        using (var q = Brain.Cmd(c, "SELECT c.id, c.cwd<>'' AND EXISTS(SELECT 1 FROM repos r WHERE r.chat=c.id) OR c.source IN ('Claude','Codex') AND c.cwd<>'', c.cwd, COALESCE((SELECT s FROM sec s WHERE s.chat=c.id AND s.by='user' LIMIT 1), CASE c.source WHEN 'LinkedIn' THEN 'professional' WHEN 'GitHub' THEN 'technical' WHEN 'Messages' THEN 'technical' ELSE '' END) FROM chats c WHERE EXISTS(SELECT 1 FROM msgs m WHERE m.chat=c.id AND NOT EXISTS(SELECT 1 FROM sec s WHERE s.m=m.id))")) using (var r = q.ExecuteReader()) while (r.Read()) chats.Add((r.GetString(0), r.GetInt64(1) != 0 && Folder(r.GetString(2)), r.GetString(3)));
         foreach (var part in chats.Chunk(40))
         {
             using var t = c.BeginTransaction(); using var put = Brain.Cmd(c, "INSERT OR REPLACE INTO sec VALUES($m,$c,$s,$b)", ("$m", 0L), ("$c", ""), ("$s", ""), ("$b", "")); put.Transaction = t;
@@ -89,7 +111,55 @@ CREATE TABLE IF NOT EXISTS reads(id INTEGER PRIMARY KEY, at TEXT, app TEXT, tool
     public static string Mostly(Brain b, string chat) { using var c = b.Open(); return Brain.One(c, "SELECT s FROM sec WHERE chat=$c GROUP BY s ORDER BY COUNT(*) DESC LIMIT 1", ("$c", chat)) as string ?? Unsure; }
     public static Dictionary<string, int> Count(Brain b) { using var c = b.Open(); using var q = Brain.Cmd(c, "SELECT s.s,COUNT(*) FROM sec s JOIN msgs m ON m.id=s.m JOIN chats h ON h.id=m.chat WHERE m.role<>'ai' AND h.member='' GROUP BY 1"); using var r = q.ExecuteReader(); var d = new Dictionary<string, int>(); while (r.Read()) d[r.GetString(0)] = r.GetInt32(1); return d; }
 
-    // ---- the lock on personal texts: encrypted for this Windows user, like the key vault ----
+    /// <summary>Re-evaluates AI 'personal' classifications that clearly match deterministic technical rules (with zero Life/Body personal signals) and unseals them safely.</summary>
+    public static int UnsealFalsePositives(SqliteConnection c)
+    {
+        if (!OperatingSystem.IsWindows()) return 0;
+        var fixes = new List<(long Id, string Chat, string Text, string RulePart)>();
+        using (var q = Brain.Cmd(c, "SELECT m.id,m.chat,s2.b,EXISTS(SELECT 1 FROM repos r WHERE r.chat=m.chat) FROM msgs m JOIN sec s ON s.m=m.id JOIN sealed s2 ON s2.k=m.k WHERE s.by='ai' AND s.s='personal' AND m.role<>'ai'"))
+        using (var r = q.ExecuteReader())
+            while (r.Read())
+            {
+                try
+                {
+                    var plain = Read((byte[])r[2]);
+                    if (SurelyWork(plain, r.GetInt64(3) != 0) is { } rule) fixes.Add((r.GetInt64(0), r.GetString(1), plain, rule));
+                }
+                catch { }
+            }
+        if (fixes.Count == 0) return 0;
+        int restored = 0;
+        foreach (var part in fixes.Chunk(100))
+        {
+            using var t = c.BeginTransaction();
+            foreach (var f in part)
+            {
+                using (var q = Brain.Cmd(c, "UPDATE sec SET s=$s, by='rule' WHERE by='ai' AND chat=$c AND m>=$m AND m<COALESCE((SELECT MIN(id) FROM msgs WHERE chat=$c AND role<>'ai' AND id>$m),9223372036854775807)", ("$s", f.RulePart), ("$c", f.Chat), ("$m", f.Id)))
+                { q.Transaction = t; q.ExecuteNonQuery(); }
+            }
+            var chatIds = part.Select(x => x.Chat).Distinct().ToList();
+            foreach (var cid in chatIds)
+            {
+                var sealedRows = new List<(long Id, string Role, string Ts, string K, byte[] B)>();
+                using (var q = Brain.Cmd(c, "SELECT m.id,m.role,m.ts,m.k,sl.b FROM msgs m JOIN sec s ON s.m=m.id JOIN sealed sl ON sl.k=m.k WHERE m.chat=$c AND s.s<>'personal'", ("$c", cid)))
+                { q.Transaction = t; using var r = q.ExecuteReader(); while (r.Read()) sealedRows.Add((r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), (byte[])r[4])); }
+                foreach (var sr in sealedRows)
+                {
+                    try
+                    {
+                        var plain = Read(sr.B);
+                        using var u = Brain.Cmd(c, "CREATE TEMP TABLE IF NOT EXISTS back AS SELECT * FROM msgs WHERE 0; DELETE FROM back; INSERT INTO back SELECT * FROM msgs WHERE k=$k; DELETE FROM msgs WHERE k=$k; INSERT INTO msgs(id,chat,role,ts,text,k) SELECT id,chat,role,ts,$t,k FROM back; DELETE FROM sealed WHERE k=$k", ("$k", sr.K), ("$t", plain));
+                        u.Transaction = t; u.ExecuteNonQuery(); restored++;
+                    }
+                    catch { }
+                }
+            }
+            t.Commit();
+        }
+        return restored;
+    }
+
+    /// <summary>The lock on personal texts: encrypted for this Windows user, like the key vault.</summary>
     private static readonly byte[] Salt = Encoding.UTF8.GetBytes("pebbles personal 1"); private static byte[]? _key; private static readonly object L = new();
     private static byte[] Key()
     {

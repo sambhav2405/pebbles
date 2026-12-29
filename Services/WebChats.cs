@@ -66,7 +66,7 @@ public partial class Importer
             }
             t?.Commit(); t?.Dispose();
             if (chats == 0) throw new InvalidDataException("The file holds no chats that Pebbles can read.");
-            Finish(c, touched); new ProjectSorter(_b).Run(c, touched); Sections.Update(_b, c); Words.Update(c); Remember(c, path); NoteExport(path, source, chats, one ? new FileInfo(path).Length : entries.Sum(e => e.CompressedLength));
+            PhoneChats.Settle(c, touched); Finish(c, touched); new ProjectSorter(_b).Run(c, touched); Sections.Update(_b, c); Words.Update(c); Remember(c, path); NoteExport(path, source, chats, one ? new FileInfo(path).Length : entries.Sum(e => e.CompressedLength));
             UsbInbox.Audit("Export " + source, msgs);
             return new(source, chats, msgs, keys);
         }

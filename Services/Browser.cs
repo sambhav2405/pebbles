@@ -22,10 +22,16 @@ public static class Browser
     {
         ("Chrome", "chrome.exe", @"Software\Google\Chrome\NativeMessagingHosts\", "chrome://extensions/"), ("Edge", "msedge.exe", @"Software\Microsoft\Edge\NativeMessagingHosts\", "edge://extensions/"), ("Brave", "brave.exe", @"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\", "brave://extensions/")
     };
+    /// <summary>The settings folders of the browsers on macOS and Linux. A browser that was started once has one.</summary>
+    private static IEnumerable<(string Name, string Dir, string Page)> Others { get
+    {
+        string b = OperatingSystem.IsMacOS() ? Path.Combine(AppPaths.Home, "Library", "Application Support") : Path.Combine(AppPaths.Home, ".config"); bool mac = OperatingSystem.IsMacOS();
+        return new[] { ("Chrome", Path.Combine(b, mac ? "Google/Chrome" : "google-chrome"), "chrome://extensions/"), ("Edge", Path.Combine(b, mac ? "Microsoft Edge" : "microsoft-edge"), "edge://extensions/"), ("Brave", Path.Combine(b, "BraveSoftware/Brave-Browser"), "brave://extensions/"), ("Chromium", Path.Combine(b, mac ? "Chromium" : "chromium"), "chrome://extensions/") };
+    } }
     public record App(string Name, string Path, string Page);
     public static List<App> Installed()
     {
-        var l = new List<App>(); if (!OperatingSystem.IsWindows()) return l;
+        var l = new List<App>(); if (!OperatingSystem.IsWindows()) return Others.Where(o => Directory.Exists(o.Dir)).Select(o => new App(o.Name, "", o.Page)).ToList();
         foreach (var k in Known) foreach (var root in new[] { Registry.CurrentUser, Registry.LocalMachine })
             { using var r = root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths\" + k.Exe); if (r?.GetValue("") is string p && File.Exists(p.Trim('"'))) { l.Add(new(k.Name, p.Trim('"'), k.Page)); break; } }
         return l;
@@ -33,8 +39,9 @@ public static class Browser
     /// <summary>Tells the browsers where Pebbles is. Only for this Windows account.</summary>
     public static void Register()
     {
-        if (!OperatingSystem.IsWindows()) return; var f = AppPaths.File("browser.json");
+        var f = AppPaths.File("browser.json"); Directory.CreateDirectory(AppPaths.Data);
         File.WriteAllText(f, new JsonObject { ["name"] = Host, ["description"] = "Pebbles", ["path"] = Environment.ProcessPath, ["type"] = "stdio", ["allowed_origins"] = new JsonArray(Origin) }.ToJsonString(new() { WriteIndented = true }), new UTF8Encoding(false));
+        if (!OperatingSystem.IsWindows()) { foreach (var x in Others.Where(x => Directory.Exists(x.Dir))) { var d = Path.Combine(x.Dir, "NativeMessagingHosts"); Directory.CreateDirectory(d); File.Copy(f, Path.Combine(d, Host + ".json"), true); } return; }
         foreach (var k in Known) { using var r = Registry.CurrentUser.CreateSubKey(k.Key + Host); r.SetValue("", f); }
     }
     public static void Open(App a) => Process.Start(new ProcessStartInfo(a.Path, a.Page) { UseShellExecute = true });
@@ -55,7 +62,7 @@ public static class Browser
     {
         if ((string?)q["kind"] == "hello") return new() { ["ok"] = true, ["added"] = 0 }; if ((string?)q["kind"] != "chat") return new() { ["ok"] = false };
         string source = (string?)q["source"] ?? "", id = (string?)q["id"] ?? ""; bool whole = q["whole"] is JsonValue w && w.TryGetValue<bool>(out var y) && y;
-        if (source is not ("ChatGPT" or "Claude.ai" or "Gemini" or "AI Studio" or "DeepSeek" or "Perplexity" or "Grok" or "Copilot") || !Regex.IsMatch(id, @"^[\w.-]{8,200}$")) return new() { ["ok"] = false };
+        if (source is not ("ChatGPT" or "Claude.ai" or "Gemini" or "AI Studio" or "DeepSeek" or "Perplexity" or "Grok" or "Copilot" or "Meta AI") || !Regex.IsMatch(id, @"^[\w.-]{8,200}$")) return new() { ["ok"] = false };
         var l = (q["messages"] as JsonArray ?? new()).OfType<JsonObject>().Take(5000).Select(m => ((string?)m["role"] == "user" ? "user" : "ai", (string?)m["text"] ?? "", Regex.Replace((string?)m["id"] ?? "", @"[^\w-]", ""))).ToList();
         int n = new Importer(new Brain()).FromBrowser(source, id, whole, l); if (n < 0) return new() { ["ok"] = false, ["retry"] = true };
         if (n > 0) File.WriteAllText(Stamp, source); return new() { ["ok"] = true, ["added"] = n };
@@ -65,7 +72,7 @@ public static class Browser
 public partial class Importer
 {
     // the page and the export write the same words with different marks, so only letters count
-    private static string Head(string s) { s = Regex.Replace(s, @"\s*\bAttached \d+ files?\..*\z", "", RegexOptions.Singleline); var b = new StringBuilder(80); foreach (var ch in s) if (char.IsLetter(ch)) { b.Append(char.ToLowerInvariant(ch)); if (b.Length == 80) break; } return b.Length > 0 ? b.ToString() : Regex.Replace(s, @"\s+", " ").Trim(); }
+    private static string Head(string s) { s = Regex.Replace(s, @"^Conversation with Gemini\s*\n", ""); s = Regex.Replace(s, @"\s*\bAttached \d+ files?\..*\z", "", RegexOptions.Singleline); var b = new StringBuilder(80); foreach (var ch in s) if (char.IsLetter(ch)) { b.Append(char.ToLowerInvariant(ch)); if (b.Length == 80) break; } return b.Length > 0 ? b.ToString() : Regex.Replace(s, @"\s+", " ").Trim(); }
     private static string ExtKey(string source, string id, string role, string text) => "ext/" + AppPaths.Hash($"{source}/{id}/{role}/{Head(text)}", 24);
 
     /// <summary>Messages seen on an AI's web page. New ones are added, an answer that grew is replaced, known ones stay. -1 when another import is running.</summary>
@@ -80,8 +87,9 @@ public partial class Importer
         foreach (var m in l) { var k = whole ? $"ext/page/{source}/{id}" : source == "ChatGPT" && m.Id != "" ? $"gpt/{id}/{m.Id}" : ExtKey(source, id, m.Role, m.Text); Add(p, whole ? "note" : m.Role, at.AddMilliseconds(i++), m.Text, k, whole ? 60_000 : Max); }
         if (p.Msgs.Count == 0) return 0; if (p.Keys.Count > 0) _b.Vault.AddFound(p.Keys);
         // what is already here, personal texts included, to compare in memory only
-        var have = new Dictionary<string, Msg>(); var heads = new Dictionary<string, Msg>(); foreach (var m in _b.For(Sections.All).Messages(chat)) { have[m.Key] = m; if (!m.Key.StartsWith("ext/")) heads.TryAdd(m.Role + Head(m.Text), m); }
+        var have = new Dictionary<string, Msg>(); var heads = new Dictionary<string, Msg>(); foreach (var m in _b.For(Sections.All).Messages(chat)) { have[m.Key] = m; heads.TryAdd(m.Role + Head(m.Text), m); }
         var touched = new HashSet<string>(); int n = 0;
+        var seen = p.Msgs.Select(m => have.ContainsKey(m.Key) || !heads.TryGetValue(m.Role + Head(m.Text), out var h) || h.Key.StartsWith("usb/") ? m.Key : h.Key).ToList();
         using (var t = c.BeginTransaction())
         {
             var keep = new List<Msg>(); var page = p.Msgs.ToList();
@@ -95,13 +103,13 @@ public partial class Importer
                     foreach (var sql in new[] { "DELETE FROM sec WHERE m IN (SELECT id FROM msgs WHERE k=$k) AND by<>'user'", "DELETE FROM vecs WHERE m IN (SELECT id FROM msgs WHERE k=$k)", "DELETE FROM bits WHERE m IN (SELECT id FROM msgs WHERE k=$k)", "DELETE FROM sealed WHERE k=$k", "DELETE FROM msgs WHERE k=$k" }) { using var q = Brain.Cmd(c, sql, ("$k", m.Key)); q.Transaction = t; q.ExecuteNonQuery(); }
                     keep.Add(m with { Ts = old.Ts });
                 }
-                else if (!heads.ContainsKey(m.Role + Head(m.Text))) keep.Add(m with { Ts = Place(m) });
+                else if (!heads.TryGetValue(m.Role + Head(m.Text), out var twin) || twin.Key.StartsWith("usb/")) keep.Add(m with { Ts = Place(m) });
             }
             // once the messages are known one by one, an earlier copy of the whole page is not needed
             if (!whole) foreach (var sql in new[] { "DELETE FROM sec WHERE m IN (SELECT id FROM msgs WHERE k=$k)", "DELETE FROM vecs WHERE m IN (SELECT id FROM msgs WHERE k=$k)", "DELETE FROM bits WHERE m IN (SELECT id FROM msgs WHERE k=$k)", "DELETE FROM sealed WHERE k=$k", "DELETE FROM msgs WHERE k=$k" }) { using var q = Brain.Cmd(c, sql, ("$k", $"ext/page/{source}/{id}")); q.Transaction = t; if (q.ExecuteNonQuery() > 0) touched.Add(chat); }
             if (keep.Count > 0) { p.Msgs = keep; n = Save(c, t, p, touched, File.Exists(AppPaths.File("private-web.on"))); } t.Commit();
         }
-        if (touched.Count > 0) { Finish(c, touched); new ProjectSorter(_b).Run(c, touched); Sections.Update(_b, c); Words.Update(c); UsbInbox.Audit("Browser " + source, n); } return n;
+        if (touched.Count > 0) { if (!whole) PhoneChats.Order(c, chat, seen, new(p.Msgs.Where(m => !have.ContainsKey(m.Key)).Select(m => m.Key))); PhoneChats.Settle(c, touched); Finish(c, touched); new ProjectSorter(_b).Run(c, touched); Sections.Update(_b, c); Words.Update(c); UsbInbox.Audit("Browser " + source, n); } return n;
     }
 }
 
