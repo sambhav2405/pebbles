@@ -1,6 +1,6 @@
 # Copyright and what you may do
 
-Copyright © 2026 **Sambhav Jain**. Pebbles is free software under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only), from version 2.37.0 on.
+Copyright © 2026 **Sambhav Jain**. Pebbles is free software under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only), from version 2.37.1 on.
 
 **You may** use it for anything, also at work, read and change the code, and pass it on.
 

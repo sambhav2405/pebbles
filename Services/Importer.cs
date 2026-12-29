@@ -102,6 +102,8 @@ public partial class Importer
             Brain.Exec(c, "DELETE FROM files WHERE path LIKE '%.jsonl'; DELETE FROM msgs WHERE k LIKE 'files/%'; INSERT OR REPLACE INTO marks VALUES('v236',1)");
             Sections.UnsealFalsePositives(c);
         }
+        // v237 reads Antigravity chats again that were dropped because their first message had no text
+        if (Brain.One(c, "SELECT v FROM marks WHERE k='v237'") == null) Brain.Exec(c, "DELETE FROM files WHERE path LIKE '%antigravity%transcript%.jsonl' AND NOT EXISTS(SELECT 1 FROM chats WHERE session<>'' AND instr(files.path,session)>0); INSERT OR REPLACE INTO marks VALUES('v237',1)");
         var seen = new Dictionary<string, (long, long, long)>(StringComparer.OrdinalIgnoreCase);
         using (var q = Brain.Cmd(c, "SELECT path,size,mtime,pos FROM files")) using (var r = q.ExecuteReader()) while (r.Read()) seen[r.GetString(0)] = (r.GetInt64(1), r.GetInt64(2), r.GetInt64(3));
         var jobs = Jobs(seen); int done = 0, msgs = 0, keys = 0; var problems = new List<string>(); var touched = new HashSet<string>();
@@ -474,7 +476,9 @@ public partial class Importer
                 var at = Time(S(o, "created_at")); var k = $"{j.Session}/{step}"; Steps.Think(p.Steps, at, k + "/t", S(o, "thinking")); int i = 0;
                 if (tc.ValueKind == JsonValueKind.Array) foreach (var u in tc.EnumerateArray()) if (u.TryGetProperty("args", out var ta) || u.TryGetProperty("arguments", out ta)) Steps.Tool(p.Steps, at, $"{k}/{i++}", S(u, "name"), ta);
             }
-            Add(p, type == "USER_INPUT" ? "user" : "ai", Time(S(o, "created_at")), S(o, "content"), $"{j.Session}/{step}/{type[0]}");
+            int had = p.Msgs.Count; Add(p, type == "USER_INPUT" ? "user" : "ai", Time(S(o, "created_at")), S(o, "content"), $"{j.Session}/{step}/{type[0]}");
+            // a first message can be only a picture; without it the chat would look like an automatic run and be dropped
+            if (type == "USER_INPUT" && p.Msgs.Count == had && j.Pos == 0 && S(o, "source") == "USER_EXPLICIT" && !p.Msgs.Any(m => m.Role == "user") && Tags.Replace(Wrap.Replace(S(o, "content"), ""), "").Trim() == "") Add(p, "user", Time(S(o, "created_at")), "(message without text, perhaps a picture)", $"{j.Session}/{step}/{type[0]}");
         });
         if (dirs.Count > 0) p.Cwd = dirs.MaxBy(d => d.Value).Key;
         if (j.Pos == 0 && !p.Msgs.Any(m => m.Role == "user")) p.Skip = true;

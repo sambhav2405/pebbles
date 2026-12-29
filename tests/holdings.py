@@ -50,5 +50,11 @@ try:
         r = run('--ask', 'find', 'which bird flew away from the house'); check('the middle of a long text is found by its meaning', 'parrot escaped' in r, r[-900:])
         n = db('select max(id) from bits'); claude('n0', [('user', 'paint the garden fence green', '2026-11-21T10:00:00Z'), ('assistant', 'ok', '2026-11-21T10:01:00Z'), ('user', 'and the gate blue', '2026-11-21T11:00:00Z')]); run('--import'); r = run('--learn', t=100); check('only the chat with something new is learned again', r.startswith('left 0') and db('select count(distinct chat) from bits where id>?', n[0][0]) == [(1,)], r)
     else: print('note: the search model is not here, pieces were not checked')
+    pic, auto = ID(), ID(); LOG = lambda s: HOME / f'.gemini/antigravity/brain/{s}/.system_generated/logs/transcript.jsonl'
+    for s, first in ((pic, True), (auto, False)):
+        LOG(s).parent.mkdir(parents=True); l = [dict(type='PLANNER_RESPONSE', step_index=1, created_at='2026-10-05T10:01:00Z', content='The LANTERN picture shows a loose wire.')]
+        if first: l.insert(0, dict(type='USER_INPUT', source='USER_EXPLICIT', step_index=0, created_at='2026-10-05T10:00:00Z', content='<USER_REQUEST>\n\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe time is 10.\n</ADDITIONAL_METADATA>'))
+        LOG(s).write_text(''.join(json.dumps(x) + '\n' for x in l), 'utf-8')
+    run('--import'); run('--import'); check('a chat that starts with only a picture is kept', db("select role from msgs where chat=(select id from chats where session=?) order by ts", pic) == [('user',), ('ai',)], db('select session from chats')); check('an automatic run without a person is not', not db('select 1 from chats where session=?', auto))
 finally: shutil.rmtree(ROOT, ignore_errors=True)
 print(f'{ok} passed, {bad} failed'); sys.exit(bad > 0)

@@ -126,10 +126,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: files
+          pattern: pebbles-*
           merge-multiple: true
       - name: Create a draft with all files
         run: |
-          cd files && rm -rf shots SHA256SUMS.txt && ls -la
+          cd files && rm -f SHA256SUMS.txt && ls -la
           sha256sum Pebbles-* > SHA256SUMS.txt
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && exit 0
           gh release create "$GITHUB_REF_NAME" * --verify-tag --draft --title "Pebbles ${GITHUB_REF_NAME#v}" --notes-file ../CHANGELOG.md

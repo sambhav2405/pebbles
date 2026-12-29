@@ -1,13 +1,13 @@
 # What is new
 
-## 2.37.0, 29 December 2026
+## 2.37.1, 29 December 2026
 - **"The feature we built earlier":** ask your AI like that, in English, Hinglish or Hindi. It gets every code change, what was said about it and where the code is now.
 - **macOS and Linux:** a first version with chats, search, projects and the connection to AI apps.
 - **Calmer app:** fewer buttons at once, plain words, a short user guide, and setup steps on the first start.
 - Answers about earlier chats come back in one call and hold the message itself.
 - Better chat list when you type a whole question.
 - Gemini CLI, Windsurf and VS Code can be connected with one click.
-- AI answers that arrive alone are kept. Everyday project messages are no longer locked by mistake.
+- AI answers that arrive alone are kept, and so are Antigravity chats that start with only a picture. Everyday project messages are no longer locked by mistake.
 - The licence is now AGPL-3.0. Earlier versions stay under Apache-2.0.
 
 ## 2.32 to 2.35

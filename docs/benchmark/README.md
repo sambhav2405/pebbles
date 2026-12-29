@@ -74,7 +74,7 @@ This chart uses all 48 questions, also those used while improving.
 - **Code:** open source Python projects. The right list comes from Python's own parser. 14 functions of four projects were used while improving, 8 functions of `rich` and `paramiko` only for the final result.
 - **No AI model took part.** The test checks whether the answer is in the text an AI would receive, and how long that text is. A real AI can still misread it, and it may search better or worse than the fixed rule used here.
 - "Without Pebbles" searches all history files for the words of the question and reads the best lines first.
-- Measured again with 2.37.0: the answer in one call stays at 90% over all 48 questions. The plain chat list (`search_chats`) went from 66% to 81%. That number includes questions seen while improving.
+- Measured again with 2.37.1: the answer in one call stays at 90% over all 48 questions. The plain chat list (`search_chats`) went from 66% to 81%. That number includes questions seen while improving.
 - The numbers of questions are small: one question more or less changes the result by about 6 points.
 - An earlier test **with a real AI** (12 tasks, Pebbles 2.33.1) went **against** Pebbles: 86% correct with it, 100% without it, and 5% more tokens, but 2,254 instead of 7,106 seconds. It led to these changes and was not repeated with 2.35.0 yet.
 
