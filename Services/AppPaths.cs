@@ -33,7 +33,8 @@ public static class AppPaths
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var tmp = path + ".tmp";
-        using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write)) { f.Write(bytes); f.Flush(true); }
+        var how = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write }; if (!OperatingSystem.IsWindows() && path.StartsWith(Data, StringComparison.Ordinal)) { System.IO.File.Delete(tmp); how.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite; } // Pebbles' own files are for this user only
+        using (var f = new FileStream(tmp, how)) { f.Write(bytes); f.Flush(true); }
         if (System.IO.File.Exists(path))
         {
             if (backups)
