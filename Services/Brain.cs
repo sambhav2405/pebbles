@@ -82,7 +82,7 @@ CREATE TRIGGER IF NOT EXISTS msgs_ad AFTER DELETE ON msgs BEGIN INSERT INTO fts(
 
     public SqliteConnection Open() { var c = new SqliteConnection(_cs); c.Open(); Exec(c, "PRAGMA synchronous=NORMAL"); return c; }
 
-    /// <summary>Creates a safe SQLite backup copy in backups\ and keeps the last 3 automatic copies.</summary>
+    /// <summary>Creates a safe SQLite backup copy in backups\ and keeps the last 3 automatic copies. A copy that would be the same as the newest one is not kept twice.</summary>
     public string BackupDb()
     {
         var dir = AppPaths.File("backups");
@@ -94,10 +94,15 @@ CREATE TRIGGER IF NOT EXISTS msgs_ad AFTER DELETE ON msgs BEGIN INSERT INTO fts(
             dst.Open();
             src.BackupDatabase(dst);
         }
-        var old = new DirectoryInfo(dir).GetFiles("pebbles_*.db").OrderByDescending(f => f.CreationTimeUtc).Skip(3).ToList();
+        SqliteConnection.ClearAllPools(); // lets go of the new file
+        var before = new DirectoryInfo(dir).GetFiles("pebbles_*.db").Where(f => f.Name != Path.GetFileName(path)).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+        if (before != null && before.Length == new FileInfo(path).Length && Sum(before.FullName) == Sum(path)) { File.Delete(path); File.SetLastWriteTimeUtc(before.FullName, DateTime.UtcNow); path = before.FullName; }
+        var old = new DirectoryInfo(dir).GetFiles("pebbles_*.db").OrderByDescending(f => f.LastWriteTimeUtc).Skip(3).ToList();
         foreach (var f in old) try { f.Delete(); } catch { }
         return path;
     }
+
+    private static string Sum(string file) { using var f = File.OpenRead(file); return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(f)); }
 
     /// <summary>Restores the newest backup copy into pebbles.db after backing up the current file.</summary>
     public string RestoreLatestBackup()
@@ -330,13 +335,13 @@ CREATE TRIGGER IF NOT EXISTS msgs_ad AFTER DELETE ON msgs BEGIN INSERT INTO fts(
     /// <summary>Messages that may answer a question, from the word index and by meaning. Long messages count too, and every reader gets only the parts it may see.</summary>
     public List<Passage> Passages(string question, List<Term> terms, string project, string source, int limit = 240)
     {
-        var got = new Dictionary<string, Passage>(); if (terms.Count == 0) return new(); using var c = Open(); var chats = List("c.member=''", 1000000).Where(x => (project == "" || x.Project.Equals(project, StringComparison.OrdinalIgnoreCase)) && (source == "" || x.Source.Equals(source, StringComparison.OrdinalIgnoreCase))).ToDictionary(x => x.Id);
+        var got = new Dictionary<string, Passage>(); if (terms.Count == 0) return new(); using var c = Open(); var guests = project == "" ? new HashSet<string>() : Guests(c, project); var chats = List("c.member=''", 1000000).Where(x => (project == "" || x.Project.Equals(project, StringComparison.OrdinalIgnoreCase) || guests.Contains(x.Id)) && (source == "" || x.Source.Equals(source, StringComparison.OrdinalIgnoreCase))).ToDictionary(x => x.Id);
         if (chats.Count == 0) return new(); static string Q(string w) => w.Length > 3 ? $"\"{w}\"*" : $"\"{w}\""; string Or(Term t) => "(" + string.Join(" OR ", t.Forms.Select(Q)) + ")";
         var strong = terms.OrderByDescending(t => t.Weight).ToList(); var asks = new List<string> { string.Join(" AND ", terms.Select(Or)) };
         // the rarest words in pairs find the answer when the question holds a word the answer does not
         for (int i = 0; i < Math.Min(4, strong.Count); i++) for (int j = i + 1; j < Math.Min(5, strong.Count); j++) asks.Add(Or(strong[i]) + " AND " + Or(strong[j]));
         if (strong.Count > 0) asks.Add(Or(strong[0])); asks.Add(string.Join(" OR ", terms.Select(Or)));
-        bool narrow = project != "" || source != ""; string where = narrow ? " AND m.chat IN (SELECT id FROM chats WHERE ($p='' OR project=$p COLLATE NOCASE) AND ($s='' OR source=$s COLLATE NOCASE))" : "";
+        bool narrow = project != "" || source != ""; string where = narrow ? $" AND m.chat IN (SELECT id FROM chats WHERE ($p='' OR project=$p COLLATE NOCASE{(guests.Count == 0 ? "" : " OR id IN (" + string.Join(',', guests.Select(g => "'" + g.Replace("'", "''") + "'")) + ")")}) AND ($s='' OR source=$s COLLATE NOCASE))" : "";
         foreach (var ask in asks.Distinct())
         {
             using var q = Cmd(c, $"SELECT m.chat,m.role,m.ts,m.text,m.k FROM (SELECT rowid AS i,rank AS s FROM fts WHERE fts MATCH $q ORDER BY rank LIMIT {(Limited || narrow ? 4000 : 400)}) f JOIN msgs m ON m.id=f.i WHERE m.text<>$l{where}{MayMsg("m.id")} ORDER BY f.s LIMIT 60", ("$q", ask), ("$l", Sections.Locked), ("$p", project), ("$s", source));
@@ -347,6 +352,12 @@ CREATE TRIGGER IF NOT EXISTS msgs_ad AFTER DELETE ON msgs BEGIN INSERT INTO fts(
         // locked texts are not in the word index; only a reader who may open them gets here
         if (OpenPersonal) foreach (var id in Locked(chats.Keys.ToList())) foreach (var m in Messages(id)) if (m.Text != Sections.Locked && terms.Any(t => t.Forms.Any(f => m.Text.Contains(f, StringComparison.OrdinalIgnoreCase)))) got.TryAdd(id + m.Key, new(chats[id], m, 0));
         return got.Values.ToList();
+    }
+    /// <summary>Chats of other projects in which the user names this one.</summary>
+    private HashSet<string> Guests(SqliteConnection c, string project)
+    {
+        var w = Regex.Matches(project, @"[\p{L}\p{M}\p{N}]+").Select(m => m.Value).ToList(); var o = new HashSet<string>(); if (w.Count == 0 || string.Concat(w).Length < 4 || Topics.Is(project) || project == Unsorted) return o;
+        using var q = Cmd(c, "SELECT DISTINCT m.chat FROM fts f JOIN msgs m ON m.id=f.rowid WHERE fts MATCH $q AND m.role='user' LIMIT 300", ("$q", $"\"{string.Join(' ', w)}\" OR \"{string.Concat(w)}\"")); using var r = q.ExecuteReader(); while (r.Read()) o.Add(r.GetString(0)); return o;
     }
     /// <summary>Joined and single facts that hold words of a question, best first, each with its day. What is said about the things they build stands apart from what is said about the person.</summary>
     public List<string> FactsAbout(List<Term> terms, int limit)

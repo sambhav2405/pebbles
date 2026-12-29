@@ -56,14 +56,15 @@ public partial class MainWindow
                 mciSendString("set pebbles_mic time format ms bitspersample 16 channels 1 samplespersec 16000", null, 0, IntPtr.Zero);
                 mciSendString("record pebbles_mic", null, 0, IntPtr.Zero);
                 _micRecording = true;
-                AskMicBtn.Content = "Stop mic";
-                AskInfo.Text = "Listening... press Stop mic when finished.";
+                AskMicBtn.Content = "\uE71A"; AskMicBtn.ToolTip = "Stop"; // a square
+                AskInfo.Text = "Listening... press the square when finished.";
             }
             catch (Exception x) { Log.Write(x); Say("Could not start microphone."); }
             return;
         }
         _micRecording = false;
-        AskMicBtn.Content = "Transcribing"; AskMicBtn.IsEnabled = false;
+        AskMicBtn.Content = "\uE712"; // three dots
+         AskMicBtn.IsEnabled = false;
         var wav = _micWav; _micWav = "";
         try
         {
@@ -82,7 +83,7 @@ public partial class MainWindow
         finally
         {
             try { if (wav != "" && File.Exists(wav)) File.Delete(wav); } catch { }
-            AskMicBtn.Content = "Mic"; AskMicBtn.IsEnabled = true; LoadAsk();
+            AskMicBtn.Content = "\uE720"; AskMicBtn.ToolTip = "Speak your question"; AskMicBtn.IsEnabled = true; LoadAsk();
         }
     }
     private static string TranscribeAskWav(string wav)

@@ -184,7 +184,7 @@ public partial class MainWindow : Window
             else { LoadScanRoots(); AutoStart.IsChecked = StartsWithWindows(); IdleCleanupBox.IsChecked = _b.Settings().IdleCleanup; LookText.Text = ""; AutoStart.Visibility = TellNew.Visibility = TellNote.Visibility = LookBtn.Visibility = AppPaths.Packaged ? Visibility.Collapsed : Visibility.Visible; TellNew.IsChecked = _b.Settings().TellUpdates; GitHubUpdatesOptions.Visibility = AppPaths.Packaged ? Visibility.Collapsed : Visibility.Visible;
             AutoUpdate.IsChecked = Updates.CanInstall && _b.Settings().AutoInstallUpdates;
             AutoUpdate.IsEnabled = Updates.CanInstall;
-            if (!Updates.CanInstall) AutoUpdateNote.Text = "Automatic installation is available for the Windows setup edition. Portable users can download the new ZIP from GitHub.";
+            if (!Updates.CanInstall) AutoUpdateNote.Text = "Automatic installation is available for the Windows setup edition. Portable users can download the new ZIP from GitHub."; else if (Updates.AsksPassword) AutoUpdateNote.Text = "Linux asks for your password when a new version is installed.";
             VersionText.Text = $"Pebbles {Updates.Now.ToString(3)}"; }
         });
     }

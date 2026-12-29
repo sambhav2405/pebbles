@@ -26,10 +26,10 @@ internal static class FeatureStory
         var (rows, words, named) = Evidence.About(b, about, bucket, 40);
         // "what changed" asks for the story, it is not part of the feature's name
         if (words.Any(w => !Told.IsMatch(w.Forms[0]))) words = words.Where(w => !Told.IsMatch(w.Forms[0])).ToList();
-        if (bucket == "") bucket = named != "" ? named : rows.Take(12).GroupBy(r => r.Chat.Project).Where(g => g.Key != "" && g.Key != Brain.Unsorted).OrderByDescending(g => g.Sum(x => x.Score)).FirstOrDefault()?.Key ?? "";
+        if (bucket == "") bucket = named != "" ? named : rows.Take(12).GroupBy(r => r.Project).Where(g => g.Key != "" && g.Key != Brain.Unsorted).OrderByDescending(g => g.Sum(x => x.Score)).FirstOrDefault()?.Key ?? "";
         if (bucket != "" && !b.MayProject(bucket)) return $"Project '{bucket}' is locked for this app in Pebbles -> Who can read what.";
         place ??= bucket == "" ? null : CodeMap.ResolveProject(b, bucket); if (place != null && !b.MayProject(place.Name)) place = null;
-        if (bucket != "") rows = rows.Where(r => r.Chat.Project.Equals(bucket, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (bucket != "") rows = rows.Where(r => Portions.Same(r.Project, bucket)).ToList(); // a part of a chat can belong to another project than the chat
 
         // the notes an app makes when a chat gets too long repeat everything, so they say nothing about one feature
         rows = rows.Where(r => !r.Recap).ToList();

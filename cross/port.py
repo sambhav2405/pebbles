@@ -61,9 +61,9 @@ def xaml(name):
     return f"<!-- {NOTE.format(name + '.xaml')} -->\n" + t, h
 
 WORDS = [  # what is different on a Mac or Linux computer
-    ("Personal chats are encrypted for your Windows account, and key files such as .env are never shown.", "Personal chats are kept in a file that only your user account can open, not encrypted. Key files such as .env are never shown."),
+    ("Personal chats are encrypted for your Windows account, and key files such as .env are never shown.", "Personal chats are encrypted with a key that only your user account can open, and key files such as .env are never shown."),
     ("Unlock with your Windows PIN, face or fingerprint.", "Open them with your vault password."), ("asks for your Windows PIN", "asks for your vault password"),
-    ("Automatic installation is available for the Windows setup edition. Portable users can download the new ZIP from GitHub.", "Pebbles tells you about a new version. Download it from GitHub."),
+    ("Automatic installation is available for the Windows setup edition. Portable users can download the new ZIP from GitHub.", "This copy cannot replace itself. Download the new version from GitHub."),
     ("Start with Windows", "Start when I sign in"), ("the Recycle Bin", "the Trash"), ("this PC", "this computer"), ("This PC", "This computer"), ("their PC", "their computer"), ("your PC", "your computer"), ("friend's PC", "friend's computer"), ("the PC is idle", "the computer is idle"),
 ]
 SUBS = [

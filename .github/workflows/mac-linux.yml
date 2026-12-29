@@ -34,9 +34,10 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           git config --global user.name test && git config --global user.email test@example.com
-          sudo apt-get update -q && sudo apt-get install -yq xvfb libice6 libsm6 libfontconfig1 fonts-noto-core
+          sudo apt-get update -q && sudo apt-get install -yq xvfb libice6 libsm6 libfontconfig1 fonts-noto-core xdotool
           xvfb-run -a python tests/cross.py dist/pebbles/pebbles shots
           python tests/feature_story.py dist/pebbles/pebbles
+          xvfb-run -a python tests/cross_new.py dist/pebbles/pebbles
       - name: Test on macOS
         if: runner.os == 'macOS'
         run: |
@@ -53,7 +54,7 @@ jobs:
           mkdir -p deb/DEBIAN deb/opt deb/usr/bin deb/usr/share/applications deb/usr/share/icons/hicolor/128x128/apps
           cp -r dist/pebbles deb/opt/pebbles && ln -s /opt/pebbles/pebbles deb/usr/bin/pebbles && cp extension/icons/*128*.png deb/usr/share/icons/hicolor/128x128/apps/pebbles.png
           printf '[Desktop Entry]\nType=Application\nName=Pebbles\nComment=Find your AI chats again\nExec=/opt/pebbles/pebbles\nIcon=pebbles\nCategories=Utility;Development;\nTerminal=false\n' > deb/usr/share/applications/pebbles.desktop
-          printf 'Package: pebbles\nVersion: %s\nArchitecture: amd64\nMaintainer: Sambhav Jain <sambhav2405@users.noreply.github.com>\nDepends: libx11-6, libice6, libsm6, libfontconfig1\nRecommends: git\nHomepage: https://github.com/sambhav2405/pebbles\nDescription: Find your AI chats again\n Keeps the chats of your AI apps on this computer and lets AI apps look things up.\n' "$VERSION" > deb/DEBIAN/control
+          printf 'Package: pebbles\nVersion: %s\nArchitecture: amd64\nMaintainer: Sambhav Jain <sambhav2405@users.noreply.github.com>\nDepends: libx11-6, libice6, libsm6, libfontconfig1\nRecommends: git, adb, pkexec | policykit-1\nHomepage: https://github.com/sambhav2405/pebbles\nDescription: Find your AI chats again\n Keeps the chats of your AI apps on this computer and lets AI apps look things up.\n' "$VERSION" > deb/DEBIAN/control
           dpkg-deb --root-owner-group --build deb Pebbles-Linux.deb
           sudo apt-get install -yq ./Pebbles-Linux.deb && python tests/cross.py /usr/bin/pebbles || xvfb-run -a python tests/cross.py /usr/bin/pebbles
       - name: Package for macOS
@@ -66,7 +67,8 @@ jobs:
           P
           codesign --force --deep -s - image/Pebbles.app && codesign --verify --deep image/Pebbles.app
           python tests/cross.py image/Pebbles.app/Contents/MacOS/pebbles
-          ln -s /Applications image/Applications && hdiutil create -volname Pebbles -srcfolder image -ov -format UDZO Pebbles-${{ matrix.name }}.dmg
+          python tests/cross_new.py image/Pebbles.app
+          ln -s /Applications image/Applications; for i in 1 2 3 4 5; do hdiutil create -volname Pebbles -srcfolder image -ov -format UDZO Pebbles-${{ matrix.name }}.dmg && break; sleep 8; done; test -f Pebbles-${{ matrix.name }}.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: pebbles-${{ matrix.name }}

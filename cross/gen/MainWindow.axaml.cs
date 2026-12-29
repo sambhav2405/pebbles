@@ -176,7 +176,7 @@ public partial class MainWindow : AppWindow
             else { LoadScanRoots(); AutoStart.IsChecked = StartsWithWindows(); IdleCleanupBox.IsChecked = _b.Settings().IdleCleanup; LookText.Text = ""; AutoStart.IsVisible = TellNew.IsVisible = TellNote.IsVisible = LookBtn.IsVisible = AppPaths.Packaged ? false : true; TellNew.IsChecked = _b.Settings().TellUpdates; GitHubUpdatesOptions.IsVisible = AppPaths.Packaged ? false : true;
             AutoUpdate.IsChecked = Updates.CanInstall && _b.Settings().AutoInstallUpdates;
             AutoUpdate.IsEnabled = Updates.CanInstall;
-            if (!Updates.CanInstall) AutoUpdateNote.Text = "Pebbles tells you about a new version. Download it from GitHub.";
+            if (!Updates.CanInstall) AutoUpdateNote.Text = "This copy cannot replace itself. Download the new version from GitHub."; else if (Updates.AsksPassword) AutoUpdateNote.Text = "Linux asks for your password when a new version is installed.";
             VersionText.Text = $"Pebbles {Updates.Now.ToString(3)}"; }
         });
     }

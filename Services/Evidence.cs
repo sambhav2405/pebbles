@@ -36,7 +36,7 @@ internal static class Evidence
         return partial ?? key;
     }
 
-    private record Found(Brain.Passage P, string Text, double Score);
+    private record Found(Brain.Passage P, string Text, double Score, string Part = "");
     private const int Wide = 900, Step = 450;
 
     // whole words by their beginning, so "port" is not found in "report"
@@ -50,20 +50,23 @@ internal static class Evidence
     private static List<Found> Best(Brain b, string query, string project, string source, int take = 14) => Best(b, query, project, source, take, out _, out _);
     /// <summary>The same for the history of a feature: more passages, with their place in the chat, the words that were looked for and the project that was named.</summary>
     internal static readonly Regex Recap = new(@"^\s*(?:<summary>|\[Session summary\]|This session is being continued)|Primary Request and Intent|^#+ *(?:\d+\. *)?Pending Tasks", RegexOptions.Multiline | RegexOptions.CultureInvariant);
-    internal static (List<(Models.Chat Chat, int No, DateTime Ts, bool User, string Text, double Score, bool Recap)> Rows, List<Brain.Term> Words, string Project) About(Brain b, string query, string project, int take)
+    internal static (List<(Models.Chat Chat, int No, DateTime Ts, bool User, string Text, double Score, bool Recap, string Project)> Rows, List<Brain.Term> Words, string Project) About(Brain b, string query, string project, int take)
     {
         var l = Best(b, query, project, "", take, out var terms, out var home); var places = l.Select(x => x.P.Chat.Id).Distinct().ToDictionary(x => x, x => b.Messages(x).Select((m, i) => (m.Key, i)).GroupBy(m => m.Key).ToDictionary(g => g.Key, g => g.First().i + 1));
         var recaps = places.Keys.SelectMany(id => b.Messages(id)).Where(m => Recap.IsMatch(m.Text)).Select(m => m.Key.Split("#c")[0]).ToHashSet();
-        return (l.Where(x => !x.P.M.Key.StartsWith("files/")).Select(x => (x.P.Chat, places[x.P.Chat.Id].GetValueOrDefault(x.P.M.Key), x.P.M.Ts.Year > 2000 ? x.P.M.Ts : x.P.Chat.Updated, x.P.M.Role == "user", x.Text, x.Score, Recap.IsMatch(x.P.M.Text) || x.P.M.Key.IndexOf("#c") is > 0 and var cut && recaps.Contains(x.P.M.Key[..cut]))).ToList(), terms.Where(t => !Shape.Contains(t.Forms[0])).ToList(), home);
+        return (l.Where(x => !x.P.M.Key.StartsWith("files/")).Select(x => (x.P.Chat, places[x.P.Chat.Id].GetValueOrDefault(x.P.M.Key), x.P.M.Ts.Year > 2000 ? x.P.M.Ts : x.P.Chat.Updated, x.P.M.Role == "user", x.Text, x.Score, Recap.IsMatch(x.P.M.Text) || x.P.M.Key.IndexOf("#c") is > 0 and var cut && recaps.Contains(x.P.M.Key[..cut]), x.Part != "" ? x.Part : x.P.Chat.Project)).ToList(), terms.Where(t => !Shape.Contains(t.Forms[0])).ToList(), home);
     }
     private static List<Found> Best(Brain b, string query, string project, string source, int take, out List<Brain.Term> sought, out string named)
     {
         // a project named in the question says where to look, not what to look for
         var low0 = Words.Clean(query); var home = project != "" ? project : b.Projects().Select(p => p.Name).Where(n => n.Length > 3 && n != Brain.Unsorted && Regex.IsMatch(low0, @"(?<![\p{L}\p{N}])" + Regex.Escape(Words.Clean(n)).Replace(@"\ ", @"[\s_-]*").Replace("-", @"[\s_-]*") + @"(?![\p{L}\p{N}])")).OrderByDescending(n => n.Length).FirstOrDefault() ?? "";
         var terms = TermsOf(b, low0, home, out var rare); sought = terms; named = home;
-        var all = b.Passages(query, terms, project, source); if (all.Count == 0) return new(); double sum = terms.Sum(t => t.Weight);
+        // a chat about two apps: only the part about the one that is asked for, and also its part of another project's chat
+        var names = Portions.Names(b); var parts = new Dictionary<string, Dictionary<string, string>>(); var asked = project != "" ? new List<string> { project } : Portions.In(query, names); var only = asked.Count == 1 ? asked[0] : "";
+        string Part(Brain.Passage p) { if (!parts.TryGetValue(p.Chat.Id, out var m)) parts[p.Chat.Id] = m = Portions.Of(b, p.Chat, names); return m.GetValueOrDefault(p.M.Key.Split("#c")[0]) ?? m.GetValueOrDefault(p.M.Key, ""); }
+        var all = b.Passages(query, terms, project, source).Where(p => { var part = Part(p); return b.MayProject(part) && (only == "" || Portions.Fits(part, p.Chat.Project, only, project != "" || parts[p.Chat.Id].Count > 0)); }).ToList(); if (all.Count == 0) return new(); double sum = terms.Sum(t => t.Weight);
         // names such as useCart.ts or /api/login say exactly what is meant
-        var names = Regex.Matches(query, @"[\w@-]*(?:[./\\_-][\w@-]+)+|\b[a-z]+[A-Z]\w+").Select(m => m.Value).Where(x => x.Length > 3).Distinct().ToList();
+        var exact = Regex.Matches(query, @"[\w@-]*(?:[./\\_-][\w@-]+)+|\b[a-z]+[A-Z]\w+").Select(m => m.Value).Where(x => x.Length > 3).Distinct().ToList();
         double Hit(string low, bool[]? into = null)
         {
             double s = 0; for (int i = 0; i < terms.Count; i++) { double most = 0; for (int f = 0; f < terms[i].Forms.Count; f++) if (Has(low, terms[i].Forms[f])) { double v = Math.Min(terms[i].Weight, rare.GetValueOrDefault(terms[i].Forms[f], 9)) * (f == 0 ? 1 : 0.75); if (v > most) most = v; if (into != null && v > terms[i].Weight * 0.4) into[i] = true; } s += most; }
@@ -80,8 +83,8 @@ internal static class Evidence
             {
                 int from = at; if (from > 0) { int nl = t.LastIndexOfAny(new[] { '\n', ' ' }, from, Math.Min(from, 60)); if (nl > 0) from = nl + 1; }
                 var part = t.Substring(from, Math.Min(Wide, t.Length - from)); double h = Hit(Words.Clean(part));
-                double s = Math.Pow(h, 1.4) + 0.35 * about[p.Chat.Id] + 0.45 * p.Near + 0.12 * Math.Min(2, names.Count(n => part.Contains(n, StringComparison.OrdinalIgnoreCase))) + (p.M.Role != "user" ? 0.04 : p.M.Text.Length < 90 ? -0.15 : 0) + (why && Because.IsMatch(part) ? 0.15 : 0) - (list && !files ? 0.4 : 0) + (home != "" && p.Chat.Project.Equals(home, StringComparison.OrdinalIgnoreCase) ? 0.2 : 0) + (latest ? 0.12 * (p.M.Ts - first).TotalDays / span : 0);
-                if (h > 0 || p.Near > 0) l.Add(new(p, part, s)); if (from + Wide >= t.Length) break;
+                double s = Math.Pow(h, 1.4) + 0.35 * about[p.Chat.Id] + 0.45 * p.Near + 0.12 * Math.Min(2, exact.Count(n => part.Contains(n, StringComparison.OrdinalIgnoreCase))) + (p.M.Role != "user" ? 0.04 : p.M.Text.Length < 90 ? -0.15 : 0) + (why && Because.IsMatch(part) ? 0.15 : 0) - (list && !files ? 0.4 : 0) + (home != "" && Portions.Same(Part(p) is { Length: > 0 } of ? of : p.Chat.Project, home) ? 0.2 : 0) + (latest ? 0.12 * (p.M.Ts - first).TotalDays / span : 0);
+                if (h > 0 || p.Near > 0) l.Add(new(p, part, s, Part(p))); if (from + Wide >= t.Length) break;
             }
         }
         // the best passage first; then what adds words of the question that were not covered yet, so a question about two things gets both
@@ -165,7 +168,7 @@ internal static class Evidence
         {
             if (seen.Count >= 9) break; if (r.Score < first * 0.25) continue; var ch = r.P.Chat;
             if (!places.TryGetValue(ch.Id, out var at)) { at = new(); int n = 0; foreach (var m in b.Messages(ch.Id)) at[m.Key] = ++n; places[ch.Id] = at; }
-            var label = $"[{ch.Id}{(at.TryGetValue(r.P.M.Key, out var no) ? " #" + no : "")}] {Brain.First(Redact($"{ch.Source} · {ch.Project}", showContacts), 70)} · {(r.P.M.Ts.Year > 2000 ? r.P.M.Ts : ch.Updated):yyyy-MM-dd} · {(r.P.M.Role == "user" ? "user" : "AI")}: ";
+            var label = $"[{ch.Id}{(at.TryGetValue(r.P.M.Key, out var no) ? " #" + no : "")}] {Brain.First(Redact($"{ch.Source} · {(r.Part != "" ? r.Part : ch.Project)}", showContacts), 70)} · {(r.P.M.Ts.Year > 2000 ? r.P.M.Ts : ch.Updated):yyyy-MM-dd} · {(r.P.M.Role == "user" ? "user" : "AI")}: ";
             int remaining = budget - output.Length - label.Length - 4; if (remaining < 50) break;
             var text = Redact(r.Text, showContacts).Trim(); if (!seen.Add(Regex.Replace(text.Length > 160 ? text[..160] : text, @"\W+", ""))) continue;
             output.AppendLine(label + Brain.First(text, remaining));

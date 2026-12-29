@@ -1,5 +1,5 @@
 """Whose PC may get the chats of a phone? Real taps on an EMULATOR, never on a phone in use.   python tests/phone_ui.py <adb> <apk>"""
-import hashlib, re, subprocess, sys, tempfile, time
+import hashlib, html, re, subprocess, sys, tempfile, time
 from pathlib import Path
 A, APK = sys.argv[1:3]; PKG = 'app.pebbles.usbinbox'; D = f'/sdcard/Android/data/{PKG}/files'; ok = bad = 0
 def adb(*a): return subprocess.run([A, *a], capture_output=True, timeout=90).stdout.decode('utf-8', 'replace')
@@ -13,7 +13,7 @@ def see():
         if '<node' in r: break
         time.sleep(1)
     g = lambda n, k: (re.search(rf' {k}="([^"]*)"', n) or [0, ''])[1]
-    return [(g(n, 'text'), [int(v) for v in re.findall(r'\d+', g(n, 'bounds'))]) for n in re.findall(r'<node[^>]*>', r)]
+    return [(html.unescape(g(n, 'text')), [int(v) for v in re.findall(r'\d+', g(n, 'bounds'))]) for n in re.findall(r'<node[^>]*>', r)]
 def text(): return ' | '.join(t for t, _ in see() if t)
 def wait(t, s=20):
     end = time.time() + s
@@ -38,4 +38,12 @@ with tempfile.TemporaryDirectory() as t:
     offer(other); tap('Confirm PC'); x = wait('different PC'); check('a different PC is named as one, with its own code', c2 in x and c1 not in x, x or text()); tap('Pair'); time.sleep(1); sh('input keyevent 4'); time.sleep(1); sh('input keyevent 4'); sh(f'am start -n {PKG}/.Inbox'); time.sleep(2)
     check('without the screen lock it gets nothing', 'pending_receiver.der' in files(), files()); tap('Confirm PC'); tap('Do not pair'); check('it can be refused', 'pending_receiver.der' not in files(), files()); tap('PC paired'); check('my own PC is still the one', c1 in wait('Code of your PC'), text())
     tap('Remove this PC'); check('my PC can be removed', wait('Pair PC'), text())
+    if len(sys.argv) > 3: # the real Pebbles for Linux takes a chat from the phone
+        import os; E = str(Path(sys.argv[3]).resolve()); env = dict(os.environ, PEBBLES_HOME=t + '/h', PEBBLES_DATA=t + '/d', PEBBLES_TEST_EMULATOR='1'); Path(t, 'h').mkdir(); sh(f'rm -f {D}/*.pbu') # what waited for the removed PC is locked for that one
+        def peb(*a): r = subprocess.run([E, *a], env=env, capture_output=True, timeout=120); return (r.stdout + r.stderr).decode('utf-8', 'replace')
+        o = peb('--usb-pair-phone', A); check('Pebbles on Linux finds the phone', 'Confirm' in o, o); sh(f'am force-stop {PKG}'); sh(f'am start -n {PKG}/.Inbox'); time.sleep(3); tap('Confirm PC'); tap('Pair'); wait('Pair this PC'); sh('input text 1234'); sh('input keyevent 66'); check('and is paired with it', wait('PC paired'), text())
+        sh('input keyevent 3'); sh(f"am start -n {PKG}/.Inbox -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'saffron-lantern-chat-about-the-shop-login'"); time.sleep(4); print('   ', text()[:500], files())
+        for b in ('Encrypt & Queue',):
+            if any(x.lower() == b.lower() for x, _ in see()): tap(b); break
+        o = peb('--usb-import'); check('a shared chat arrives on Linux', re.search(r'[1-9]\d* new', o), (o, files(), text()[:600])); o = peb('--test-phone-show'); check('and can be read there', 'saffron-lantern' in o, o); o = peb('--usb-import'); check('it does not come twice', ' 0 new' in o, o)
 print(f'{ok} passed, {bad} failed'); sys.exit(bad > 0)

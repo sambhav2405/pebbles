@@ -48,7 +48,7 @@ internal static class UsbInbox
     {
         var info=new ProcessStartInfo(adb){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
         foreach(var key in new[]{"ANDROID_SERIAL","ADB_SERVER_SOCKET","ANDROID_ADB_SERVER_ADDRESS","ANDROID_ADB_SERVER_PORT"})info.Environment.Remove(key);
-        info.ArgumentList.Add("-d");
+        info.ArgumentList.Add(AppPaths.IsTest && Environment.GetEnvironmentVariable("PEBBLES_TEST_EMULATOR") == "1" ? "-e" : "-d");
         foreach(var arg in args) info.ArgumentList.Add(arg);
         using var p=Process.Start(info)!;
         var output=p.StandardOutput.ReadToEndAsync();

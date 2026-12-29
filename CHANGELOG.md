@@ -1,5 +1,13 @@
 # What is new
 
+## 2.40.0, 29 December 2026
+- **One chat about two apps:** Pebbles now knows which part belongs to which app. An AI that asks about one gets only that part, also when the chat belongs to the other project. Name the app when you switch, so it can tell.
+- **Mac and Linux catch up with Windows:** a keyboard shortcut that works in every program, setting up a live team server, installing updates by itself, and chats from an Android phone (tested on Linux).
+- **Personal chats are encrypted on Mac and Linux too.** Before, only file permissions protected them there.
+- Opening Pebbles a second time on Mac and Linux brings the open window to the front.
+- Backups: a copy that would be the same as the last one is not kept twice, and never more than three are kept.
+- Ask: the microphone button is a symbol now.
+
 ## 2.39.0, 29 December 2026
 - **Your phone on somebody else's PC:** their Pebbles still cannot read your chats, and now it is also hard to pair by mistake. Pairing needs the phone's screen lock, and phone and PC show the same eight digits to compare.
 - The phone app warns when a different PC wants your chats, and **Remove this PC** stops collecting.

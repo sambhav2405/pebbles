@@ -56,7 +56,7 @@ Download the file for your computer from the [front page](../README.md#install).
 
 ## Android phone
 
-*Windows only.* Install [Pebbles-Android.apk](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk), connect the USB cable and press **Pair phone** under Settings, Website chats. The app has no permission to use the internet. [All steps](phone.md)
+Install [Pebbles-Android.apk](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk), connect the USB cable and press **Pair phone** under Settings, Website chats. The app has no permission to use the internet. [All steps](phone.md)
 
 **Your phone on somebody else's PC:** their Pebbles cannot read your chats. They are locked for the one PC you paired. Pairing another PC needs your phone's screen lock, and both screens show the same eight digits. [More](phone.md#what-happens-if-i-plug-my-phone-into-somebody-elses-pc)
 
@@ -64,7 +64,7 @@ Android does not let one app read the closed chats of another. So Pebbles can ta
 
 ## Code map
 
-*Windows only.* Projects, choose a project, **Code map**. Nothing leaves the PC and the code is not run.
+Projects, choose a project, **Code map**. Nothing leaves the PC and the code is not run.
 
 - **Map:** every function is a dot. Point at one to see who calls it (blue) and what it calls (orange).
 - **Flow:** one function in the middle, its callers left, what it calls right.
@@ -85,7 +85,7 @@ More: [privacy policy](../PRIVACY.md) and [security](../SECURITY.md).
 
 ## Team
 
-*Windows only.* Share the chats of one project with others through a private GitHub repository. Everything is encrypted with a team code first. Open **Team**, choose the project, invite your friend and send them the team code yourself. [Step by step](<../START HERE.md>)
+Share the chats of one project with others through a private GitHub repository. Everything is encrypted with a team code first. Open **Team**, choose the project, invite your friend and send them the team code yourself. [Step by step](<../START HERE.md>)
 
 ## When something does not work
 
@@ -97,6 +97,6 @@ More: [privacy policy](../PRIVACY.md) and [security](../SECURITY.md).
 | It should start fresh | Settings, This app, **Restore a backup**. |
 | Something else | Settings, This app, **Report a problem**. Do not write private things there. |
 
-**New versions:** Pebbles looks once a day. Press **Update** when it tells you, or turn on **Install updates by itself**. On Mac and Linux, download the new file.
+**New versions:** Pebbles looks once a day. Press **Update** when it tells you, or turn on **Install updates by itself**. The Linux package asks for your password.
 
 **Remove it:** uninstall the app, then delete its data folder: `%LOCALAPPDATA%\Pebbles` on Windows, `~/Library/Application Support/Pebbles` on a Mac, `~/.local/share/Pebbles` on Linux.

@@ -79,8 +79,16 @@ namespace Pebbles
         private ColumnDefinition ProjectCol => Browse.ColumnDefinitions[0]; private ColumnDefinition ReaderCol => Browse.ColumnDefinitions[2]; private RowDefinition PickLow => PickRows.RowDefinitions[1];
         private static Process? _awake;
         private static void Awake(bool on) { try { if (_awake is { HasExited: false }) _awake.Kill(); _awake?.Dispose(); _awake = on && OperatingSystem.IsMacOS() ? Process.Start(new ProcessStartInfo("caffeinate", $"-i -w {Environment.ProcessId}") { UseShellExecute = false }) : null; } catch (Exception e) { Log.Write(e); } }
-        private bool SetKey() => true;
-        private void StartKey() { AskMicBtn.IsVisible = KeyRowBox.IsVisible = CloudTitle.IsVisible = CloudInfo.IsVisible = ((Control)CloudBtn.Parent!).IsVisible = false; } // speech to text and a shortcut for every program exist only on Windows, and so does making the live server
+        private bool SetKey() => Shortcut.Set(_b.Settings().RefineKey); internal static int KeyHits;
+        private void StartKey()
+        {
+            AskMicBtn.IsVisible = false; // speech to text comes from Windows
+            void Read() { KeyHits++; if (!AppPaths.IsTest && _refining == null) _ = RefineNow(true); } Shortcut.Start(Read); File.Delete(Shortcut.Word);
+            var look = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; look.Tick += (_, _) => // a second start of Pebbles says here what it was started for
+            {
+                try { if (!File.Exists(Shortcut.Word)) return; var w = File.ReadAllText(Shortcut.Word); File.Delete(Shortcut.Word); if (w == "read") Read(); else { if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Show(); Activate(); } } catch (IOException) { }
+            }; look.Start(); Closed += (_, _) => look.Stop(); if (!SetKey()) Log.Write(new IOException("The shortcut could not be set."));
+        }
 
         /// <summary>For the tests and the guide: every page as a picture, with made-up chats.</summary>
         public async Task Pictures(string dir, Action done)
@@ -89,6 +97,10 @@ namespace Pebbles
             try
             {
                 for (int i = 0; i < 100 && ChatList.ItemCount == 0; i++) await Task.Delay(200);
+                if (Environment.GetEnvironmentVariable("PEBBLES_KEY") == "1") // the test presses the shortcut and starts Pebbles a second time
+                {
+                    File.WriteAllText(Path.Combine(dir, "key-ready.txt"), SetKey() ? "set" : "not set"); for (int i = 0; i < 100 && !File.Exists(Path.Combine(dir, "key-done.txt")); i++) { File.WriteAllText(Path.Combine(dir, "key-hits.txt"), KeyHits.ToString()); await Task.Delay(200); } return;
+                }
                 NavHome.IsChecked = true; ChatList.SelectedIndex = 0; await Snap("cross-chats", 1500); NavProjects.IsChecked = true; await Snap("cross-projects", 1200); NavMap.IsChecked = true; await Snap("cross-map", 1500);
                 NavAbout.IsChecked = true; await Snap("cross-about", 1200); NavTeam.IsChecked = true; await Snap("cross-team"); NavVault.IsChecked = true; await Snap("cross-vault"); NavGuide.IsChecked = true; await Snap("cross-guide"); NavSettings.IsChecked = true;
                 foreach (var (n, t) in new[] { ("apps", TabApps), ("privacy", NavPrivacy), ("browser", TabBrowser), ("local", TabLocal), ("accounts", NavAccounts), ("this", TabThis) }) { t.IsChecked = true; await Snap("cross-settings-" + n, 900); }

@@ -17,7 +17,7 @@ public static class Program
         if (args.Length > 0 && args[0].StartsWith("--") && args[0] != "--background") return Command(args);
         using var one = new Mutex(true, @"Local\PebblesWindow-" + AppPaths.Hash(AppPaths.Data.ToLowerInvariant()), out bool first);
 #if CROSS // named signals exist only on Windows
-        if (!first) return 0;
+        if (!first) { File.WriteAllText(Cross.Shortcut.Word, "show"); return 0; }
 #else
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PebblesShow-" + AppPaths.Hash(AppPaths.Data.ToLowerInvariant()));
         if (!first) { show.Set(); return 0; }
@@ -121,10 +121,13 @@ public static class Program
                     }));
                     return 0;
                 case "--update-get" when AppPaths.IsTest: try { o.WriteLine(Updates.Get(a[1], _ => { }).GetAwaiter().GetResult()); } catch (UpdateProblem x) { o.WriteLine("no: " + x.Message); } return 0;
+                case "--update-run" when AppPaths.IsTest: Updates.Run(a[1]); return 0;
+                case "--backup" when AppPaths.IsTest: o.WriteLine(Path.GetFileName(b.BackupDb())); return 0;
                 case "--newer" when AppPaths.IsTest: o.WriteLine(Updates.Newer().GetAwaiter().GetResult() ?? "none"); return 0;
                 case "--get-llm" when AppPaths.IsTest: Services.LocalAi.Download(Services.LocalAi.Models.FirstOrDefault(m => m.Id == a[1]), _ => { }, default, a[1] == "nvidia").GetAwaiter().GetResult(); o.WriteLine("ready"); return 0;
                 case "--test-live" when AppPaths.IsTest: using (new Live(() => { var lr = new Importer(b).Run(); if (lr?.NewMessages > 0) o.WriteLine($"new {lr.NewMessages}"); })) { o.WriteLine("watching"); Thread.Sleep(int.Parse(a[1]) * 1000); } return 0;
 #if CROSS
+                case "--read-now": File.WriteAllText(Cross.Shortcut.Word, "read"); return 0; // for the shortcut list of a Linux desktop
                 case "--test-vault" when AppPaths.IsTest:
                     { o.WriteLine($"open {VaultPassword.Use(a[1])}"); var v = new VaultService(); if (a.Length > 2 && VaultPassword.Now != null) v.Add(a[2], a[3]); o.WriteLine("keys " + string.Join(",", v.All().Select(s => s.Label))); VaultPassword.Forget(); o.WriteLine("locked " + v.All().Count); return 0; }
 #endif

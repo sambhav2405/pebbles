@@ -114,7 +114,6 @@ CREATE TABLE IF NOT EXISTS reads(id INTEGER PRIMARY KEY, at TEXT, app TEXT, tool
     /// <summary>Re-evaluates AI 'personal' classifications that clearly match deterministic technical rules (with zero Life/Body personal signals) and unseals them safely.</summary>
     public static int UnsealFalsePositives(SqliteConnection c)
     {
-        if (!OperatingSystem.IsWindows()) return 0;
         var fixes = new List<(long Id, string Chat, string Text, string RulePart)>();
         using (var q = Brain.Cmd(c, "SELECT m.id,m.chat,s2.b,EXISTS(SELECT 1 FROM repos r WHERE r.chat=m.chat) FROM msgs m JOIN sec s ON s.m=m.id JOIN sealed s2 ON s2.k=m.k WHERE s.by='ai' AND s.s='personal' AND m.role<>'ai'"))
         using (var r = q.ExecuteReader())
@@ -159,7 +158,7 @@ CREATE TABLE IF NOT EXISTS reads(id INTEGER PRIMARY KEY, at TEXT, app TEXT, tool
         return restored;
     }
 
-    /// <summary>The lock on personal texts: encrypted for this Windows user, like the key vault.</summary>
+    /// <summary>The lock on personal texts: encrypted for this user of the computer.</summary>
     private static readonly byte[] Salt = Encoding.UTF8.GetBytes("pebbles personal 1"); private static byte[]? _key; private static readonly object L = new();
     private static byte[] Key()
     {
@@ -183,7 +182,7 @@ CREATE TABLE IF NOT EXISTS reads(id INTEGER PRIMARY KEY, at TEXT, app TEXT, tool
 
     private static void Seal(SqliteConnection c)
     {
-        if (!OperatingSystem.IsWindows()) return; Brain.Exec(c, "PRAGMA secure_delete=ON"); int n = 0;
+        Brain.Exec(c, "PRAGMA secure_delete=ON"); int n = 0;
         var rows = new List<(long Id, string Chat, string Role, string Ts, string Text, string K)>();
         using (var q = Brain.Cmd(c, "SELECT m.id,m.chat,m.role,m.ts,m.text,m.k FROM msgs m JOIN sec s ON s.m=m.id WHERE s.s='personal' AND m.text<>$l", ("$l", Locked))) using (var r = q.ExecuteReader()) while (r.Read()) rows.Add((r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5)));
         foreach (var part in rows.Chunk(200))

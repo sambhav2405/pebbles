@@ -77,6 +77,10 @@ print(f'{c} {m}')
     if ($LASTEXITCODE -ne 0) { Write-Error "Database backup/quick_check failed."; exit 5 }
     $parts = $pyOut.Trim().Split(' ')
     $beforeChats = [int]$parts[0]; $beforeMsgs = [int]$parts[1]
+    # one full copy is enough when nothing changed, and never more than the 3 newest
+    $copies = @(Get-ChildItem $bkDir -Filter "pebbles_*.db" | Sort-Object Name -Descending)
+    if ($copies.Count -gt 1 -and $copies[0].Length -eq $copies[1].Length -and (Get-FileHash $copies[0].FullName).Hash -eq (Get-FileHash $copies[1].FullName).Hash) { Remove-Item $copies[1].FullName -Force }
+    Get-ChildItem $bkDir -Filter "pebbles_*.db" | Sort-Object Name -Descending | Select-Object -Skip 3 | ForEach-Object { Remove-Item $_.FullName, ($_.FullName + "-wal"), ($_.FullName + "-shm") -Force -ErrorAction SilentlyContinue }
 }
 
 # 5. Stop only Pebbles, copy old app as rollback, install new files
