@@ -15,5 +15,5 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
     run('--test-access', 'closed', 'study'); t = call('closed', 'find_evidence', query='one-time code', scope='all'); check('an app without the technical part gets nothing', 'Sessions live in Redis' not in t, t)
     k = W / 'data/user.key'; check('the key file is only for this user', k.exists() and (os.name == 'nt' or stat.S_IMODE(k.stat().st_mode) == 0o600)); check('permissions are not readable as text', b'closed' not in (W / 'data/access.dat').read_bytes())
     r = run('--connect', 'Claude Code'); j = json.loads((W / 'home/.claude.json').read_text('utf-8')); check('Claude Code is connected to this program', 'pebbles' in j['mcpServers']['pebbles-ai-brain']['command'].lower(), j)
-    r = run(); p = sorted(x.name for x in shots.glob('cross-*.png')); check('the window opens and shows its pages', len(p) == 4 and min((shots / x).stat().st_size for x in p) > 8000, (p, r.returncode, r.stderr[-700:]))
+    r = run(); p = sorted(x.name for x in shots.glob('cross-*.png')); check('the window opens and shows its pages', len(p) == 6 and min((shots / x).stat().st_size for x in p) > 8000, (p, r.returncode, r.stderr[-700:]))
 print(f'{ok} passed, {bad} failed'); sys.exit(bad > 0)

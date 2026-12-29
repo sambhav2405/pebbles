@@ -59,7 +59,7 @@ All pictures show made-up chats.
 The warnings appear because the files are not signed with a paid certificate. You can compare them with [SHA256SUMS.txt](https://github.com/sambhav2405/pebbles/releases/latest/download/SHA256SUMS.txt).
 
 > [!NOTE]
-> **Windows has everything.** The Mac and Linux versions are new. They have chats, search, projects and the connection to AI apps. Ask, vault, team, map and phone need Windows for now.
+> **Windows has everything.** The Mac and Linux versions are new. They look the same and have Ask, chats, search, projects and the connection to AI apps. Written answers by a local model, vault, team, map and phone need Windows for now.
 
 ## Get the most out of it
 

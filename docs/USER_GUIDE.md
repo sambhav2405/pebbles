@@ -18,7 +18,7 @@ Download the file for your computer from the [front page](../README.md#install).
 
 ## Let your AI use it
 
-1. Open **Settings, AI apps** (on Mac and Linux: **Setup**) and press **Connect**.
+1. Open **Settings, AI apps** and press **Connect**.
 2. Restart that AI app once.
 3. Talk as usual. Some sentences that work well:
 
@@ -38,7 +38,7 @@ Download the file for your computer from the [front page](../README.md#install).
 
 - **Chats:** type words in English, Hindi or Hinglish. Spelling mistakes are fine. You can also type a whole question.
 - **Search by meaning:** Settings, Local AI. A free model of 123 MB finds chats even when you use other words.
-- **Ask** *(Windows)*: choose a free model once. It writes an answer on your PC and shows the chats it used. It can be wrong, so check the source.
+- **Ask:** shows the parts of your chats that fit. On Windows you can also choose a free model once, which writes the answer on your PC and shows the chats it used. It can be wrong, so check the source.
 - **Projects:** chats are sorted by the folder they were written in. **Copy brief for another AI** copies the state of a project.
 - **Map** *(Windows)*: all projects and chats as a picture.
 
