@@ -27,7 +27,7 @@ The makers of Pebbles run no server for it. It has no account, no ads and no usa
 - Ask answers with a model on this PC. Your question and the chats it reads stay here. Personal chats are used only after you turn that on with your Windows PIN.
 - LinkedIn data is only read from the file you open.
 
-**On macOS and Linux** the copy is in `~/Library/Application Support/Pebbles` or `~/.local/share/Pebbles`. The key for locked parts is a file there that only your user account may read, which is weaker than the lock of Windows. Personal chats cannot be opened for AI apps there.
+**On macOS and Linux** the copy is in `~/Library/Application Support/Pebbles` or `~/.local/share/Pebbles`. The key for locked parts is a file there that only your user account may read, which is weaker than the lock of Windows. Personal chats are not encrypted there, and cannot be opened for AI apps. The vault is encrypted with a password only you know. If you forget it, nobody can open the vault.
 
 **Android:** the app has no permission to use the internet. It sends encrypted chats to your own PC over the USB cable only.
 

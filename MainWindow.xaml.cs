@@ -24,7 +24,8 @@ public class KeyRow : INotifyPropertyChanged
     public bool Sure { get => _sure; set { _sure = value; All(); } }
     public bool Selected { get => _selected; set { _selected = value; All(); } }
     public string[] Services => VaultService.ServicesList;
-    public string Service { get => string.IsNullOrEmpty(S.Service) ? "Other" : S.Service; set { S.Service = value; All(); } }
+    public string Service { get => string.IsNullOrEmpty(S.Service) ? "Other" : S.Service; set { if (value is null || value == Service) return; S.Service = value; Moved = true; All(); } }
+    public bool Moved;
     public string Label => S.Label;
     public string Info => $"{Service} · {(S.Places.Count > 1 ? $"{S.Places.Count} places" : S.Source)}, {S.AddedAt:d MMM yyyy}";
     public string Shown => S.IsFile ? $"[File: {S.FileName} — private key hidden]" : Show ? S.Value : S.Value.Length > 14 ? S.Value[..4] + "••••••••" + S.Value[^3..] : "••••••••";
@@ -53,7 +54,7 @@ public partial class MainWindow : Window
 {
     private readonly Brain _b; private readonly DispatcherTimer _type, _scan, _lock, _toast, _usbDebounce; private Chat? _open; private string _project = ""; private bool _busy, _loading, _shutting, _usbBusy; private DateTime _lastCodeScan = DateTime.MinValue, _lastBgScan = DateTime.MinValue;
     private List<KeyRow> _keys = new();
-    [DllImport("kernel32.dll")] private static extern bool SetProcessWorkingSetSize(IntPtr proc, IntPtr min, IntPtr max);
+
 
     public MainWindow(Brain b)
     {
@@ -68,7 +69,7 @@ public partial class MainWindow : Window
         Map.HoverChanged += h => { if (h == null) { MapHoverCard.Visibility = Visibility.Collapsed; return; } MapHoverBadge.Text = h.Badge; MapHoverTitle.Text = h.Title; MapHoverStats.Text = h.Stats; MapHoverDetail.Text = h.Detail; MapHoverCard.Visibility = Visibility.Visible; };
         MapModePick.ItemsSource = new[] { "Solar Orbit", "Mind Branch", "3D Galaxy" }; MapModePick.SelectedIndex = 0;
         MapThemePick.ItemsSource = new[] { "Aurora Dark", "Cyber Midnight", "Solaris Warm", "Minimal Paper" }; MapThemePick.SelectedIndex = 0;
-        SourceInitialized += (_, _) => { if (PresentationSource.FromVisual(this) is HwndSource hs) hs.AddHook(UsbWndProc); };
+        WatchUsb();
         StateChanged += (_, _) =>
         {
             if (WindowState == WindowState.Minimized) { LockVault(); _shown = DateTime.MinValue; TrimIdleMemory(); }
@@ -91,15 +92,6 @@ public partial class MainWindow : Window
             if (_b.Settings().RefineOn && !ProjectScanner.IsOnBattery()) _ = RefineNow(true);
             if (bg) TrimIdleMemory();
         };
-    }
-    private IntPtr UsbWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-    {
-        if (msg == 0x0219 && (wParam.ToInt64() == 0x0007 || wParam.ToInt64() == 0x8000) && UsbInbox.Paired && !UsbInbox.IsPaused && !_shutting)
-        {
-            _usbDebounce.Stop();
-            _usbDebounce.Start();
-        }
-        return IntPtr.Zero;
     }
     private async Task PollUsbNow(bool tell)
     {
@@ -133,8 +125,7 @@ public partial class MainWindow : Window
                 MeaningHost.Close();
             }
             GC.Collect(2, GCCollectionMode.Optimized, false);
-            using var p = Process.GetCurrentProcess();
-            SetProcessWorkingSetSize(p.Handle, (IntPtr)(-1), (IntPtr)(-1));
+            GiveBackMemory();
         }
         catch { }
     }
@@ -265,10 +256,10 @@ public partial class MainWindow : Window
     private void Copy(string t, string say) => Try(() => { Clipboard.SetDataObject(t, true); Say(say); });
     private async void PairUsb_Click(object sender, RoutedEventArgs e)
     {
-        var adb = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk", "platform-tools", "adb.exe");
+        var adb = UsbInbox.Adb();
         if (!File.Exists(adb))
         {
-            var picker = new Microsoft.Win32.OpenFileDialog { Title = "Choose adb.exe from Android SDK Platform-Tools", Filter = "Android Debug Bridge (adb.exe)|adb.exe" };
+            var picker = new Microsoft.Win32.OpenFileDialog { Title = "Choose adb from Android SDK Platform-Tools", Filter = $"Android Debug Bridge|{UsbInbox.AdbName}" };
             if (picker.ShowDialog(this) != true) return;
             adb = picker.FileName;
         }
@@ -513,7 +504,7 @@ public partial class MainWindow : Window
         if (!_codeMapReady) { _codeMapReady = true; CodeMapPage.Leave += () => { CodeMapPage.Visibility = Visibility.Collapsed; Browse.Visibility = Visibility.Visible; CodeMapBtn.Focus(); }; }
         Browse.Visibility = Visibility.Collapsed; CodeMapPage.Visibility = Visibility.Visible; _ = CodeMapPage.Show(dir, name, ProjectScanner.ListProjects(_b).Where(x => x.Symbols > 0 && Directory.Exists(x.Root)).Select(x => new CodeMapPage.Place(x.Name, x.Root)));
     }
-    private void OpenFolder_Click(object s, RoutedEventArgs e) => Try(() => { if (_projectDir != "" && Directory.Exists(_projectDir)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_projectDir}\"") { UseShellExecute = true }); });
+    private void OpenFolder_Click(object s, RoutedEventArgs e) => Try(() => { if (_projectDir != "" && Directory.Exists(_projectDir)) OpenPath(_projectDir); });
     private void Protect_Click(object s, RoutedEventArgs e) => Try(() =>
     {
         if (_projectDir == "" || !Directory.Exists(_projectDir)) return;
@@ -602,16 +593,14 @@ public partial class MainWindow : Window
         UnlockBtn.IsEnabled = false;
         try
         {
-            if (await UserConsentVerifier.CheckAvailabilityAsync() != UserConsentVerifierAvailability.Available) { VaultInfo.Text = "Set a Windows PIN first. Windows Settings opens on the right page. Then press Unlock again."; Process.Start(new ProcessStartInfo("ms-settings:signinoptions") { UseShellExecute = true }); return; }
-            var ok = await UserConsentVerifierInterop.RequestVerificationForWindowAsync(new WindowInteropHelper(this).Handle, "Open your Pebbles vault");
-            if (ok != UserConsentVerificationResult.Verified || NavVault.IsChecked != true) return;
+            if (!await IsOwner("Open your Pebbles vault", t => VaultInfo.Text = t) || NavVault.IsChecked != true) return;
             LoadKeys(); VaultLocked.Visibility = Visibility.Collapsed; VaultOpen.Visibility = Visibility.Visible; VaultFind.Focus(); _lock.Stop(); _lock.Start();
         }
         catch (Exception x) { Log.Write(x); VaultInfo.Text = x.Message; }
         finally { UnlockBtn.IsEnabled = true; }
     }
     private string _vaultChip = "All";
-    private record VaultChipRow(string Key, string Text, System.Windows.Media.Brush Back);
+    private record VaultChipRow(string Key, string Text, System.Windows.Media.Brush Back) { public System.Windows.Media.Brush Ink => ReferenceEquals(Back, Application.Current.FindResource("Teal")) ? System.Windows.Media.Brushes.White : (System.Windows.Media.Brush)Application.Current.FindResource("Teal"); }
     private class ScanFileRow { public string Path { get; set; } = ""; public bool On { get; set; } = true; }
     private void LoadKeys()
     {
@@ -701,10 +690,10 @@ public partial class MainWindow : Window
     private void VaultScanClose_Click(object s, RoutedEventArgs e) => VaultScanBox.Visibility = Visibility.Collapsed;
     private void KeyService_Changed(object s, SelectionChangedEventArgs e)
     {
-        if (s is ComboBox cb && cb.DataContext is KeyRow r && cb.SelectedItem is string svc && svc != r.S.Service)
+        if (s is ComboBox cb && cb.DataContext is KeyRow r && cb.SelectedItem is string svc && (r.Moved || svc != r.Service)) // not when the list only shows what is saved
         {
             _b.Vault.SetService(r.S.Id, svc);
-            r.S.Service = svc;
+            r.S.Service = svc; r.Moved = false;
             BuildVaultChips();
         }
     }
@@ -724,9 +713,7 @@ public partial class MainWindow : Window
     private void KeyCopy_Click(object s, RoutedEventArgs e) => Try(() => CopySecretText(Row(s).S.Value, "Copied. It is cleared from the clipboard in 60 seconds."));
     private void CopySecretText(string v, string msg)
     {
-        var d = new DataObject(); d.SetText(v); // kept out of clipboard history and cloud clipboard
-        foreach (var f in new[] { "ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard" }) d.SetData(f, new MemoryStream(new byte[4]));
-        Clipboard.SetDataObject(d, true); Say(msg);
+        SetSecret(v); Say(msg);
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) }; t.Tick += (_, _) => { t.Stop(); try { if (Clipboard.GetText() == v) Clipboard.Clear(); } catch { } }; t.Start();
     }
 
@@ -849,9 +836,6 @@ public partial class MainWindow : Window
     private void CopyConfig_Click(object s, RoutedEventArgs e) => Copy(Services.Connect.Manual(), "Setup text copied. Paste it into the app's MCP settings.");
     private void AdvancedTools_Click(object s, RoutedEventArgs e) => Try(() => { var x = _b.Settings(); x.AdvancedMcpTools = AdvancedToolsBox.IsChecked == true; _b.SaveSettings(x); Say(x.AdvancedMcpTools ? "Advanced MCP tools enabled. Restart connected AI apps." : "Advanced MCP tools hidden."); });
     private void SaveMe_Click(object s, RoutedEventArgs e) => Try(() => { _b.SaveMe(Me.Text); Say("Saved"); });
-    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private static bool StartsWithWindows() { using var k = Registry.CurrentUser.OpenSubKey(RunKey); return k?.GetValue("Pebbles") != null; }
-    private void AutoStart_Click(object s, RoutedEventArgs e) => Try(() => { using var k = Registry.CurrentUser.CreateSubKey(RunKey); if (AutoStart.IsChecked == true) k.SetValue("Pebbles", $"\"{Services.Connect.Exe}\" --background"); else k.DeleteValue("Pebbles", false); });
     private void IdleCleanup_Click(object s, RoutedEventArgs e) => Try(() => { var x = _b.Settings(); x.IdleCleanup = IdleCleanupBox.IsChecked == true; _b.SaveSettings(x); Say(x.IdleCleanup ? "Quiet idle clean-up is on." : "Quiet idle clean-up is off."); });
     private void RestoreBackup_Click(object s, RoutedEventArgs e) => Try(() =>
     {
@@ -862,5 +846,5 @@ public partial class MainWindow : Window
         LoadProjects(); _ = Find(true);
     });
     private void AddFile_Click(object s, RoutedEventArgs e) => Try(() => { var d = new OpenFileDialog { Filter = "Text files|*.md;*.txt" }; if (d.ShowDialog(this) != true) return; if (new FileInfo(d.FileName).Length > 5_000_000) { Say("This file is too large. The limit is 5 MB."); return; } var to = AppPaths.File("notes"); Directory.CreateDirectory(to); File.Copy(d.FileName, Path.Combine(to, Path.GetFileNameWithoutExtension(d.FileName) + ".md"), true); _ = Scan(true); });
-    private void Folder_Click(object s, RoutedEventArgs e) => Process.Start(new ProcessStartInfo(AppPaths.Data) { UseShellExecute = true });
+    private void Folder_Click(object s, RoutedEventArgs e) => OpenPath(AppPaths.Data);
 }

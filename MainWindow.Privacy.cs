@@ -29,8 +29,7 @@ public partial class MainWindow
     private async Task<bool> VerifyOwner(string why)
     {
         if (DateTime.Now - _shown < TimeSpan.FromMinutes(5)) return true;
-        if (await UserConsentVerifier.CheckAvailabilityAsync() != UserConsentVerifierAvailability.Available) { Say("Set a Windows PIN first. Windows Settings opens on the right page."); Process.Start(new ProcessStartInfo("ms-settings:signinoptions") { UseShellExecute = true }); return false; }
-        if (await UserConsentVerifierInterop.RequestVerificationForWindowAsync(new WindowInteropHelper(this).Handle, why) != UserConsentVerificationResult.Verified) return false; _shown = DateTime.Now; return true;
+        if (!await IsOwner(why, Say)) return false; _shown = DateTime.Now; return true;
     }
 
     // ---- who may read what ----
@@ -239,9 +238,6 @@ public partial class MainWindow
         finally { _refining = null; Awake(false); if (!IsVisible && !_shutting) { _shutting = true; Close(); } if (!_shutting) { Try(() => { var x = _b.Settings(); x.RefineLast = DateTime.Now; _b.SaveSettings(x); }); ShowLocal(); if (PrivacyView.IsVisible) LoadPrivacy(); } }
     }
     private void Keep(bool on) => Try(() => { var x = _b.Settings(); if (x.RefineOn == on) return; x.RefineOn = on; _b.SaveSettings(x); });
-    // while it reads on mains power, Windows does not put an unused PC to sleep; the screen may still go dark
-    [DllImport("kernel32.dll")] private static extern uint SetThreadExecutionState(uint f);
-    private static void Awake(bool on) { if (!on || !ProjectScanner.IsOnBattery()) SetThreadExecutionState(on ? 0x80000001 : 0x80000000); }
     private void ShowLearned()
     {
         try { var r = new Refine(_b).Result(6); LearnedBox.Visibility = r.Sorted + r.Facts > 0 ? Visibility.Visible : Visibility.Collapsed; LearnedInfo.Text = $"{r.Facts:N0} facts noted, {r.Sorted:N0} messages sorted. AI apps you connect get the facts of the parts you allow. Personal facts stay locked and are not shown here."; } catch (Exception e) { Log.Write(e); }
@@ -259,14 +255,4 @@ public partial class MainWindow
         var s = _b.Settings(); if (s.RefineAt == "" || s.LocalAi == "" || _refining != null || !TimeOnly.TryParse(s.RefineAt, out var at) || ProjectScanner.IsOnBattery()) return; var due = DateTime.Today + at.ToTimeSpan();
         if (DateTime.Now >= due && (s.RefineLast ?? DateTime.MinValue) < due) _ = RefineNow(false);
     }
-
-    // ---- the shortcut works in every program ----
-    [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr w, int id, uint mod, uint key); [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr w, int id);
-    private bool SetKey()
-    {
-        var h = new WindowInteropHelper(this).Handle; UnregisterHotKey(h, 77); var k = _b.Settings().RefineKey; if (k == "") return true; var p = k.Split('+'); uint mod = 0x4000; foreach (var x in p[..^1]) mod |= x switch { "Alt" => 1u, "Ctrl" => 2u, "Shift" => 4u, _ => 0u };
-        return Enum.TryParse<System.Windows.Input.Key>(p[^1], out var key) && RegisterHotKey(h, 77, mod, (uint)System.Windows.Input.KeyInterop.VirtualKeyFromKey(key));
-    }
-    private void StartKey() { HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook((IntPtr _, int m, IntPtr w, IntPtr _, ref bool done) => { if (m == 0x0312 && (int)w == 77) { done = true; if (_refining == null) _ = RefineNow(true); } return IntPtr.Zero; }); SetKey(); }
-
 }

@@ -57,9 +57,18 @@ internal static class UsbInbox
         if(p.ExitCode!=0)throw new IOException("USB unavailable");
         return output.Result.Trim();
     }
+    public static string AdbName => OperatingSystem.IsWindows() ? "adb.exe" : "adb";
+    /// <summary>Where Android Studio and the usual packages put adb.</summary>
+    public static string Adb()
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var all = OperatingSystem.IsWindows() ? new[] { Path.Combine(local, "Android", "Sdk", "platform-tools", AdbName) }
+            : new[] { Path.Combine(home, "Library", "Android", "sdk", "platform-tools", AdbName), Path.Combine(home, "Android", "Sdk", "platform-tools", AdbName), "/opt/homebrew/bin/adb", "/usr/local/bin/adb", "/usr/bin/adb" };
+        return all.FirstOrDefault(File.Exists) ?? all[0];
+    }
     private static string UsbSerial(string adb)
     {
-        if(!Path.IsPathFullyQualified(adb) || !File.Exists(adb) || !Path.GetFileName(adb).Equals("adb.exe",StringComparison.OrdinalIgnoreCase))throw new IOException();
+        if(!Path.IsPathFullyQualified(adb) || !File.Exists(adb) || !Path.GetFileName(adb).Equals(AdbName,StringComparison.OrdinalIgnoreCase))throw new IOException();
         string serial=Run(adb,"get-serialno");
         if(string.IsNullOrWhiteSpace(serial)||serial=="unknown"||serial.Contains(':'))throw new IOException("Connect the phone by USB cable with wireless debugging off.");
         return serial;

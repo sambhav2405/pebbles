@@ -1,5 +1,11 @@
 # What is new
 
+## 2.38.0, 29 December 2026
+- **Mac and Linux look and work like Windows:** Ask, Chats, Projects, Map, Code map, About you, Team, Vault, User guide and Settings are all there. The vault opens with your own password.
+- **Written answers on Mac and Linux:** the free local AI can be set up in the app (Mac with Apple chip, and Linux). Macs with an Intel chip can use Ollama.
+- **Less to read:** shorter texts on almost every page.
+- Vault: opening the list no longer saves keys again that did not change.
+
 ## 2.37.1, 29 December 2026
 - **"The feature we built earlier":** ask your AI like that, in English, Hinglish or Hindi. It gets every code change, what was said about it and where the code is now.
 - **macOS and Linux:** a first version with chats, search, projects and the connection to AI apps.

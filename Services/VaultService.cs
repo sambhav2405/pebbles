@@ -26,12 +26,32 @@ public class VaultService
     private class Box { public List<VaultSecret> Secrets { get; set; } = new(); public List<string> Removed { get; set; } = new(); }
     private readonly string _path = AppPaths.File("vault.dat");
 
+#if CROSS // macOS and Linux have no PIN that every program can ask for, so the vault has its own password there
+    private static Pebbles.Cross.VaultPassword? _password => Pebbles.Cross.VaultPassword.Now;
+    internal void Initialize() => Change(_ => { });
+#endif
+
     private Box Read()
     {
+#if CROSS
+        if (_password == null) return new Box();
+        if (!File.Exists(_path))
+        {
+            if (_password.Existed) throw new IOException("The vault file is missing.");
+            return new Box();
+        }
+#else
         if (!OperatingSystem.IsWindows() || !File.Exists(_path)) return new Box();
+#endif
         try
         {
+#if CROSS
+            var data = _password.Open(_path);
+            var json = Encoding.UTF8.GetString(data).TrimStart();
+            CryptographicOperations.ZeroMemory(data);
+#else
             var json = Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(_path), null, DataProtectionScope.CurrentUser)).TrimStart();
+#endif
             return json.StartsWith('[') ? new Box { Secrets = JsonSerializer.Deserialize<List<VaultSecret>>(json)! } : JsonSerializer.Deserialize<Box>(json)!;
         }
         catch (Exception e)
@@ -43,14 +63,23 @@ public class VaultService
 
     private void Change(Action<Box> edit)
     {
+#if CROSS
+        if (_password == null) throw new PlatformNotSupportedException("Open the key vault with its password.");
+#else
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The key vault works on Windows only.");
+#endif
         Exception? err = null;
         var ok = AppPaths.Locked("vault", 10000, () =>
         {
             try
             {
                 var b = Read(); edit(b);
+#if CROSS
+                var bytes = JsonSerializer.SerializeToUtf8Bytes(b);
+                try { AppPaths.SafeWrite(_path, _password.Seal(bytes)); } finally { CryptographicOperations.ZeroMemory(bytes); }
+#else
                 AppPaths.SafeWrite(_path, ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(b), null, DataProtectionScope.CurrentUser));
+#endif
             }
             catch (Exception e) { err = e; }
         });
@@ -122,7 +151,11 @@ public class VaultService
 
     public int AddFound(IEnumerable<VaultSecret> found)
     {
-        if (!OperatingSystem.IsWindows()) return 0; // on Mac and Linux keys are hidden in chats, and not kept
+#if CROSS
+        if (_password == null) return 0; // on Mac and Linux keys are hidden in chats, and kept only while the vault is open
+#else
+        if (!OperatingSystem.IsWindows()) return 0;
+#endif
         int added = 0;
         Change(b =>
         {

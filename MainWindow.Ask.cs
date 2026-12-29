@@ -33,7 +33,6 @@ public partial class MainWindow
     private long _mindAt = -120_000;
     private string _askSessionId = Guid.NewGuid().ToString("n");
     private bool _micRecording; private string _micWav = "";
-    [DllImport("winmm.dll", CharSet = CharSet.Unicode)] private static extern int mciSendString(string cmd, StringBuilder? ret, int retLen, IntPtr cb);
     private void LoadAsk()
     {
         AskList.ItemsSource ??= _asked; var ai = _b.Settings().LocalAi; AskInfo.Text = ai != "" && LocalAi.Ready(ai) ? $"Answered by {LocalAi.Name(ai)} on this PC. It can be wrong, so check the chats it names." : "Without a local AI you see the chats that fit. Choose one in Settings to get written answers."; AskOwn.IsChecked = _b.Settings().AskPersonal; AskBox.Focus(); var mind = new Services.Ask(_b.Settings().AskPersonal ? _b.For(Sections.All) : _b); if (Environment.TickCount64 - _mindAt > 120_000) { _mindAt = Environment.TickCount64; _ = Task.Run(() => mind.Ready(ai)); } ShowHoldings(); ShowSetup(); _ = Task.Run(() => { _b.Warm(); MeaningHost.Warm(_b); }); // the first question must not wait
@@ -123,59 +122,6 @@ public partial class MainWindow
             x.Sources.Select(sr => new Brain.AskSavedSource(sr.Chat.Id, sr.Chat.Title, sr.Chat.Project, sr.Chat.From, sr.At, sr.Why, sr.Sure)).ToList()
         )).ToList();
         if (saved.Count > 0) _b.SaveAskSession(_askSessionId, saved[0].Q, saved);
-    }
-    private async void AskMic_Click(object s, RoutedEventArgs e)
-    {
-        if (!_micRecording)
-        {
-            try
-            {
-                _micWav = Path.Combine(Path.GetTempPath(), $"pebbles-mic-{Guid.NewGuid():n}.wav");
-                mciSendString("close pebbles_mic", null, 0, IntPtr.Zero);
-                mciSendString("open new Type waveaudio Alias pebbles_mic", null, 0, IntPtr.Zero);
-                mciSendString("set pebbles_mic time format ms bitspersample 16 channels 1 samplespersec 16000", null, 0, IntPtr.Zero);
-                mciSendString("record pebbles_mic", null, 0, IntPtr.Zero);
-                _micRecording = true;
-                AskMicBtn.Content = "Stop mic";
-                AskInfo.Text = "Listening... press Stop mic when finished.";
-            }
-            catch (Exception x) { Log.Write(x); Say("Could not start microphone."); }
-            return;
-        }
-        _micRecording = false;
-        AskMicBtn.Content = "Transcribing"; AskMicBtn.IsEnabled = false;
-        var wav = _micWav; _micWav = "";
-        try
-        {
-            mciSendString("stop pebbles_mic", null, 0, IntPtr.Zero);
-            mciSendString($"save pebbles_mic \"{wav}\"", null, 0, IntPtr.Zero);
-            mciSendString("close pebbles_mic", null, 0, IntPtr.Zero);
-            var text = await Task.Run(() => TranscribeAskWav(wav));
-            if (!string.IsNullOrWhiteSpace(text))
-            {
-                AskBox.Text = string.IsNullOrWhiteSpace(AskBox.Text) ? text.Trim() : AskBox.Text.TrimEnd() + " " + text.Trim();
-                AskBox.Focus(); AskBox.CaretIndex = AskBox.Text.Length;
-            }
-            else Say("Could not hear speech. Try again.");
-        }
-        catch (Exception x) { Log.Write(x); Say("Speech recognition failed."); }
-        finally
-        {
-            try { if (wav != "" && File.Exists(wav)) File.Delete(wav); } catch { }
-            AskMicBtn.Content = "Mic"; AskMicBtn.IsEnabled = true; LoadAsk();
-        }
-    }
-    private static string TranscribeAskWav(string wav)
-    {
-        if (!File.Exists(wav) || new FileInfo(wav).Length < 2000) return "";
-        // Fallback using Windows built-in speech recognition via PowerShell (works offline without extra packages)
-        var psi = new ProcessStartInfo("powershell.exe", $"-NoProfile -Command \"Add-Type -AssemblyName System.Speech; $r = New-Object System.Speech.Recognition.SpeechRecognitionEngine; $r.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar)); $r.SetInputToWaveFile('{wav.Replace("'", "''")}'); $res = $r.Recognize(); if ($res) {{ $res.Text }}\"")
-        { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
-        using var p = Process.Start(psi);
-        if (p == null) return "";
-        var outp = p.StandardOutput.ReadToEnd().Trim();
-        p.WaitForExit(15000);
-        return outp;
     }
     private void AskSource_Click(object s, RoutedEventArgs e) { var c = ((SourceRow)((FrameworkElement)s).DataContext).Chat; NavHome.IsChecked = true; Read(c); }
     private void AskCopyWrite_Click(object s, RoutedEventArgs e) { if (((FrameworkElement)s).DataContext is AskRow r && r.A != "") Copy(r.A, "Copied"); }

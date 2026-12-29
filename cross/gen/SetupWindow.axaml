@@ -1,0 +1,13 @@
+<!-- Made by cross/port.py from SetupWindow.xaml. Change that file, not this one. -->
+<Window x:Class="Pebbles.SetupWindow" xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:p="clr-namespace:Pebbles.Cross" x:CompileBindings="False" Title="Set up Pebbles" Width="560" SizeToContent="Height" WindowStartupLocation="CenterOwner" CanResize="False" ShowInTaskbar="False" Background="{StaticResource Bg}">
+  <StackPanel Margin="32,28">
+    <TextBlock Text="Get the most out of Pebbles" Theme="{StaticResource H1}"/>
+    <TextBlock Text="Do these once. Each one is optional, and you find them again in Settings." Theme="{StaticResource Sub}" FontSize="14" Margin="0,6,0,14"/>
+    <ItemsControl x:Name="Steps" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
+      <Border Background="{StaticResource Card}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="14" Padding="16,12" Margin="0,0,0,8"><DockPanel>
+        <Button DockPanel.Dock="Right" Theme="{StaticResource Btn}" Content="{Binding Action}" Click="Step_Click" MinWidth="104" Margin="14,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Spoken}"/>
+        <StackPanel><TextBlock Text="{Binding Title}" Theme="{StaticResource H2}"/><TextBlock Text="{Binding Text}" Theme="{StaticResource Sub}" Margin="0,2,0,0"/></StackPanel></DockPanel></Border>
+    </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+    <Button Theme="{StaticResource Main}" Content="Start using Pebbles" Click="Done_Click" IsDefault="True" IsCancel="True" Height="44" Margin="0,12,0,0"/>
+  </StackPanel>
+</Window>

@@ -32,6 +32,41 @@ public sealed class LocalAi : IDisposable
     };
     private static readonly Choice Engine = new("engine", "llama.cpp", "engine-b13649.zip", "https://github.com/ggml-org/llama.cpp/releases/download/b13649/llama-b13649-bin-win-vulkan-x64.zip", 31_158_618, "f9df44cb91b6fb903ef6741c69f376ae4b383eca11d2515a6f1bc06a4a5a0a79");
 
+#if CROSS
+    private static Choice? UnixEngine { get; } = (OperatingSystem.IsMacOS(), OperatingSystem.IsLinux(), RuntimeInformation.ProcessArchitecture) switch
+    {
+        (true, _, Architecture.Arm64) => UnixArchive("macos-arm64", 17_904_811, "fe30049dd00c8a732a3e0896d658db499bc75bfb32a274fac4675ed90f1ac466"),
+        (_, true, Architecture.Arm64) => UnixArchive("ubuntu-arm64", 20_240_762, "b854ca19479c40fffeb38982ed8d16839db81d61aae363cb8a495e431cf4bcee"),
+        (_, true, Architecture.X64) => UnixArchive("ubuntu-x64", 24_813_897, "38bfe6d8a6bd08f954b5b823269228d437b2a45d6aacc37ebde9e029a805bbd1"),
+        _ => null
+    };
+
+    public static bool CanDownloadCrossEngine => UnixEngine != null;
+
+    private static Choice UnixArchive(string platform, long bytes, string sha)
+    {
+        var file = $"llama-b13649-bin-{platform}.tar.gz";
+        return new("engine", "llama.cpp", file, "https://github.com/ggml-org/llama.cpp/releases/download/b13649/" + file, bytes, sha);
+    }
+
+    private static string? ServerIn(string dir) => Directory.Exists(dir)
+        ? Directory.EnumerateFiles(dir, "llama-server", SearchOption.AllDirectories).FirstOrDefault()
+        : null;
+
+    private static void InstallUnixEngine(string archive)
+    {
+        var stage = EngineDir + "." + Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(stage);
+        using (var file = File.OpenRead(archive))
+        using (var contents = new GZipStream(file, CompressionMode.Decompress))
+            System.Formats.Tar.TarFile.ExtractToDirectory(contents, stage, overwriteFiles: false);
+        if (ServerIn(stage) is not { } server) throw new InvalidDataException("The archive does not contain llama-server.");
+        File.SetUnixFileMode(server, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        try { Directory.Move(stage, EngineDir); }
+        catch (IOException) when (HaveEngine) { } // Another Pebbles process finished first.
+    }
+#endif
+
     // the same engine made for NVIDIA cards. It is large and only a little faster, but keeps its speed when other programs use the card too, so it is offered and not forced
     private static readonly Choice[] Cuda =
     {
@@ -43,10 +78,24 @@ public sealed class LocalAi : IDisposable
     /// <summary>This PC has an NVIDIA card that can hold a model and a driver new enough for the faster engine.</summary>
     public static bool CanCuda => Nvidia && CardMemory() >= 3_000_000_000;
     /// <summary>What still has to be downloaded to use a model on this PC, in bytes.</summary>
-    public static long Missing(Choice? c) => c == null ? HaveCuda ? 0 : Cuda.Where(x => !Have(x)).Sum(x => x.Size) : (Have(c) ? 0 : c.Size) + (HaveEngine ? 0 : Engine.Size);
+    public static long Missing(Choice? c) => c == null ? HaveCuda ? 0 : Cuda.Where(x => !Have(x)).Sum(x => x.Size) : (Have(c) ? 0 : c.Size) + (HaveEngine ? 0 : DownloadEngine.Size);
 
     public static string Dir => Environment.GetEnvironmentVariable("PEBBLES_LLM") is { Length: > 0 } d ? d : AppPaths.File("local-ai");
-    private static string EngineDir => Path.Combine(Dir, "engine-b13649"); private static string Exe => Path.Combine(EngineDir, "llama-server.exe");
+    private static string EngineDir => Path.Combine(Dir,
+#if CROSS
+        UnixEngine?.File[..^7] ??
+#endif
+        "engine-b13649");
+    private static string Exe =>
+#if CROSS
+        UnixEngine != null ? ServerIn(EngineDir) ?? Path.Combine(EngineDir, "llama-server") :
+#endif
+        Path.Combine(EngineDir, "llama-server.exe");
+    private static Choice DownloadEngine =>
+#if CROSS
+        UnixEngine ??
+#endif
+        Engine;
     public static string PathOf(Choice c) => Path.Combine(Dir, c.File);
     public static bool Have(Choice c) => new FileInfo(PathOf(c)) is { Exists: true } f && f.Length == c.Size;
     public static bool HaveEngine => File.Exists(Exe);
@@ -54,7 +103,10 @@ public sealed class LocalAi : IDisposable
     /// <summary>Goes on where a stopped download ended. Nothing is used before its fingerprint is right.</summary>
     public static async Task Download(Choice? model, Action<int> percent, CancellationToken stop = default, bool nvidia = false)
     {
-        Directory.CreateDirectory(Dir); var need = new List<Choice>(); if (!HaveEngine) need.Add(Engine); bool fast = nvidia && CanCuda && !HaveCuda; if (fast) need.AddRange(Cuda.Where(x => !Have(x))); if (model != null && !Have(model)) need.Add(model); if (need.Count == 0 && !fast) return;
+#if CROSS
+        if (!OperatingSystem.IsWindows() && UnixEngine == null) throw new Problem("There is no supported llama.cpp download for this system.");
+#endif
+        Directory.CreateDirectory(Dir); var need = new List<Choice>(); if (!HaveEngine) need.Add(DownloadEngine); bool fast = nvidia && CanCuda && !HaveCuda; if (fast) need.AddRange(Cuda.Where(x => !Have(x))); if (model != null && !Have(model)) need.Add(model); if (need.Count == 0 && !fast) return;
         long all = Math.Max(1, need.Sum(x => x.Size)), done = 0, spare = fast ? 3_500_000_000 : 2_000_000_000; var disk = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Dir))!); long here = need.Sum(x => new FileInfo(PathOf(x) + ".part") is { Exists: true } f ? f.Length : 0);
         if (disk.AvailableFreeSpace < all - here + spare) throw new Problem($"Not enough free space on {disk.Name.TrimEnd('\\')}. This needs {(all - here + spare) / 1e9:0.0} GB.");
         using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan }; var buf = new byte[1 << 18];
@@ -84,6 +136,9 @@ public sealed class LocalAi : IDisposable
             }
             if (Convert.ToHexString(h.GetHashAndReset()).ToLowerInvariant() != c.Sha) { File.Delete(tmp); throw new Problem("The download was damaged. Try again."); }
             File.Move(tmp, to, true); done += c.Size;
+#if CROSS
+            if (UnixEngine != null && c == UnixEngine) InstallUnixEngine(to);
+#endif
             if (c == Engine) { var x = EngineDir + ".new"; if (Directory.Exists(x)) Directory.Delete(x, true); ZipFile.ExtractToDirectory(to, x); if (Directory.Exists(EngineDir)) Directory.Delete(EngineDir, true); Directory.Move(x, EngineDir); File.Delete(to); }
         }
         if (fast && Cuda.All(Have))
@@ -161,11 +216,11 @@ public sealed class LocalAi : IDisposable
         How = how;
         using (var l = new TcpListener(IPAddress.Loopback, 0)) { l.Start(); _url = $"http://127.0.0.1:{((IPEndPoint)l.LocalEndpoint).Port}"; }
         _pass = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-        bool nv = how.StartsWith("cuda"); var i = new ProcessStartInfo(nv ? CudaExe : Exe) { WorkingDirectory = nv ? CudaDir : EngineDir, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        bool nv = how.StartsWith("cuda"); var i = new ProcessStartInfo(nv ? CudaExe : Exe) { WorkingDirectory = nv ? CudaDir : Path.GetDirectoryName(Exe)!, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var a in new[] { "-m", model, "--host", "127.0.0.1", "--port", _url[(_url.LastIndexOf(':') + 1)..], "-c", (how == "none" ? Room / 2 : Room).ToString(), "-np", how == "none" ? "1" : "3", "--kv-unified", "--flash-attn", "on", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--cache-ram", "0", "--reasoning", "off", "--no-webui", "--threads", (how == "none" ? Math.Clamp(Environment.ProcessorCount / 2, 2, 8) : Math.Clamp(Environment.ProcessorCount / 3, 2, 6)).ToString() }.Concat(how switch { "full" or "cuda" => new[] { "-ngl", "99", "--fit", "off" }, "auto" or "cuda-auto" => Array.Empty<string>(), _ => new[] { "--device", "none" } })) i.ArgumentList.Add(a);
         foreach (var k in i.Environment.Keys.Where(k => k.StartsWith("LLAMA_", StringComparison.OrdinalIgnoreCase)).ToList()) i.Environment.Remove(k);
         i.Environment["LLAMA_API_KEY"] = _pass; // not on the command line, where other programs could read it
-        _p = Process.Start(i)!; _job = Tie(_p); /* with a graphics card the processor has little to do, but a busy PC must not keep that little waiting */ try { _p.PriorityClass = how == "none" ? ProcessPriorityClass.BelowNormal : ProcessPriorityClass.Normal; } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        _p = Process.Start(i)!; _job = OperatingSystem.IsWindows() ? Tie(_p) : IntPtr.Zero; /* with a graphics card the processor has little to do, but a busy PC must not keep that little waiting */ try { _p.PriorityClass = how == "none" ? ProcessPriorityClass.BelowNormal : ProcessPriorityClass.Normal; } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         _p.OutputDataReceived += (_, _) => { }; _p.ErrorDataReceived += (_, _) => { }; _p.BeginOutputReadLine(); _p.BeginErrorReadLine();
     }
     /// <summary>Words per second of the last answers. Windows can push a running model off the graphics card when another program wants room; it then stays slow until it is started again.</summary>
@@ -233,7 +288,7 @@ public sealed class LocalAi : IDisposable
         if (!processor && (Crowded || FreeCard() is >= 0 and var free && free < new FileInfo(file).Length + 1_000_000_000)) shared = true;
         bool fits = new FileInfo(file).Length + 1_600_000_000 <= CardMemory(); // left to itself, the engine puts too little on a card that has room
         // without a graphics card of its own the processor does it, slower; the small graphics inside many processors is not used, because it often gives wrong words
-        var ways = new List<string>(); if (!Light(choice) && !processor) { if (HaveCuda && CanCuda) ways.AddRange(fits && !shared ? new[] { "cuda", "cuda-auto" } : new[] { "cuda-auto" }); ways.AddRange(fits && !shared ? new[] { "full", "auto" } : new[] { "auto" }); } ways.Add("none");
+        var ways = new List<string>(); if (OperatingSystem.IsWindows() && !Light(choice) && !processor) { if (HaveCuda && CanCuda) ways.AddRange(fits && !shared ? new[] { "cuda", "cuda-auto" } : new[] { "cuda-auto" }); ways.AddRange(fits && !shared ? new[] { "full", "auto" } : new[] { "auto" }); } ways.Add("none");
         foreach (var how in ways)
         {
             var a = new LocalAi(file, how);

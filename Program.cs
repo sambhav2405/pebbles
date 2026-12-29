@@ -123,6 +123,10 @@ public static class Program
                 case "--newer" when AppPaths.IsTest: o.WriteLine(Updates.Newer().GetAwaiter().GetResult() ?? "none"); return 0;
                 case "--get-llm" when AppPaths.IsTest: Services.LocalAi.Download(Services.LocalAi.Models.FirstOrDefault(m => m.Id == a[1]), _ => { }, default, a[1] == "nvidia").GetAwaiter().GetResult(); o.WriteLine("ready"); return 0;
                 case "--test-live" when AppPaths.IsTest: using (new Live(() => { var lr = new Importer(b).Run(); if (lr?.NewMessages > 0) o.WriteLine($"new {lr.NewMessages}"); })) { o.WriteLine("watching"); Thread.Sleep(int.Parse(a[1]) * 1000); } return 0;
+#if CROSS
+                case "--test-vault" when AppPaths.IsTest:
+                    { o.WriteLine($"open {VaultPassword.Use(a[1])}"); var v = new VaultService(); if (a.Length > 2 && VaultPassword.Now != null) v.Add(a[2], a[3]); o.WriteLine("keys " + string.Join(",", v.All().Select(s => s.Label))); VaultPassword.Forget(); o.WriteLine("locked " + v.All().Count); return 0; }
+#endif
                 case "--test-access" when AppPaths.IsTest: Access.Set(a[1], a.Skip(2)); o.WriteLine(string.Join(",", Access.Of(a[1]))); return 0;
                 case "--test-contacts" when AppPaths.IsTest: Access.SetContacts(a[1], a[2] == "1"); o.WriteLine(Access.ContactsAllowed(a[1]) ? "contacts=1" : "contacts=0"); return 0;
                 case "--test-section" when AppPaths.IsTest: Sections.Set(b, a[1], a[2]); o.WriteLine(Sections.Mostly(b, a[1])); return 0;

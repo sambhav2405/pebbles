@@ -88,7 +88,7 @@ public partial class CodeMapPage : UserControl
         if (_g is not { } g || Find.Text.Trim() is not { Length: > 0 } q) return; int turn = _load; FeatureBtn.IsEnabled = false;
         try
         {
-            var l = await Task.Run(() => g.Feature(q)); if (turn != _load || Find.Text.Trim() != q) return; _feature = q; Results.Visibility = Visibility.Visible; ResultsHead.Text = l.Count == 0 ? "Nothing found" : $"Feature: {q}"; ResultsNote.Text = l.Count == 0 ? "Try words that the code uses, in English, such as the name of a screen or a button." : $"{l.Count} parts in {l.Select(x => x.F.File).Distinct().Count()} files. It can miss parts that use other words.";
+            int at = _now; var l = await Task.Run(() => g.Feature(q)); if (turn != _load || Find.Text.Trim() != q || _now != at) return; _feature = q; One.Visibility = Visibility.Collapsed; Results.Visibility = Visibility.Visible; ResultsHead.Text = l.Count == 0 ? "Nothing found" : $"Feature: {q}"; ResultsNote.Text = l.Count == 0 ? "Try words that the code uses, in English, such as the name of a screen or a button." : $"{l.Count} parts in {l.Select(x => x.F.File).Distinct().Count()} files. It can miss parts that use other words.";
             Hits.ItemsSource = l.Select(x => Item(x.F.Id, x.Core ? Ink : "#506B67", true, "") with { Note = x.Core ? "" : "connected" }).ToList(); Map.Mark(l.Select(x => x.F.Id)); FeatureCopy.Visibility = l.Count > 0 ? Visibility.Visible : Visibility.Collapsed; if (l.Count > 0) TabMap.IsChecked = true;
         }
         catch (Exception x) { Log.Write(x); ResultsNote.Text = x.Message; }
@@ -121,5 +121,5 @@ public partial class CodeMapPage : UserControl
     private void In_Click(object s, RoutedEventArgs e) => Map.Zoom(1.3); private void Out_Click(object s, RoutedEventArgs e) => Map.Zoom(1 / 1.3); private void All_Click(object s, RoutedEventArgs e) { Close1(); Map.Fit(); }
     private void Copy_Click(object s, RoutedEventArgs e) { if (_g == null || _now < 0) return; try { Clipboard.SetDataObject(Scrubber.ForShare(_g.Trace(_now)), true); Copied.Text = "Copied. Paste it into any AI."; } catch (System.Runtime.InteropServices.COMException) { Copied.Text = "Another program is using the clipboard. Try again."; } Copied.Visibility = Visibility.Visible; }
     // only shows the file: opening it could run a script
-    private void Folder_Click(object s, RoutedEventArgs e) { if (_g == null || _now < 0) return; var p = Path.GetFullPath(Path.Combine(_root, _g.Fns[_now].File)); if (File.Exists(p)) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{p}\"") { UseShellExecute = true }); }
+    private void Folder_Click(object s, RoutedEventArgs e) { if (_g == null || _now < 0) return; var p = Path.GetFullPath(Path.Combine(_root, _g.Fns[_now].File)); if (File.Exists(p)) MainWindow.ShowFile(p); }
 }

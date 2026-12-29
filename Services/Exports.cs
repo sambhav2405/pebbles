@@ -67,6 +67,8 @@ public partial class Importer
     {
         var f = Known(path);
         if (AppPaths.IsTest) { var d = Directory.CreateDirectory(Path.Combine(AppPaths.Data, "bin")).FullName; File.Move(f.Path, Path.Combine(d, f.Name), true); }
+        else if (OperatingSystem.IsMacOS()) { var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".Trash"); var to = Path.Combine(d, f.Name); for (int i = 2; File.Exists(to); i++) to = Path.Combine(d, $"{Path.GetFileNameWithoutExtension(f.Name)} {i}{Path.GetExtension(f.Name)}"); File.Move(f.Path, to); }
+        else if (!OperatingSystem.IsWindows()) { var i = new System.Diagnostics.ProcessStartInfo("gio") { UseShellExecute = false, ArgumentList = { "trash", "--", f.Path } }; try { using var p = System.Diagnostics.Process.Start(i)!; p.WaitForExit(20000); } catch (System.ComponentModel.Win32Exception) { } if (File.Exists(f.Path)) throw new IOException("This system has no Trash that Pebbles can use. Remove the file in your file manager."); }
         else Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(f.Path, Microsoft.VisualBasic.FileIO.UIOption.AllDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
         if (File.Exists(f.Path)) return; using var c = _b.Open(); Brain.Exec(c, "DELETE FROM exports WHERE path=$p", ("$p", f.Path));
     }

@@ -59,7 +59,7 @@ All pictures show made-up chats.
 The warnings appear because the files are not signed with a paid certificate. You can compare them with [SHA256SUMS.txt](https://github.com/sambhav2405/pebbles/releases/latest/download/SHA256SUMS.txt).
 
 > [!NOTE]
-> **Windows has everything.** The Mac and Linux versions are new. They look the same and have Ask, chats, search, projects and the connection to AI apps. Written answers by a local model, vault, team, map and phone need Windows for now.
+> **The same app on Windows, Mac and Linux.** Differences: on Mac and Linux the vault opens with a password you choose, there is no microphone button or keyboard shortcut, updates are downloaded by hand, and Macs with an Intel chip need [Ollama](https://ollama.com) for written answers. Getting chats from a phone needs `adb` there and has not been tried with a real phone yet.
 
 ## Get the most out of it
 

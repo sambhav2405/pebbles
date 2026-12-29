@@ -34,7 +34,7 @@ public partial class MainWindow
     {
         if (_open is not { } c) return; var (cmd, url) = CodeLinks.Resume(c); if (url != "") { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); return; }
         if (!Directory.Exists(c.Cwd)) { Say("The folder of this chat is gone. Use Copy for another AI."); return; }
-        var tool = cmd.Split(' ')[0]; var exe = Ai.Find(tool)!; Process.Start(new ProcessStartInfo("cmd.exe", $"/k \"\"{exe}\"{cmd[tool.Length..]}\"") { WorkingDirectory = c.Cwd, UseShellExecute = true });
+        var tool = cmd.Split(' ')[0]; var exe = Ai.Find(tool)!; RunInTerminal(exe, cmd[tool.Length..], c.Cwd);
     });
     private async void Handoff_Click(object s, RoutedEventArgs e) { if (_open is not { } c) return; try { var t = await Task.Run(() => new CodeLinks(_b).Handoff(c)); Copy(t, "Copied. Paste it into the other AI."); } catch (Exception x) { Log.Write(x); Say(x.Message); } }
     private async void Summarize_Click(object s, RoutedEventArgs e)

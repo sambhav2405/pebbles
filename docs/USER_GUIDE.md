@@ -77,7 +77,7 @@ Connections marked *likely* are a guess. Calls made by name at run time are not 
 
 - A new AI app sees only **technical** chats. Open more under Settings, **Who can read what**. On Windows, personal chats and contacts ask for your PIN.
 - You can lock single projects for an app. The page also lists what each app has read.
-- Keys and passwords that Pebbles recognises go into the **Vault**. AI apps never get them. No program recognises every secret.
+- Keys and passwords that Pebbles recognises go into the **Vault**. AI apps never get them. No program recognises every secret. Windows opens the vault with your PIN. On Mac and Linux you choose a vault password; nobody can open the vault without it.
 
 More: [privacy policy](../PRIVACY.md) and [security](../SECURITY.md).
 

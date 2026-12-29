@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Pebbles for macOS and Linux: the same memory, search and MCP server, with its own small window. -->
+  <!-- Pebbles for macOS and Linux: the same memory, search and MCP server, with the same window, made from the Windows one by port.py. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
@@ -8,13 +8,16 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <DefineConstants>$(DefineConstants);CROSS</DefineConstants>
-    <Version>2.37.1</Version>
+    <Version>2.38.0</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <NoWarn>$(NoWarn);CA1416;CS0618;CS8600;CS8602;CS8604;CS8605</NoWarn>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Services\**\*.cs;..\Models\**\*.cs;..\Program.cs" LinkBase="shared" />
+    <AvaloniaResource Include="icons.ttf" /><AvaloniaResource Include="..\Assets\pebbles.ico" Link="pebbles.ico" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.6" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.6" />
@@ -26,6 +29,5 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\extension\**" LinkBase="extension" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-    <EmbeddedResource Include="..\Assets\pebbles.ico" LogicalName="pebbles.ico" />
   </ItemGroup>
 </Project>
