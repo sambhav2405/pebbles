@@ -56,7 +56,7 @@ All pictures show made-up chats.
 | **Mac** with Apple chip | [Pebbles-Mac.dmg](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Mac.dmg) | Drag Pebbles to Applications and open it. If macOS blocks it: **System Settings**, **Privacy & Security**, **Open Anyway**. |
 | **Mac** with Intel chip | [Pebbles-Mac-Intel.dmg](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Mac-Intel.dmg) | Same as above. |
 | **Linux** (Ubuntu, Debian) | [Pebbles-Linux.deb](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Linux.deb) or [tar.gz](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Linux.tar.gz) | Open the file, or `sudo apt install ./Pebbles-Linux.deb`. |
-| **Android** 9 or newer | [Pebbles-Android.apk](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk) | Brings phone chats to Windows [over USB](docs/phone.md). |
+| **Android** 9 or newer | [Pebbles-Android.apk](https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk) | Brings phone chats to your computer [over USB](docs/phone.md). |
 
 The warnings appear because the files are not signed with a paid certificate. You can compare them with [SHA256SUMS.txt](https://github.com/sambhav2405/pebbles/releases/latest/download/SHA256SUMS.txt).
 
