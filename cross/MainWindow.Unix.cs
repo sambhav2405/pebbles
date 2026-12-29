@@ -80,12 +80,12 @@ namespace Pebbles
         private static Process? _awake;
         private static void Awake(bool on) { try { if (_awake is { HasExited: false }) _awake.Kill(); _awake?.Dispose(); _awake = on && OperatingSystem.IsMacOS() ? Process.Start(new ProcessStartInfo("caffeinate", $"-i -w {Environment.ProcessId}") { UseShellExecute = false }) : null; } catch (Exception e) { Log.Write(e); } }
         private bool SetKey() => true;
-        private void StartKey() { AskMicBtn.IsVisible = KeyRowBox.IsVisible = false; } // speech to text and a shortcut for every program exist only on Windows
+        private void StartKey() { AskMicBtn.IsVisible = KeyRowBox.IsVisible = CloudTitle.IsVisible = CloudInfo.IsVisible = ((Control)CloudBtn.Parent!).IsVisible = false; } // speech to text and a shortcut for every program exist only on Windows, and so does making the live server
 
         /// <summary>For the tests and the guide: every page as a picture, with made-up chats.</summary>
         public async Task Pictures(string dir, Action done)
         {
-            async Task Snap(string n, int wait = 700) { await Task.Delay(wait); var b = new RenderTargetBitmap(new PixelSize((int)Bounds.Width, (int)Bounds.Height)); b.Render(this); b.Save(Path.Combine(dir, n + ".png")); }
+            async Task Snap(string n, int wait = 700) { await Task.Delay(wait); var b = new RenderTargetBitmap(new PixelSize((int)Bounds.Width, (int)Bounds.Height)); b.Render(this); b.Save(Path.Combine(dir, n + ".png")); if (Toast.Opacity > 0 && n != "cross-vault-open") throw new InvalidOperationException($"{n} says: {ToastText.Text}"); }
             try
             {
                 for (int i = 0; i < 100 && ChatList.ItemCount == 0; i++) await Task.Delay(200);

@@ -59,7 +59,7 @@ All pictures show made-up chats.
 The warnings appear because the files are not signed with a paid certificate. You can compare them with [SHA256SUMS.txt](https://github.com/sambhav2405/pebbles/releases/latest/download/SHA256SUMS.txt).
 
 > [!NOTE]
-> **The same app on Windows, Mac and Linux.** Differences: on Mac and Linux the vault opens with a password you choose, there is no microphone button or keyboard shortcut, updates are downloaded by hand, and Macs with an Intel chip need [Ollama](https://ollama.com) for written answers. Getting chats from a phone needs `adb` there and has not been tried with a real phone yet.
+> **The same app on Windows, Mac and Linux.** Differences: on Mac and Linux the vault opens with a password you choose, there is no microphone button, no keyboard shortcut and no setup of a live team server (joining one works), updates are downloaded by hand, and Macs with an Intel chip need [Ollama](https://ollama.com) for written answers. On Linux the free model runs on the processor. Getting chats from a phone needs `adb` there and has not been tried with a real phone yet.
 
 ## Get the most out of it
 

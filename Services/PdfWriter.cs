@@ -35,7 +35,7 @@ public sealed class PdfWriter
 
     private static string? FindEdge()
     {
-        foreach (var p in new[]
+        foreach (var p in !OperatingSystem.IsWindows() ? new[] { "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "/usr/bin/google-chrome", "/usr/bin/microsoft-edge", "/usr/bin/chromium", "/usr/bin/chromium-browser" } : new[]
         {
             @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             @"C:\Program Files\Microsoft\Edge\Application\msedge.exe",

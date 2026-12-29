@@ -177,7 +177,7 @@ public sealed class LocalAi : IDisposable
     public static string BestHere => Best(CardMemory(), Ram);
     /// <summary>True when the processor has to do the work, because no graphics card of its own is there.</summary>
     public static bool Light(string choice) => choice != "" && !choice.StartsWith("ollama:") && CardMemory() < 3_000_000_000;
-    public static string PcText { get { long card = CardMemory(), ram = Ram; return (card >= 3_000_000_000 ? $"This PC has a graphics card with {Math.Round(card / 1073741824.0):0} GB" : "This PC has no graphics card that helps an AI") + $" and {Math.Round(ram / 1073741824.0):0} GB of memory."; } }
+    public static string PcText { get { long card = CardMemory(), ram = Ram; if (Pretend == null && !OperatingSystem.IsWindows()) return $"This computer has {Math.Round(ram / 1073741824.0):0} GB of memory."; return (card >= 3_000_000_000 ? $"This PC has a graphics card with {Math.Round(card / 1073741824.0):0} GB" : "This PC has no graphics card that helps an AI") + $" and {Math.Round(ram / 1073741824.0):0} GB of memory."; } }
     // the tests can pretend to be another PC: graphics memory and memory in GB
     private static readonly double[]? Pretend = AppPaths.IsTest && Environment.GetEnvironmentVariable("PEBBLES_TEST_PC") is { Length: > 0 } t ? t.Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray() : null;
     private static readonly long Ram = Pretend is { } p ? (long)(p[1] * 1073741824) : GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
@@ -193,13 +193,14 @@ public sealed class LocalAi : IDisposable
         }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return 0; }
     }
+    private static bool AppleChip => OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
     private const string Cards = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
     private static long? _card;
     /// <summary>Memory of the largest graphics card in bytes, 0 when unknown.</summary>
     private static long CardMemory() => _card ??= Pretend is { } p ? (long)(p[0] * 1073741824) : FindCard();
     private static long FindCard()
     {
-        long most = 0;
+        if (AppleChip) return (long)(Ram * 0.4); if (!OperatingSystem.IsWindows()) return 0; long most = 0; // an Apple chip shares its memory with everything else
         try
         {
             using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(Cards); if (k == null) return 0;
@@ -288,7 +289,7 @@ public sealed class LocalAi : IDisposable
         if (!processor && (Crowded || FreeCard() is >= 0 and var free && free < new FileInfo(file).Length + 1_000_000_000)) shared = true;
         bool fits = new FileInfo(file).Length + 1_600_000_000 <= CardMemory(); // left to itself, the engine puts too little on a card that has room
         // without a graphics card of its own the processor does it, slower; the small graphics inside many processors is not used, because it often gives wrong words
-        var ways = new List<string>(); if (OperatingSystem.IsWindows() && !Light(choice) && !processor) { if (HaveCuda && CanCuda) ways.AddRange(fits && !shared ? new[] { "cuda", "cuda-auto" } : new[] { "cuda-auto" }); ways.AddRange(fits && !shared ? new[] { "full", "auto" } : new[] { "auto" }); } ways.Add("none");
+        var ways = new List<string>(); if ((OperatingSystem.IsWindows() || AppleChip) && !Light(choice) && !processor) { if (HaveCuda && CanCuda) ways.AddRange(fits && !shared ? new[] { "cuda", "cuda-auto" } : new[] { "cuda-auto" }); ways.AddRange(fits && !shared ? new[] { "full", "auto" } : new[] { "auto" }); } ways.Add("none");
         foreach (var how in ways)
         {
             var a = new LocalAi(file, how);

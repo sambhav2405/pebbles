@@ -43,6 +43,9 @@ jobs:
           git config --global user.name test && git config --global user.email test@example.com
           python tests/cross.py dist/pebbles/pebbles shots
           python tests/feature_story.py dist/pebbles/pebbles
+      - name: Local AI answers
+        if: matrix.name != 'Mac-Intel'
+        run: python tests/cross_ai.py dist/pebbles/pebbles
       - name: Package for Linux
         if: runner.os == 'Linux'
         run: |
