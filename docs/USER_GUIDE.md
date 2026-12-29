@@ -103,3 +103,26 @@ On unrooted stock Android, OS UID sandboxing, SELinux, and `allowBackup="false"`
 In **Settings → This app**, turn on **Show GitHub release notifications** for an in-app banner and release notes when a newer stable release is available. Pebbles checks about once a day while open. **Check now** runs a manual check. This uses public release metadata and does not use a GitHub token.
 
 **Automatically install GitHub updates** is off by default and works with the Windows setup edition. Pebbles downloads the installer, checks its SHA-256 against the release manifest, and restarts after starting setup. Turning the toggle off cancels an automatic download in progress. Portable users can download the latest ZIP from the release page. Microsoft Store manages updates for its own edition.
+
+## Code map
+
+Open **Projects**, choose a project and click **Code map**. Comes with version 2.32.0. It opens on the same page, nothing leaves the PC.
+
+![Map](assets/screen-codemap-map.png)
+
+- **Map:** every function is a dot, grouped by file and folder. Point at a dot to see who calls it (blue) and what it calls (orange).
+- **Flow:** one function in the middle, its callers on the left and the functions it calls on the right. Click a box to go on from there.
+- **Files:** folders, files and functions as a list.
+- **Open a folder** shows code that is not a Pebbles project yet.
+- **Show whole feature:** type a feature in the search box, such as `login`, and click it. The map shows only the functions that belong to it. **Copy for AI** then copies their files and lines, so an AI reads those instead of the whole project. Connected AI apps do the same with `find_feature`.
+- **Copy for AI** on one function copies that function's connections as short text. AI apps connected to Pebbles can ask for the same with `trace_calls`.
+
+A feature is found by names, words and calls. A part that uses other words can be missing, so let the AI check before a large change.
+
+![Flow](assets/screen-codemap-flow.png)
+
+![Files](assets/screen-codemap-files.png)
+
+![A whole feature](assets/screen-codemap-feature.png)
+
+Pebbles reads the text of the code and does not run it. Calls marked *likely* are a guess, and calls made by name at run time are not seen.

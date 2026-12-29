@@ -142,6 +142,40 @@ flowchart LR
 
 ---
 
+## 🗺️ Code Map
+
+Comes with version 2.32.0. Open **Projects**, choose a project and click **Code map**, or open any folder with code. The pictures show a made-up garden planner.
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/screen-codemap-map.png" alt="A function on the map with its callers and calls" />
+      <br /><strong>Map: every function is a dot</strong>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/screen-codemap-flow.png" alt="Callers on the left, calls on the right" />
+      <br /><strong>Flow: who calls it, what it calls</strong>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/screen-codemap-files.png" alt="Folders, files and functions as a list" />
+      <br /><strong>Files: folders and functions as a list</strong>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/screen-codemap-feature.png" alt="All functions that belong to watering" />
+      <br /><strong>Feature: everything that belongs to it</strong>
+    </td>
+  </tr>
+</table>
+
+- **Fewer tokens for your AI:** connected apps call `find_feature` and get the files and line ranges of a feature, then read only those. `trace_calls` shows what a change can reach.
+- **On your PC:** Pebbles reads the text of the code. It does not run it and does not send it anywhere.
+- **Languages:** C#, Java, Kotlin, Python, JavaScript, TypeScript, Go, Rust, Swift, Dart, PHP, C, C++ and PowerShell.
+- **Limits:** connections marked *likely* are a guess, calls made by name at run time are not seen, and a feature search can miss parts that use other words.
+
+---
+
 ## 📊 Benchmarks & Ecosystem Comparison
 
 Run the synthetic Windows tests to measure browser and export imports, access control, and bounded MCP retrieval. Results vary with the device, search query, and data set. See [Contributing](CONTRIBUTING.md) for commands.
