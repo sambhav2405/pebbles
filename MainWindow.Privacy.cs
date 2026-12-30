@@ -145,7 +145,8 @@ public partial class MainWindow
 
     // ---- saving new chats at once ----
     private Live? _live;
-    private void StartLive() { _live = new Live(() => { if (!_shutting) Dispatcher.Invoke(() => Scan(false, true)).GetAwaiter().GetResult(); }); Closed += (_, _) => _live.Dispose(); }
+    private void StartLive() { NewLive(); Closed += (_, _) => _live?.Dispose(); }
+    private void NewLive() { _live?.Dispose(); _live = new Live(() => { if (!_shutting) Dispatcher.Invoke(() => Scan(false, true)).GetAwaiter().GetResult(); }, ChatPlaces.All(_b)); }
 
     // ---- the local AI ----
     private CancellationTokenSource? _refining, _fetching; private string _llmSay = ""; private bool _llmLoading;

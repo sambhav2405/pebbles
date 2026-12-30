@@ -6,12 +6,13 @@ namespace Pebbles.Services;
 public sealed class Live : IDisposable
 {
     private readonly List<FileSystemWatcher> _w = new(); private readonly Timer _t; private readonly Action _changed; private readonly object _l = new(); private DateTime _first = DateTime.MaxValue, _last = DateTime.MinValue; private bool _running, _again;
+    /// <param name="added">Chat folders the person added.</param>
     /// <param name="changed">Runs on a background thread, never twice at the same time.</param>
-    public Live(Action changed)
+    public Live(Action changed, IEnumerable<ChatPlaces.Place>? added = null)
     {
         _changed = changed; _t = new Timer(_ => Fire());
         try { var s = new FileSystemWatcher(AppPaths.Data, "browser.stamp") { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName }; s.Changed += (_, _) => Soon(); s.Created += (_, _) => Soon(); s.EnableRaisingEvents = true; _w.Add(s); } catch (Exception e) when (e is IOException or ArgumentException) { Log.Write(e); }
-        foreach (var (dir, filters) in new[] { (@".claude\projects", "*.jsonl|*.md"), (@".codex\sessions", "*.jsonl"), (@".gemini\antigravity\brain", "transcript*.jsonl|*.md"), (@".gemini\antigravity-ide\brain", "transcript*.jsonl|*.md"), (@".gemini\antigravity\conversations", "*.db*"), (@".gemini\antigravity-ide\conversations", "*.db*") })
+        foreach (var (dir, filters) in new[] { (@".claude\projects", "*.jsonl|*.md"), (@".codex\sessions", "*.jsonl"), (@".gemini\antigravity\brain", "transcript*.jsonl|*.md"), (@".gemini\antigravity-ide\brain", "transcript*.jsonl|*.md"), (@".gemini\antigravity\conversations", "*.db*"), (@".gemini\antigravity-ide\conversations", "*.db*") }.Concat((added ?? Array.Empty<ChatPlaces.Place>()).Select(p => (p.Dir, p.Kind switch { "claude" => "*.jsonl|*.md", "codex" => "*.jsonl", _ => "transcript*.jsonl|*.md|*.db*" }))))
         {
             var d = Path.Combine(AppPaths.Home, AppPaths.P(dir)); if (!Directory.Exists(d)) continue;
             try

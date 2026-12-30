@@ -65,7 +65,7 @@ The warnings appear because the files are not signed with a paid certificate. Yo
 
 ## Get the most out of it
 
-1. **Connect your AI apps.** Settings, AI apps, Connect. Restart the app once.
+1. **Connect your AI apps.** Settings, AI apps, Connect. Restart the app once. If you moved the chats of Claude Code, Codex or Antigravity, press Add a chat folder there.
 2. **Add the browser extension.** Settings, Website chats. From then on, website chats save themselves.
 3. **Bring your old chats.** On the same page, press Get my data for ChatGPT, Claude or Gemini.
 4. **Turn on search by meaning.** Settings, Local AI. A free 123 MB model that runs on your computer.

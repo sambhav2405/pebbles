@@ -178,7 +178,7 @@ public partial class MainWindow : Window
         {
             if (_tab == NavPrivacy) LoadPrivacy();
             else if (_tab == NavAccounts) { LoadAccounts(); LoadCloud(); if (new Accounts(_b).Data().GitHubAt is { } t && DateTime.Now - t > TimeSpan.FromHours(24)) _ = GitHub(false); }
-            else if (_tab == TabApps) { LoadAppsList(); AdvancedToolsBox.IsChecked = _b.Settings().AdvancedMcpTools; }
+            else if (_tab == TabApps) { LoadAppsList(); LoadChatFolders(); AdvancedToolsBox.IsChecked = _b.Settings().AdvancedMcpTools; }
             else if (_tab == TabBrowser) { LoadWeb(); LoadExports(); LoadBrowser(); LoadPhoneStatus(); }
             else if (_tab == TabLocal) { ShowMeaning(); LoadLocal(); }
             else { LoadScanRoots(); AutoStart.IsChecked = StartsWithWindows(); IdleCleanupBox.IsChecked = _b.Settings().IdleCleanup; LookText.Text = ""; AutoStart.Visibility = TellNew.Visibility = TellNote.Visibility = LookBtn.Visibility = AppPaths.Packaged ? Visibility.Collapsed : Visibility.Visible; TellNew.IsChecked = _b.Settings().TellUpdates; GitHubUpdatesOptions.Visibility = AppPaths.Packaged ? Visibility.Collapsed : Visibility.Visible;
@@ -549,6 +549,13 @@ public partial class MainWindow : Window
         finally { _busy = false; if (ChatList.Items.Count == 0) _ = Find(); }
     }
     private void Rescan_Click(object s, RoutedEventArgs e) => _ = Scan(true);
+    private void LoadChatFolders() => ChatFolderList.ItemsSource = ChatPlaces.Rows(_b);
+    private void AddChatFolder_Click(object s, RoutedEventArgs e) => Try(() =>
+    {
+        var d = new OpenFolderDialog { Title = "Choose the folder where the app keeps its chats" }; if (d.ShowDialog(this) != true) return;
+        var found = ChatPlaces.Add(_b, d.FolderName); LoadChatFolders(); NewLive(); Say($"Added. Reading {found}."); _ = Scan(true);
+    });
+    private void RemoveChatFolder_Click(object s, RoutedEventArgs e) => Try(() => { ChatPlaces.Remove(_b, (string)((Button)s).Tag); LoadChatFolders(); NewLive(); Say("Folder removed. The chats Pebbles already saved stay."); });
     private void LoadScanRoots()
     {
         var roots = _b.Settings().CodeScanRoots;

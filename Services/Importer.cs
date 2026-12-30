@@ -41,35 +41,37 @@ public partial class Importer
 
     private List<Job> Jobs(Dictionary<string, (long, long, long)> seen)
     {
-        var l = new List<(string Kind, string Path, string Session)>();
-        foreach (var f in Find(@".claude\projects", "*.jsonl"))
+        var l = new List<(string Kind, string Path, string Session)>(); var added = ChatPlaces.All(_b); // folders the person added; a full path stays as it is in Find
+        string[] Dirs(string kind, params string[] usual) => usual.Concat(added.Where(p => p.Kind == kind).Select(p => p.Dir)).ToArray();
+        var claude = Dirs("claude", @".claude\projects"); var antigravity = Dirs("antigravity", @".gemini\antigravity", @".gemini\antigravity-ide");
+        foreach (var f in claude.SelectMany(d => Find(d, "*.jsonl")))
             if (!f.Contains(AppPaths.P(@"\subagents\"))) l.Add(("claude", f, Path.GetFileNameWithoutExtension(f)));
-        foreach (var d in new[] { @".codex\sessions", @".codex\archived_sessions" })
+        foreach (var d in Dirs("codex", @".codex\sessions", @".codex\archived_sessions"))
             foreach (var f in Find(d, "*.jsonl")) { var n = Path.GetFileNameWithoutExtension(f); l.Add(("codex", f, n.Length > 36 ? n[^36..] : n)); }
         var logs = new HashSet<string>();
-        foreach (var root in new[] { @".gemini\antigravity", @".gemini\antigravity-ide" })
+        foreach (var root in antigravity)
         {
-            var brain = Path.Combine(AppPaths.Home, AppPaths.P(root), "brain"); if (!Directory.Exists(brain)) continue;
+            bool extra = added.Any(p => p.Dir == root); var brain = Path.Combine(AppPaths.Home, AppPaths.P(root), "brain"); if (!Directory.Exists(brain)) continue;
             foreach (var dir in Directory.EnumerateDirectories(brain))
             {
                 var id = Path.GetFileName(dir); var log = Path.Combine(dir, ".system_generated", "logs");
                 var f = new[] { "transcript_full.jsonl", "transcript.jsonl" }.Select(n => Path.Combine(log, n)).FirstOrDefault(File.Exists);
-                if (f != null && logs.Add(id)) l.Add(("antigravity", f, id));
+                if (f != null && (logs.Add(id) || extra)) l.Add(("antigravity", f, id));
                 foreach (var doc in new[] { "implementation_plan.md", "walkthrough.md" })
                     if (File.Exists(Path.Combine(dir, doc))) l.Add(("agdoc", Path.Combine(dir, doc), id));
             }
         }
-        foreach (var root in new[] { @".gemini\antigravity\conversations", @".gemini\antigravity-ide\conversations" })
+        foreach (var root in antigravity.Select(r => Path.Combine(r, "conversations")))
             foreach (var f in Find(root, "*.db", false)) if (!logs.Contains(Path.GetFileNameWithoutExtension(f))) l.Add(("agdb", f, Path.GetFileNameWithoutExtension(f)));
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var f in Find(@".claude\projects", "*.md").Where(f => f.Contains(AppPaths.P(@"\memory\")) && !f.EndsWith("MEMORY.md")).OrderByDescending(File.GetLastWriteTimeUtc))
+        foreach (var f in claude.SelectMany(d => Find(d, "*.md")).Where(f => f.Contains(AppPaths.P(@"\memory\")) && !f.EndsWith("MEMORY.md")).OrderByDescending(File.GetLastWriteTimeUtc))
             if (names.Add(Path.GetFileName(f))) l.Add(("note", f, Path.GetFileName(f)));
         var own = AppPaths.File("notes");
         if (Directory.Exists(own)) foreach (var f in Directory.EnumerateFiles(own, "*.md")) l.Add(("note", f, Path.GetFileName(f)));
 
         var jobs = new List<Job>();
         // Antigravity locked its oldest chat files, but it keeps the text of all chats in the file it searches with
-        foreach (var root in new[] { @".gemini\antigravity", @".gemini\antigravity-ide" })
+        foreach (var root in antigravity)
         {
             var db = Path.Combine(AppPaths.Home, AppPaths.P(root), "conversation_summaries.db"); if (!File.Exists(db)) continue; var open = l.Where(x => x.Kind is "antigravity" or "agdb").Select(x => x.Session).ToHashSet();
             try
@@ -79,7 +81,7 @@ public partial class Importer
             }
             catch (Exception e) when (e is SqliteException or InvalidCastException) { Log.Write(e); } // another version of Antigravity
         }
-        foreach (var (kind, path, session) in l)
+        foreach (var (kind, path, session) in l.DistinctBy(x => x.Path, StringComparer.OrdinalIgnoreCase))
         {
             var i = new FileInfo(path); if (!i.Exists) continue; long m = i.LastWriteTimeUtc.Ticks, pos = 0;
             if (seen.TryGetValue(path, out var s)) { if (s.Item1 == i.Length && s.Item2 == m) continue; if (i.Length >= s.Item1) pos = s.Item3; }

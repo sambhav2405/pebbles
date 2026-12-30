@@ -37,6 +37,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq xvfb libice6 libsm6 libfontconfig1 fonts-noto-core xdotool
           xvfb-run -a python tests/cross.py dist/pebbles/pebbles shots
           python tests/feature_story.py dist/pebbles/pebbles
+          python tests/chat_folders.py dist/pebbles/pebbles
           xvfb-run -a python tests/cross_new.py dist/pebbles/pebbles
       - name: Test on macOS
         if: runner.os == 'macOS'
@@ -44,6 +45,7 @@ jobs:
           git config --global user.name test && git config --global user.email test@example.com
           python tests/cross.py dist/pebbles/pebbles shots
           python tests/feature_story.py dist/pebbles/pebbles
+          python tests/chat_folders.py dist/pebbles/pebbles
       - name: Local AI answers
         if: matrix.name != 'Mac-Intel'
         run: python tests/cross_ai.py dist/pebbles/pebbles

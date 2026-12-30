@@ -53,6 +53,7 @@ public static class Program
                 case "--usb-pause": UsbInbox.Pause(true); return 0;
                 case "--usb-resume": UsbInbox.Pause(false); return 0;
                 case "--import": var r = new Importer(b).Run(); if (r == null) { o.WriteLine("busy"); return 2; } o.WriteLine($"files {r.Files} messages {r.NewMessages} keys {r.NewKeys} problems {r.Problems.Count}"); foreach (var p in r.Problems.Take(10)) o.WriteLine("  " + p); return 0;
+                case "--chat-folder" when AppPaths.IsTest: try { if (a[1] == "list") { } else if (a[1] == "add") o.WriteLine("added " + ChatPlaces.Add(b, a[2])); else ChatPlaces.Remove(b, a[2]); } catch (ChatPlaces.Problem e) { o.WriteLine("problem " + e.Message); } foreach (var x in ChatPlaces.Rows(b)) o.WriteLine($"{x.Dir} | {x.About}"); return 0;
                 case "--sort": using (var c = b.Open()) new ProjectSorter(b).Run(c); o.WriteLine("sorted"); return 0;
                 case "--sync": var s = new TeamSync(b).Sync(); o.WriteLine($"sent {s.Sent} received {s.Received} people {string.Join(",", s.People)}{(s.Elsewhere.Count > 0 ? " elsewhere " + string.Join(", ", s.Elsewhere) : "")}"); return 0;
                 case "--sync-if-changed": var tw = new TeamSync(b); if (!tw.Changed()) { o.WriteLine("nothing new"); return 0; } var s2 = tw.Sync(); o.WriteLine($"sent {s2.Sent} received {s2.Received} people {string.Join(",", s2.People)}"); return 0;

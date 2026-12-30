@@ -16,7 +16,7 @@ jobs:
         suites:
           - web browser privacy accounts
           - guard vault journey luna vnext_eval secure_inbox
-          - invite teams two_people two_apps
+          - invite teams two_people two_apps chat_folders
           - code live graph feature_story
           - ask extras holdings strangers
     steps:

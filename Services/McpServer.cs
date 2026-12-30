@@ -59,7 +59,7 @@ public static class McpServer
             try
             {
                 Look();
-                using var live = new Live(Look);
+                using var live = new Live(Look, ChatPlaces.All(brain));
                 while (true) { Thread.Sleep(300_000); Look(); }
             }
             finally { try { leader.ReleaseMutex(); } catch { } }

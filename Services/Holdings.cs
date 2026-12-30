@@ -14,11 +14,19 @@ public static class Holdings
     }
     private static readonly Regex Place = new(@"[\\/]\.gemini[\\/](antigravity(?:-ide)?)[\\/](?:brain|conversations)[\\/]([0-9a-f-]{36})|[\\/]\.gemini[\\/](antigravity(?:-ide)?)[\\/][^\\/#]+#([0-9a-f-]{36})$|[\\/]\.claude[\\/]projects[\\/].*[\\/]([^\\/]+)\.jsonl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex Session = new("[0-9a-f]{8}-[0-9a-f-]{27}", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     /// <summary>The app each chat really came from. Antigravity and its editor keep their chats in two folders, and Claude Code is not the Claude website.</summary>
-    private static Dictionary<string, string> Origins(Microsoft.Data.Sqlite.SqliteConnection c)
+    private static Dictionary<string, string> Origins(Microsoft.Data.Sqlite.SqliteConnection c, List<ChatPlaces.Place> added)
     {
         var o = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); using var q = Brain.Cmd(c, "SELECT path FROM files"); using var r = q.ExecuteReader();
-        while (r.Read()) if (Place.Match(r.GetString(0)) is { Success: true } m) { if (m.Groups[5].Success) o[m.Groups[5].Value] = "Claude Code"; else { var (dir, id) = m.Groups[1].Success ? (m.Groups[1].Value, m.Groups[2].Value) : (m.Groups[3].Value, m.Groups[4].Value); if (dir.EndsWith("-ide", StringComparison.OrdinalIgnoreCase)) o.TryAdd(id, "Antigravity IDE"); else o[id] = "Antigravity"; } }
+        while (r.Read())
+        {
+            var path = r.GetString(0);
+            if (added.FirstOrDefault(p => p.Kind == "claude" && path.StartsWith(p.Dir, StringComparison.OrdinalIgnoreCase)) != null) { if (path.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) o[System.IO.Path.GetFileNameWithoutExtension(path)] = "Claude Code"; continue; }
+            if (added.FirstOrDefault(p => p.Kind == "antigravity" && path.StartsWith(p.Dir, StringComparison.OrdinalIgnoreCase)) is { } own) { if (Session.Match(path[own.Dir.Length..]) is { Success: true } n) o.TryAdd(n.Value, own.App); continue; }
+            if (Place.Match(path) is { Success: true } m) { if (m.Groups[5].Success) o[m.Groups[5].Value] = "Claude Code"; else { var (dir, id) = m.Groups[1].Success ? (m.Groups[1].Value, m.Groups[2].Value) : (m.Groups[3].Value, m.Groups[4].Value); if (dir.EndsWith("-ide", StringComparison.OrdinalIgnoreCase)) o.TryAdd(id, "Antigravity IDE"); else o[id] = "Antigravity"; } }
+        }
         return o;
     }
     private static string App(string source, string session, Dictionary<string, string> from) => from.TryGetValue(session, out var a) ? a : source == "Claude" ? "Claude website" : source == "Gemini" ? "Gemini website" : source;
@@ -26,7 +34,7 @@ public static class Holdings
 
     public static List<Row> All(Brain b)
     {
-        using var c = b.Open(); var from = Origins(c); var l = new List<(string App, int N, DateTime A, DateTime Z)>();
+        using var c = b.Open(); var from = Origins(c, ChatPlaces.All(b)); var l = new List<(string App, int N, DateTime A, DateTime Z)>();
         using (var q = Brain.Cmd(c, "SELECT source,session,n,started,updated FROM chats WHERE member='' AND pending=0 AND n>0 AND source NOT IN ('Notes','GitHub','LinkedIn','Messages')")) using (var r = q.ExecuteReader()) while (r.Read()) if (Brain.Time(r.GetString(3), out var a) && Brain.Time(r.GetString(4), out var z)) l.Add((App(r.GetString(0), r.GetString(1), from), r.GetInt32(2), a, z));
         return l.GroupBy(x => x.App).Select(g => { var a = g.Min(x => x.A); var z = g.Max(x => x.Z); return new Row(g.Key, g.Count(), g.Sum(x => x.N), a, z, Gaps(g.Select(x => (x.A, x.Z)), a, z), Way(g.Key)); }).OrderByDescending(x => x.Messages).ToList();
     }
@@ -74,7 +82,7 @@ public static class Holdings
     private static string Round(long n) => n >= 10000 ? $"{n / 1000:N0},000" : n >= 1000 ? $"{n / 100 * 100:N0}" : n.ToString();
     private static List<string> About(Brain b, HashSet<string> apps)
     {
-        using var c = b.Open(); var from = Origins(c); var n = new Dictionary<string, int>(); using var q = Brain.Cmd(c, "SELECT source,session,project FROM chats WHERE member='' AND pending=0 AND n>0"); using var r = q.ExecuteReader();
+        using var c = b.Open(); var from = Origins(c, ChatPlaces.All(b)); var n = new Dictionary<string, int>(); using var q = Brain.Cmd(c, "SELECT source,session,project FROM chats WHERE member='' AND pending=0 AND n>0"); using var r = q.ExecuteReader();
         while (r.Read()) if (r.GetString(2) != Brain.Unsorted && apps.Contains(App(r.GetString(0), r.GetString(1), from))) n[r.GetString(2)] = n.GetValueOrDefault(r.GetString(2)) + 1; return n.OrderByDescending(x => x.Value).Take(7).Select(x => $"{x.Key} ({x.Value:N0})").ToList();
     }
 }

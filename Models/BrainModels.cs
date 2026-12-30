@@ -158,6 +158,8 @@ public class AppSettings
     public DateTime? TeamLast { get; set; }
     public List<string> IgnoreTitles { get; set; } = new();
     public List<string> CodeScanRoots { get; set; } = new();
+    /// <summary>Folders with chats of AI apps that keep them somewhere else than usual.</summary>
+    public List<string> ChatFolders { get; set; } = new();
     public bool IdleCleanup { get; set; } = true;
     public bool AdvancedMcpTools { get; set; } = false;
     public string VaultCopyFormat { get; set; } = "lines";

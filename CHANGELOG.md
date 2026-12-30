@@ -1,5 +1,8 @@
 # What is new
 
+## 2.41.0, 30 December 2026
+- **Moved your chats? Add the folder yourself.** Settings, AI apps, Add a chat folder. It works for Claude Code, Codex and Antigravity on Windows, Mac and Linux. Pebbles only reads there, and new chats in it are saved like the others.
+
 ## 2.40.0, 29 December 2026
 - **One chat about two apps:** Pebbles now knows which part belongs to which app. An AI that asks about one gets only that part, also when the chat belongs to the other project. Name the app when you switch, so it can tell.
 - **Mac and Linux catch up with Windows:** a keyboard shortcut that works in every program, setting up a live team server, installing updates by itself, and chats from an Android phone (tested on Linux).
