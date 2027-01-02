@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <DefineConstants>$(DefineConstants);CROSS</DefineConstants>
-    <Version>2.41.0</Version>
+    <Version>2.43.2</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <NoWarn>$(NoWarn);CA1416;CS0618;CS8600;CS8602;CS8604;CS8605</NoWarn>

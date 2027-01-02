@@ -32,7 +32,6 @@ public partial class MainWindow
     private readonly ObservableCollection<AskRow> _asked = new(); private CancellationTokenSource? _asking;
     private long _mindAt = -120_000;
     private string _askSessionId = Guid.NewGuid().ToString("n");
-    private bool _micRecording; private string _micWav = "";
     private void LoadAsk()
     {
         AskList.ItemsSource ??= _asked; var ai = _b.Settings().LocalAi; AskInfo.Text = ai != "" && LocalAi.Ready(ai) ? $"Answered by {LocalAi.Name(ai)} on this PC. It can be wrong, so check the chats it names." : "Without a local AI you see the chats that fit. Choose one in Settings to get written answers."; AskOwn.IsChecked = _b.Settings().AskPersonal; AskBox.Focus(); var mind = new Services.Ask(_b.Settings().AskPersonal ? _b.For(Sections.All) : _b); if (Environment.TickCount64 - _mindAt > 120_000) { _mindAt = Environment.TickCount64; _ = Task.Run(() => mind.Ready(ai)); } ShowHoldings(); ShowSetup(); _ = Task.Run(() => { _b.Warm(); MeaningHost.Warm(_b); }); // the first question must not wait
@@ -44,7 +43,7 @@ public partial class MainWindow
     }
     private void AskBox_Changed(object s, TextChangedEventArgs e) => Ahead();
     private void Ahead() { AskHint.Visibility = AskBox.Text == "" ? Visibility.Visible : Visibility.Collapsed; if (AskBox.Text.Length == 1) LocalAi.Ahead(_b.Settings().LocalAi); }
-    private void AskBox_Key(object s, KeyEventArgs e) { if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; if (_asking == null) _ = Asking(AskBox.Text); } }
+    private void AskBox_Key(object? s, KeyEventArgs e) { if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; if (_asking == null) _ = Asking(AskBox.Text); } }
     private void Ask_Click(object s, RoutedEventArgs e) { if (_asking != null) _asking.Cancel(); else _ = Asking(AskBox.Text); }
     // ---- everything Ask needs, with one press ----
     private CancellationTokenSource? _setup; private string _setupSay = "";
@@ -74,7 +73,7 @@ public partial class MainWindow
         try { var l = await Task.Run(() => Holdings.All(_b)); HaveList.ItemsSource = l; HaveBtn.Visibility = l.Count > 0 ? Visibility.Visible : Visibility.Collapsed; if (l.Count > 0) HaveInfo.Text = $"{l.Sum(x => x.Chats):N0} chats from {l.Min(x => x.From):d MMM yyyy} to {(l.Max(x => x.To).Date == DateTime.Today ? "today" : l.Max(x => x.To).ToString("d MMM yyyy"))}"; }
         catch (Exception x) { Log.Write(x); }
     }
-    private void AskSample_Click(object s, RoutedEventArgs e) => _ = Asking((string)((Button)s).Content);
+    private void AskSample_Click(object s, RoutedEventArgs e) => _ = Asking(((Button)s).Tag as string ?? ((Button)s).Content?.ToString() ?? "");
     private void AskNew_Click(object s, RoutedEventArgs e) { _asking?.Cancel(); _asked.Clear(); _askSessionId = Guid.NewGuid().ToString("n"); AskEmpty.Visibility = Visibility.Visible; AskNew.Visibility = Visibility.Collapsed; AskHistoryPane.Visibility = Visibility.Collapsed; AskBox.Focus(); }
     private void AskHistory_Click(object s, RoutedEventArgs e)
     {

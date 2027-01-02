@@ -29,10 +29,17 @@ internal static class FeatureStory
         if (bucket == "") bucket = named != "" ? named : rows.Take(12).GroupBy(r => r.Project).Where(g => g.Key != "" && g.Key != Brain.Unsorted).OrderByDescending(g => g.Sum(x => x.Score)).FirstOrDefault()?.Key ?? "";
         if (bucket != "" && !b.MayProject(bucket)) return $"Project '{bucket}' is locked for this app in Pebbles -> Who can read what.";
         place ??= bucket == "" ? null : CodeMap.ResolveProject(b, bucket); if (place != null && !b.MayProject(place.Name)) place = null;
+        var repoChats = LinkedChats(b, place);
         if (bucket != "") rows = rows.Where(r => Portions.Same(r.Project, bucket)).ToList(); // a part of a chat can belong to another project than the chat
 
         // the notes an app makes when a chat gets too long repeat everything, so they say nothing about one feature
         rows = rows.Where(r => !r.Recap).ToList();
+        if (bucket != "" && place != null && rows.Count == 0 && repoChats.Count > 0)
+        {
+            var (allRows, _, _) = Evidence.About(b, about, "", 40);
+            rows = allRows.Where(r => !r.Recap && (Portions.Same(r.Project, bucket) || (repoChats.Contains(r.Chat.Id) && r.Project.Equals(r.Chat.Project, StringComparison.OrdinalIgnoreCase))))
+                .DistinctBy(r => (r.Chat.Id, r.No)).OrderByDescending(r => r.Score).ToList();
+        }
         double Cover(string t) { var low = t.ToLowerInvariant(); return words.Where(w => w.Forms.Any(f => Brain.Holds(low, f))).Sum(w => w.Weight) / Math.Max(0.01, words.Sum(w => w.Weight)); }
 
         // where it is in the code now
@@ -40,7 +47,7 @@ internal static class FeatureStory
         var parts = new List<CodeGraph.Part>(); var latin = words.Select(w => w.Forms.Where(f => f.Length > 2 && f.All(ch => ch < 128)).Take(4).ToList()).Where(l => l.Count > 0).ToList();
         if (place != null && latin.Count > 0) try { parts = CodeGraph.Of(root).Feature(string.Join(' ', latin.Select(l => l[0])), 30).Where(p => p.Core && p.F.Kind != "file").ToList(); double most = parts.Count > 0 ? parts.Max(p => p.Score) : 0; parts = parts.Where(p => p.Score >= most * 0.5).ToList(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         var changes = new List<Change>(); bool late = false; if (place != null && latin.Count > 0) { var found = homes.Take(4).AsParallel().AsOrdered().Select((h, i) => Commits(h, latin, i == 0 ? parts : new(), parts)).ToList(); late = found.Any(x => x == null); changes = found.SelectMany(x => x ?? new()).GroupBy(c => c.Title + "|" + c.At.ToString("yyyyMMddHH")).Select(g => g.First()).OrderByDescending(c => c.Score).Take(40).ToList(); }
-        Link(b, bucket, changes);
+        Link(b, bucket, root, changes);
 
         // a passage counts when it holds a word of the feature, or was said while its code was changed
         var linked = changes.Where(c => c.Chat != null).Select(c => c.Chat!.Id).ToHashSet(); if (words.Count > 0) { var on = rows.Where(r => Cover(r.Text) >= 0.4).ToList(); if (on.Count > 0) rows = on.Concat(rows.Except(on).Where(r => linked.Contains(r.Chat.Id))).ToList(); }
@@ -114,8 +121,24 @@ internal static class FeatureStory
         return (best > 0 ? "… " : "") + Brain.First(t[best..], Size);
     }
 
+    private static string Root(string w)
+    {
+        w = w.ToLowerInvariant();
+        if (w is "poll" or "polls" or "polling" or "polled") return "poll";
+        if (w is "notif" or "notifs" or "notify" or "notifies" or "notified" or "notifying" or "notification" or "notifications") return "notif";
+        if (w is "auth" or "authenticate" or "authenticated" or "authentication" or "authorize" or "authorization") return "auth";
+        if (w is "realtime" or "live") return "realtime";
+        foreach (var s in new[] { "ations", "ation", "ition", "ments", "ment", "ings", "ing", "ied", "ies", "ed", "es", "s" })
+            if (w.Length > s.Length + 3 && w.EndsWith(s, StringComparison.Ordinal)) { w = w[..^s.Length]; break; }
+        return w;
+    }
     private static HashSet<string> Pieces(string s) { var l = Piece.Matches(s).Select(m => m.Value.ToLowerInvariant()).ToList(); var h = l.ToHashSet(StringComparer.Ordinal); for (int i = 1; i < l.Count; i++) h.Add(l[i - 1] + l[i]); return h; }
-    private static bool Hit(HashSet<string> p, string w) => p.Contains(w) || w.Length > 4 && p.Any(x => x.StartsWith(w, StringComparison.Ordinal)) || w.Length > 4 && w[^1] == 's' && p.Contains(w[..^1]);
+    private static bool Hit(HashSet<string> p, string w)
+    {
+        if (p.Contains(w)) return true;
+        var rw = Root(w);
+        return p.Any(x => (w.Length >= 4 && x.StartsWith(w, StringComparison.Ordinal)) || (x.Length >= 4 && w.Length >= 5 && w.StartsWith(x, StringComparison.Ordinal)) || (rw.Length >= 4 && Root(x) == rw));
+    }
 
     /// <summary>Commits that belong to the feature: its words in the title, the text or a file name, or a change inside one of its functions.</summary>
     private static List<Change>? Commits(string root, List<List<string>> words, List<CodeGraph.Part> parts, List<CodeGraph.Part> known)
@@ -137,25 +160,46 @@ internal static class FeatureStory
         var home = known.Where(p => p.Lines < 1500).Select(p => p.F.File).Distinct().Where(f => { var q = Pieces(Path.GetFileName(f)); return words.Any(w => w.Any(x => Hit(q, x))); }).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var x in all) if (x.C.Files.Length <= 25 && x.C.Files.Any(home.Contains)) x.C.Score = Math.Max(x.C.Score, 0.45);
         // Git itself knows which commits changed the lines of a function, whatever their title says
-        var fns = parts.Where(p => p.F.Kind == "function" && p.Lines is > 1 and < 400).Take(5).ToList(); double best = fns.Count > 0 ? fns.Max(p => p.Score) : 0;
-        Parallel.ForEach(fns.Where(p => p.Score >= best * 0.5), new ParallelOptions { MaxDegreeOfParallelism = 3 }, p =>
+        var fns = parts.Where(p => p.F.Kind == "function" && p.Lines is > 1 and < 500).Take(8).ToList(); double best = fns.Count > 0 ? fns.Max(p => p.Score) : 0;
+        Parallel.ForEach(fns.Where(p => p.Score >= best * 0.4), new ParallelOptions { MaxDegreeOfParallelism = 3 }, p =>
         {
             var o = CodeLinks.Run(root, 15000, "log", "-s", "-n", "25", "--no-merges", "--format=%H", $"-L{p.F.Line},{p.F.Line + p.Lines - 1}:{p.F.File}"); if (o == null) return;
             foreach (var h in o.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) if (by.TryGetValue(h, out var c)) lock (c) { if (c.Fns.Add(p.F.Name) && c.Fns.Count == 1) c.Score += c.Files.Length > 25 ? 0.15 : 0.5; }
         });
-        double top = all.Max(x => x.C.Score); return all.Select(x => x.C).Where(c => c.Score >= Math.Max(0.4, Math.Min(0.45, top * 0.38))).OrderByDescending(c => c.Score).Take(40).GroupBy(c => c.Title + c.At.ToString("yyyyMMddHH")).Select(g => g.First()).ToList();
+        double top = all.Max(x => x.C.Score); return all.Select(x => x.C).Where(c => c.Score >= Math.Max(0.32, Math.Min(0.45, top * 0.35))).OrderByDescending(c => c.Score).Take(40).GroupBy(c => c.Title + c.At.ToString("yyyyMMddHH")).Select(g => g.First()).ToList();
+    }
+
+    private static HashSet<string> LinkedChats(Brain b, CodeProject? place)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        if (place == null || string.IsNullOrWhiteSpace(place.Root)) return ids;
+        var root = place.Root.TrimEnd('\\', '/');
+        foreach (var ch in b.List("c.member='' AND (lower(c.cwd)=lower($r) OR lower(c.cwd) LIKE lower($r)||'\\%' OR lower(c.cwd) LIKE lower($r)||'/%' OR EXISTS(SELECT 1 FROM repos rp WHERE rp.chat=c.id AND (lower(rp.root)=lower($r) OR lower(rp.root) LIKE lower($r)||'\\%' OR lower(rp.root) LIKE lower($r)||'/%')))", 100000, ("$r", root)))
+            ids.Add(ch.Id);
+        return ids;
     }
 
     /// <summary>The chat that was running when a commit was made.</summary>
-    private static void Link(Brain b, string project, List<Change> changes)
+    private static void Link(Brain b, string project, string root, List<Change> changes)
     {
-        if (changes.Count == 0 || project == "") return; var chats = b.List("c.member='' AND c.project=$p COLLATE NOCASE AND c.source IN ('Claude','Codex','Antigravity')", 100000, ("$p", project)); var read = new Dictionary<string, List<Msg>>();
-        foreach (var c in changes.OrderByDescending(c => c.Score).Take(20))
+        root = root.TrimEnd('\\', '/');
+        if (changes.Count == 0 || (project == "" && root == "")) return;
+        var cond = string.Join(" OR ", new[] {
+            project != "" ? "c.project=$p COLLATE NOCASE" : "",
+            root != "" ? "lower(c.cwd)=lower($r) OR lower(c.cwd) LIKE lower($r)||'\\%' OR lower(c.cwd) LIKE lower($r)||'/%' OR EXISTS(SELECT 1 FROM repos rp WHERE rp.chat=c.id AND (lower(rp.root)=lower($r) OR lower(rp.root) LIKE lower($r)||'\\%' OR lower(rp.root) LIKE lower($r)||'/%'))" : ""
+        }.Where(x => x != ""));
+        var chats = b.List($"c.member='' AND c.source IN ('Claude','Codex','Antigravity') AND ({cond})", 100000, ("$p", project), ("$r", root));
+        var read = new Dictionary<string, List<Msg>>(); var names = Portions.Names(b); var parts = new Dictionary<string, Dictionary<string, string>>();
+        foreach (var c in changes.OrderByDescending(c => c.Score).Take(30))
         {
             TimeSpan near = After;
-            foreach (var ch in chats.Where(x => x.Started - Before <= c.At && x.Updated + After >= c.At).Take(6))
+            foreach (var ch in chats.Where(x => x.Started - Before <= c.At && x.Updated + After >= c.At).Take(12))
             {
-                if (!read.TryGetValue(ch.Id, out var m)) read[ch.Id] = m = b.Messages(ch.Id); int i = m.FindLastIndex(x => x.Ts.Year > 2000 && x.Ts <= c.At + Before); if (i < 0 || c.At - m[i].Ts > near) continue;
+                if (!read.TryGetValue(ch.Id, out var m)) read[ch.Id] = m = b.Messages(ch.Id);
+                if (!parts.TryGetValue(ch.Id, out var pm)) parts[ch.Id] = pm = Portions.Of(b, ch, names);
+                int i = m.FindLastIndex(x => x.Ts.Year > 2000 && x.Ts <= c.At + Before); if (i < 0 || c.At - m[i].Ts > near) continue;
+                var part = pm.GetValueOrDefault(m[i].Key.Split("#c")[0]) ?? pm.GetValueOrDefault(m[i].Key, "");
+                if (project != "" && pm.Count > 0 && !Portions.Fits(part, ch.Project, project, true)) continue;
                 near = c.At - m[i].Ts; int ask = m.FindLastIndex(i, x => x.Role == "user"); c.Chat = ch; c.No = (ask >= 0 ? ask : i) + 1;
                 // what the AI reported about it: its last words before the commit, or its first after it
                 int told = m.FindLastIndex(i, i - Math.Max(ask, -1), x => x.Role != "user"); if (told < 0) told = m.FindIndex(i, x => x.Role != "user"); if (told >= 0 && m[told].Text != Sections.Locked && !Evidence.Recap.IsMatch(m[told].Text)) { c.Said = m[told]; c.SaidNo = told + 1; }

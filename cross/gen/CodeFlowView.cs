@@ -12,7 +12,7 @@ public sealed class CodeFlowView : Drawn
     public event Action<int>? Picked;
     private static IBrush B(string c) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(c)); return b; }
     private static Pen P(IBrush b, double w, bool dash = false) { var p = Look.Pen(b, w); if (dash) p.DashStyle = new DashStyle(new double[] { 3, 3 }, 0); return p; }
-    private static readonly IBrush Back = B("#FBFDFC"), InB = B(CodeMapView.InColor), OutB = B(CodeMapView.OutColor), InBg = B("#EFF5FD"), OutBg = B("#FDF4EA"), Me = B("#0B4A42"), White = B("#FFFFFF"), Pale = B("#BFE3D8"), Soft = B("#506B67");
+    private static readonly IBrush Back = B("#F9FAFB"), InB = B(CodeMapView.InColor), OutB = B(CodeMapView.OutColor), InBg = B("#EFF5FD"), OutBg = B("#FDF4EA"), Me = B("#0C5E53"), White = B("#FFFFFF"), Pale = B("#B8DCD6"), Soft = B("#5F6775");
     private static readonly Pen InP = P(InB, 1.4), OutP = P(OutB, 1.4), InD = P(InB, 1.3, true), OutD = P(OutB, 1.3, true), InThin = P(B("#B9D0F0"), 1), OutThin = P(B("#EBCBA4"), 1), InFat = P(InB, 2.2), OutFat = P(OutB, 2.2);
     private static readonly FontFamily Font = Look.Font; private static readonly Typeface Face = new(Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), Bold = new(Font, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     private const double H = 46, Gap = 10, Top = 48;

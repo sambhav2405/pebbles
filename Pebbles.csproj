@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- Releases are built with .NET 10 (see .github/workflows/build.yml). .NET 8 stays possible for local work. -->
+    <!-- Releases are built with .NET 8 (see .github/workflows/release.yml). -->
     <PebblesTfm Condition="'$(PebblesTfm)'==''">net8.0</PebblesTfm>
     <TargetFramework>$(PebblesTfm)-windows10.0.19041.0</TargetFramework>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
@@ -11,7 +11,7 @@
     <StartupObject>Pebbles.Program</StartupObject>
     <ApplicationIcon>Assets\pebbles.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.41.0</Version>
+    <Version>2.43.2</Version>
     <Company>Sambhav Jain</Company>
     <Product>Pebbles</Product>
     <Copyright>Copyright (c) 2026 Sambhav Jain. AGPL-3.0-only.</Copyright>

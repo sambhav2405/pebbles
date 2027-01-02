@@ -18,7 +18,7 @@ public static class Sections
     /// <summary>What stands in the database in place of a locked text.</summary>
     public const string Locked = "[Personal, locked]", LockedTitle = "Personal chat";
     /// <summary>Goes up when the rules change, so old chats are sorted again. What the AI or the user decided stays.</summary>
-    private const int Version = 2;
+    private const int Version = 3;
 
     private const RegexOptions O = RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
     private const string Me = @"(?:\b(?:my|mine|i|me|i'm|mera|meri|mere|mujhe|mujhko|main|hamare|hamari|apni)\b|मेरा|मेरी|मेरे|मुझे|मैं|हमारे|हमारी)";
@@ -89,14 +89,18 @@ CREATE TABLE IF NOT EXISTS reads(id INTEGER PRIMARY KEY, at TEXT, app TEXT, tool
             using var t = c.BeginTransaction(); using var put = Brain.Cmd(c, "INSERT OR REPLACE INTO sec VALUES($m,$c,$s,$b)", ("$m", 0L), ("$c", ""), ("$s", ""), ("$b", "")); put.Transaction = t;
             foreach (var (id, code, hand) in part)
             {
-                string now = Unsure;
                 using var q = Brain.Cmd(c, "SELECT m.id,m.role,CASE WHEN m.role='ai' THEN '' ELSE substr(m.text,1,3000) END,COALESCE(s.s,'') FROM msgs m LEFT JOIN sec s ON s.m=m.id WHERE m.chat=$i ORDER BY m.ts,m.id", ("$i", id)); q.Transaction = t;
                 var rows = new List<(long M, string Role, string Text, string S)>(); using (var r = q.ExecuteReader()) while (r.Read()) rows.Add((r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3)));
+                string now = Unsure;
+                string fallback = rows.FirstOrDefault(x => x.Role != "ai" && x.S is not ("" or Unsure or Personal)).S is { Length: > 0 } k0
+                    ? k0
+                    : rows.FirstOrDefault(x => x.S is not ("" or Unsure or Personal)).S is { Length: > 0 } k1 ? k1 : Unsure;
                 foreach (var x in rows)
                 {
                     if (x.S != "") { if (x.Role != "ai") now = x.S; continue; }
                     if (hand != "") now = hand; else if (x.Role != "ai") now = Of(x.Text, code, now);
-                    put.Parameters["$m"].Value = x.M; put.Parameters["$c"].Value = id; put.Parameters["$s"].Value = now; put.Parameters["$b"].Value = hand != "" ? "user" : "rule"; put.ExecuteNonQuery();
+                    var sec = x.Role == "ai" && hand == "" && now == Unsure ? fallback : now;
+                    put.Parameters["$m"].Value = x.M; put.Parameters["$c"].Value = id; put.Parameters["$s"].Value = sec; put.Parameters["$b"].Value = hand != "" ? "user" : "rule"; put.ExecuteNonQuery();
                 }
             }
             t.Commit();

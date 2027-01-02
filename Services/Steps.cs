@@ -31,7 +31,7 @@ public static class Steps
     private static string Lines(string s, string sign, int max) => s.Trim('\r', '\n') is { Length: > 0 } t ? string.Join("\n", Cut(Scrubber.Clean(t.Length > 100_000 ? t[..100_000] : t), max).Split('\n').Select(l => sign + l.TrimEnd('\r'))) : "";
 
     public static void Think(List<(string K, Step S)> to, DateTime at, string key, string text) { if (text.Trim() != "" && DateTime.Now - at < Age) to.Add((key, new() { Kind = "think", Ts = Brain.D(at), Text = Cut(Scrubber.Clean(text.Trim()), 2000) })); }
-    /// <summary>Understands the tools of Claude, Antigravity and Codex that change files or run commands. Reading and searching is left out.</summary>
+    /// <summary>Understands the tools of Claude, Antigravity, Codex and other AI apps: file edits, commands, file reads and code searches.</summary>
     public static void Tool(List<(string K, Step S)> to, DateTime at, string key, string name, JsonElement a)
     {
         if (DateTime.Now - at >= Age) return; if (a.ValueKind == JsonValueKind.String) { var raw = a.GetString() ?? ""; try { using var d = JsonDocument.Parse(raw); a = d.RootElement.Clone(); } catch (JsonException) { Patch(to, at, key, raw); return; } }
@@ -43,6 +43,25 @@ public static class Steps
         {
             var c = S(a, "CommandLine", "command", "cmd"); if (c.Contains("*** Begin Patch")) { Patch(to, at, key, c); return; } if (c == "") return;
             to.Add((key, new() { Kind = "run", Ts = Brain.D(at), Text = string.Join("\n", new[] { S(a, "toolSummary", "description"), Cut(Scrubber.Clean(c), 500) }.Where(x => x != "")) })); return;
+        }
+        if (name is "view_file" or "view_file_outline" or "view_code_item" or "list_dir")
+        {
+            var rp = S(a, "file_path", "TargetFile", "Path", "AbsolutePath", "File", "DirectoryPath");
+            if (rp == "" || CodeMap.Secret(rp) || Name(rp) is not { Length: > 0 } rf) return;
+            var span = a.TryGetProperty("StartLine", out var s1) && s1.ValueKind == JsonValueKind.Number
+                ? $":{s1}{(a.TryGetProperty("EndLine", out var e1) && e1.ValueKind == JsonValueKind.Number ? "-" + e1 : "")}" : "";
+            var sym = S(a, "NodePath", "ItemName");
+            to.Add(($"{key}/{to.Count}", new() { Kind = "think", Ts = Brain.D(at), File = rf, Text = Cut(Scrubber.Clean($"Read {rf}{span}{(sym != "" ? " " + sym : "")}"), 240) }));
+            return;
+        }
+        if (name is "grep_search" or "find_by_name" or "grep" or "glob" or "ripgrep" or "search_code")
+        {
+            var sq = S(a, "Query", "Pattern", "pattern", "query", "SearchQuery");
+            var sp = S(a, "SearchPath", "SearchDirectory", "Directory", "Path");
+            if (sq == "" && sp == "") return;
+            var sf = sp != "" && !CodeMap.Secret(sp) ? Name(sp) : "";
+            to.Add(($"{key}/{to.Count}", new() { Kind = "think", Ts = Brain.D(at), File = sf, Text = Cut(Scrubber.Clean($"{name}: {sq} {sf}".Trim()), 240) }));
+            return;
         }
         if (!Regex.IsMatch(name, "edit|write|replace")) return; var path2 = S(a, "file_path", "TargetFile", "Path", "AbsolutePath", "notebook_path");
         var parts = a.TryGetProperty("edits", out var l) || a.TryGetProperty("ReplacementChunks", out l) ? l : default;

@@ -48,17 +48,20 @@ public partial class Importer
             if (!f.Contains(AppPaths.P(@"\subagents\"))) l.Add(("claude", f, Path.GetFileNameWithoutExtension(f)));
         foreach (var d in Dirs("codex", @".codex\sessions", @".codex\archived_sessions"))
             foreach (var f in Find(d, "*.jsonl")) { var n = Path.GetFileNameWithoutExtension(f); l.Add(("codex", f, n.Length > 36 ? n[^36..] : n)); }
-        var logs = new HashSet<string>();
+        var logs = new HashSet<string>(); var docs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var root in antigravity)
         {
             bool extra = added.Any(p => p.Dir == root); var brain = Path.Combine(AppPaths.Home, AppPaths.P(root), "brain"); if (!Directory.Exists(brain)) continue;
             foreach (var dir in Directory.EnumerateDirectories(brain))
             {
-                var id = Path.GetFileName(dir); var log = Path.Combine(dir, ".system_generated", "logs");
+                var id = Path.GetFileName(dir); if (id.StartsWith('.')) continue; var log = Path.Combine(dir, ".system_generated", "logs");
                 var f = new[] { "transcript_full.jsonl", "transcript.jsonl" }.Select(n => Path.Combine(log, n)).FirstOrDefault(File.Exists);
                 if (f != null && (logs.Add(id) || extra)) l.Add(("antigravity", f, id));
-                foreach (var doc in new[] { "implementation_plan.md", "walkthrough.md" })
-                    if (File.Exists(Path.Combine(dir, doc))) l.Add(("agdoc", Path.Combine(dir, doc), id));
+                foreach (var doc in Directory.EnumerateFiles(dir, "*.md", SearchOption.TopDirectoryOnly))
+                {
+                    var name = Path.GetFileName(doc); if (name.StartsWith('.')) continue;
+                    if (docs.Add(id + "/" + name) || extra) l.Add(("agdoc", doc, id));
+                }
             }
         }
         foreach (var root in antigravity.Select(r => Path.Combine(r, "conversations")))
@@ -106,6 +109,14 @@ public partial class Importer
         }
         // v237 reads Antigravity chats again that were dropped because their first message had no text
         if (Brain.One(c, "SELECT v FROM marks WHERE k='v237'") == null) Brain.Exec(c, "DELETE FROM files WHERE path LIKE '%antigravity%transcript%.jsonl' AND NOT EXISTS(SELECT 1 FROM chats WHERE session<>'' AND instr(files.path,session)>0); INSERT OR REPLACE INTO marks VALUES('v237',1)");
+        // v242 indexes all top-level brain markdown artifacts, restores purged chunks, and extracts recent 30-day read/search steps
+        if (Brain.One(c, "SELECT v FROM marks WHERE k='v242'") == null)
+        {
+            using var q242 = Brain.Cmd(c, "DELETE FROM files WHERE path LIKE '%brain%.md' OR (path LIKE '%.jsonl' AND mtime>$m); INSERT OR REPLACE INTO marks VALUES('v242',1)", ("$m", DateTime.UtcNow.AddDays(-30).Ticks));
+            q242.ExecuteNonQuery();
+        }
+        // If an Antigravity chat now exists (e.g. from conversation_summaries.db) without its brain markdown artifact rows, re-queue its *.md artifacts
+        Brain.Exec(c, "DELETE FROM files WHERE path LIKE '%brain%.md' AND EXISTS(SELECT 1 FROM chats c WHERE c.source='Antigravity' AND c.session<>'' AND instr(files.path,c.session)>0 AND NOT EXISTS(SELECT 1 FROM msgs m WHERE m.chat=c.id AND m.k LIKE c.session||'/%.md'))");
         var seen = new Dictionary<string, (long, long, long)>(StringComparer.OrdinalIgnoreCase);
         using (var q = Brain.Cmd(c, "SELECT path,size,mtime,pos FROM files")) using (var r = q.ExecuteReader()) while (r.Read()) seen[r.GetString(0)] = (r.GetInt64(1), r.GetInt64(2), r.GetInt64(3));
         var jobs = Jobs(seen); int done = 0, msgs = 0, keys = 0; var problems = new List<string>(); var touched = new HashSet<string>();
@@ -136,7 +147,7 @@ public partial class Importer
         var id = AppPaths.Hash(p.Source + "/" + p.Job.Session, 10); int n = 0;
         int X(string sql, params (string, object?)[] a) { using var q = Brain.Cmd(c, sql, a); q.Transaction = t; return q.ExecuteNonQuery(); }
         if (p.Job.Kind == "note") X("DELETE FROM msgs WHERE chat=$i", ("$i", id));
-        if (p.Job.Kind == "agdoc") X("DELETE FROM msgs WHERE k=$k", ("$k", p.Msgs[0].Key));
+        if (p.Job.Kind == "agdoc" && p.Msgs.Count > 0) X("DELETE FROM msgs WHERE k=$k OR k LIKE $k||'#c%'", ("$k", p.Msgs[0].Key));
         foreach (var m0 in p.Msgs)
         {
             var m = m0;
@@ -260,7 +271,9 @@ public partial class Importer
                 case "agidx": p.Source = "Antigravity"; AntigravitySearch(j, p); break;
                 case "agdoc":
                     p.Source = "Antigravity";
-                    Add(p, "ai", File.GetLastWriteTime(j.Path), Path.GetFileNameWithoutExtension(j.Path).Replace('_', ' ') + "\n\n" + File.ReadAllText(j.Path), j.Session + "/" + Path.GetFileName(j.Path)); p.Skip = p.Msgs.Count == 0; break;
+                    var md = Path.GetFileNameWithoutExtension(j.Path).Replace('_', ' ') + "\n\n" + File.ReadAllText(j.Path);
+                    RecordTouched(p, md);
+                    Add(p, "ai", File.GetLastWriteTime(j.Path), md, j.Session + "/" + Path.GetFileName(j.Path)); p.Skip = p.Msgs.Count == 0; break;
                 case "note": Note(j, p); break;
             }
         }
@@ -346,8 +359,9 @@ public partial class Importer
         {
             var brainDir = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(logPath)));
             if (string.IsNullOrEmpty(brainDir) || !Directory.Exists(brainDir)) return;
-            foreach (var f in Directory.EnumerateFiles(brainDir, "*", SearchOption.TopDirectoryOnly)
-                .Where(x => MediaExtRx.IsMatch(x)).OrderByDescending(File.GetLastWriteTimeUtc).Take(12))
+            foreach (var f in Directory.EnumerateFiles(brainDir, "*", SearchOption.AllDirectories)
+                .Where(x => !x.Contains(".system_generated", StringComparison.OrdinalIgnoreCase) && !x.Contains("node_modules", StringComparison.OrdinalIgnoreCase) && MediaExtRx.IsMatch(x))
+                .OrderByDescending(File.GetLastWriteTimeUtc).Take(16))
                 p.Media.Add(AppPaths.P(f));
         }
         catch { }

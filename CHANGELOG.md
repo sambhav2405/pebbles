@@ -1,5 +1,15 @@
 # What is new
 
+## 2.43.1, 2 January 2027
+- **Native Graphify architecture clusters & God Nodes:** `get_repo_map` now groups files into architecture module clusters, surfaces cross-module flow counts and top hub symbols (**God Nodes**), and `trace_calls` tags wide hubs so AI agents locate exact targets in one call.
+- **Native Ponytail concise MCP discipline:** `read_chat` supports `concise=true` (structured summary + files changed + commits + `[code]`-stripped turns under ~5k chars) and tolerates `chat_id` / `project_id` / `folder` / `file_path` aliases; real-AI tokens dropped **79.6%** (`4.67M` vs `22.95M` without Pebbles, winning **15/15** paired tasks with `100%` accuracy and **6.37x** speed).
+- **Clearer App UI & Features Overview:** Split sidebar navigation into **MAIN** (`Ask`, `Chats`, `Projects`, `Map`) vs **TOOLS** (`About you`, `Team`, `Vault`), shortened noisy button labels/descriptions, added visual **Features Overview** graphic & updated interactive showcase.
+
+## 2.42.0, 2 January 2027
+- **Antigravity plans, checklists, artifacts, and tool steps are now searchable:** Pebbles indexes all top-level `brain/*.md` artifacts (`task.md`, `implementation_plan.md`, `walkthrough.md`, custom plans), recovers out-of-order timestamp sections safely while keeping `personal` chats locked, captures file read/search steps for the past 30 days, and includes media in `scratch/` and artifact subdirs.
+- **Better code navigation with fewer tokens:** `CodeGraph` and `CodeMap` now extract inline `<script>` JS functions inside `.html`/`.htm` files and single-line C# `=>` methods; `search_code` prioritizes source files and shows the enclosing `[FunctionName]`; `trace_calls` supports `include_code=true`.
+- **Stronger `feature_history`:** improved English stem matching (`polling`↔`poll`, `notifications`↔`notif`) and automatic cross-project linking via `cwd` / Git repo roots.
+
 ## 2.41.0, 30 December 2026
 - **Moved your chats? Add the folder yourself.** Settings, AI apps, Add a chat folder. It works for Claude Code, Codex and Antigravity on Windows, Mac and Linux. Pebbles only reads there, and new chats in it are saved like the others.
 

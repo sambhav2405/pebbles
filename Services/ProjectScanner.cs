@@ -142,7 +142,7 @@ public class ProjectScanner
             }
 
         // 2. Smart dev roots (bounded walk, never C:\)
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var home = AppPaths.Home;
         string[] relRoots =
         {
             @"source\repos", "Projects", "projects", "Dev", "dev", "Workspace", "workspace",
@@ -168,7 +168,7 @@ public class ProjectScanner
             var full = Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             var root = Path.GetPathRoot(full)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase)) return true;
-            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).TrimEnd(Path.DirectorySeparatorChar);
+            var home = AppPaths.Home.TrimEnd(Path.DirectorySeparatorChar);
             string[] containers =
             {
                 home,
