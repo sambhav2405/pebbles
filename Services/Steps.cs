@@ -44,7 +44,7 @@ public static class Steps
             var c = S(a, "CommandLine", "command", "cmd"); if (c.Contains("*** Begin Patch")) { Patch(to, at, key, c); return; } if (c == "") return;
             to.Add((key, new() { Kind = "run", Ts = Brain.D(at), Text = string.Join("\n", new[] { S(a, "toolSummary", "description"), Cut(Scrubber.Clean(c), 500) }.Where(x => x != "")) })); return;
         }
-        if (name is "read_file" or "view_file" or "view_file_outline" or "view_code_item" or "read" or "list_dir")
+        if (name is "view_file" or "view_file_outline" or "view_code_item" or "list_dir")
         {
             var rp = S(a, "file_path", "TargetFile", "Path", "AbsolutePath", "File", "DirectoryPath");
             if (rp == "" || CodeMap.Secret(rp) || Name(rp) is not { Length: > 0 } rf) return;

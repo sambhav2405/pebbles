@@ -290,7 +290,7 @@ public static class McpServer
                     int hitIdx = no != 0 ? Math.Clamp(no, 1, Math.Max(1, allMsgs.Count)) - 1 : Evidence.Near(b, allMsgs, around);
                     if (hitIdx < 0 || allMsgs.Count == 0) return "No matching text in this chat.";
                     int fromIdx = Math.Max(0, hitIdx - (concise ? 1 : 2)), toIdx = Math.Min(allMsgs.Count - 1, hitIdx + (concise ? 1 : 2));
-                    var tl = new StringBuilder($"# {(no != 0 ? "Message " + (hitIdx + 1) : "'" + around + "'")} in {chat.Title} ({chat.Project}, {chat.Updated:yyyy-MM-dd}) [{fromIdx + 1}..{toIdx + 1}/{allMsgs.Count}]\n\n");
+                    var tl = new StringBuilder($"# Timeline around {(no != 0 ? "message " + (hitIdx + 1) : "'" + around + "'")} in {chat.Title} ({chat.Project}, {chat.Updated:yyyy-MM-dd}) [{fromIdx + 1}..{toIdx + 1}/{allMsgs.Count}]\n\n");
                     for (int mi = fromIdx; mi <= toIdx; mi++)
                         tl.AppendLine($"[{mi + 1}] {(allMsgs[mi].Role == "user" ? "User" : allMsgs[mi].Role == "note" ? "Note" : "AI")} ({allMsgs[mi].Ts:yyyy-MM-dd HH:mm}): {Brain.First(allMsgs[mi].Text, mi == hitIdx ? (concise ? 2800 : 5000) : (concise ? 350 : 600))}");
                     tl.AppendLine("\nFocused excerpt shown. Request another message=N only if a needed detail is missing.");

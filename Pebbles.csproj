@@ -11,7 +11,7 @@
     <StartupObject>Pebbles.Program</StartupObject>
     <ApplicationIcon>Assets\pebbles.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.43.1</Version>
+    <Version>2.43.2</Version>
     <Company>Sambhav Jain</Company>
     <Product>Pebbles</Product>
     <Copyright>Copyright (c) 2026 Sambhav Jain. AGPL-3.0-only.</Copyright>
