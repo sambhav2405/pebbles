@@ -41,7 +41,7 @@ try:
     sc_txt = call('open', 'search_chats', query='QR scanner', scope='all')
     import re as _re; cid_m = _re.search(r'\[([^\]]+)\]', sc_txt)
     if cid_m:
-        dig = call('open', 'read_chat', id=cid_m.group(1), concise=True)
+        dig = call('open', 'read_chat', chat_id=cid_m.group(1), concise=True)
         check('Ponytail read_chat concise digest mode works', 'Ponytail digest' in dig and 'Key turns' in dig, dig)
     else:
         check('Ponytail read_chat concise digest mode works', False, sc_txt)

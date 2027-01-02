@@ -180,20 +180,30 @@ public static class McpServer
     }
     private static string Call(Brain b, string name, JsonObject a)
     {
-        string Need(string k) => a[k] is JsonValue v && v.TryGetValue<string>(out var s) && s.Trim() != "" ? s : throw new Bad($"'{k}' is missing.");
-        string Opt(string k) => a[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+        string Need(params string[] keys)
+        {
+            foreach (var k in keys)
+                if (a[k] is JsonValue v && v.TryGetValue<string>(out var s) && s.Trim() != "") return s;
+            throw new Bad($"'{keys[0]}' is missing.");
+        }
+        string Opt(params string[] keys)
+        {
+            foreach (var k in keys)
+                if (a[k] is JsonValue v && v.TryGetValue<string>(out var s) && s != "") return s;
+            return "";
+        }
         if (name is "scan_projects" or "get_repo_map" or "find_symbol" or "find_references" or "trace_calls" or "find_feature" or "feature_history" or "get_file_outline" or "search_code" or "read_code_slice" or "find_chats_for_commit" or "get_execution_map" && !b.Parts!.Contains(Sections.Technical)) throw new Bad("The user has not opened the technical part of their memory to this app.");
         if (name == "review_public_profiles" && !b.Parts!.Contains(Sections.Professional)) throw new Bad("The user has not opened the professional part of their memory to this app. They can do it in Pebbles, Settings.");
         switch (name)
         {
             case "get_profile": return b.Profile(a["full"] is JsonValue fv && fv.TryGetValue<bool>(out var full) && full);
             case "find_chats_for_commit":
-                var (cm, from) = new CodeLinks(b).For(Need("commit"));
+                var (cm, from) = new CodeLinks(b).For(Need("commit", "commit_sha", "sha"));
                 return cm == null ? "No project folder in Pebbles has this commit." : $"{cm.Line}\n{cm.At:yyyy-MM-dd HH:mm}\n" + (from.Count == 0 ? "No saved chat was running at that time." : string.Join("\n", from.Take(6).Select(c => $"[{c.Id}] {c.From}, {c.Project}: {Brain.First(c.Title, 80)}")));
             case "check_before_work":
-                return Scrubber.Clean(CodeGuard.CheckBeforeWork(b, Need("folder")).Summary);
+                return Scrubber.Clean(CodeGuard.CheckBeforeWork(b, Need("folder", "path", "project")).Summary);
             case "get_project_context":
-                var gpcProj = Evidence.ResolveBucket(b, Need("project"));
+                var gpcProj = Evidence.ResolveBucket(b, Need("project", "project_id", "folder"));
                 if (!b.MayProject(gpcProj)) throw new UnauthorizedAccessException($"Project '{gpcProj}' is locked for this app.");
                 int bt = a["budget_tokens"] is JsonValue btv && btv.TryGetValue<int>(out var btn) ? btn : 2000;
                 return b.ProjectContext(gpcProj, bt, Opt("cwd"));
@@ -239,7 +249,7 @@ public static class McpServer
                 })) + (_late ? "\nGitHub is slow right now, so the very newest may be missing." : "") + "\nUse read_chat with an id for details, with part=changes for the code changes or part=thinking for the reasoning.";
             case "find_evidence":
                 bool? wantContacts = a["include_contacts"] is JsonValue icv && icv.TryGetValue<bool>(out var icb) ? icb : null;
-                return Evidence.Get(b, Need("query"), Opt("project"), Opt("source"), Opt("scope"), a["max_chars"] is JsonValue cap && cap.TryGetValue<int>(out var chars) ? chars : 4000, wantContacts);
+                return Evidence.Get(b, Need("query"), Opt("project", "project_id"), Opt("source"), Opt("scope"), a["max_chars"] is JsonValue cap && cap.TryGetValue<int>(out var chars) ? chars : 4000, wantContacts);
             case "search_chats":
                 var qText = Need("query");
                 var expProj = Opt("project");
@@ -270,7 +280,7 @@ public static class McpServer
                     return $"[{c.Id}] {c.Updated:yyyy-MM-dd} | {c.Project} | why: {why} | rank: {idx+1} | size: ~{chars / 4} tok ({c.Count} msgs, ~{approxPages} pages) | {c.From}: {Brain.First(c.Title, 80)}\n  {Brain.First(c.Line2, 620)}";
                 }));
             case "read_chat":
-                var chat = b.Get(Need("id").Trim('[', ']', ' ')) ?? throw new Bad("No chat with that id. Use search_chats first.");
+                var chat = b.Get(Need("id", "chat_id").Trim('[', ']', ' ')) ?? throw new Bad("No chat with that id. Use search_chats first.");
                 var around = Opt("around").Trim();
                 int no = a["message"] is JsonValue mv && mv.TryGetValue<int>(out var mn) ? mn : 0;
                 bool concise = a["concise"] is JsonValue cv && cv.TryGetValue<bool>(out var cb) && cb;
@@ -346,38 +356,38 @@ public static class McpServer
                 return $"Found {projs.Count} projects on this PC:\n" + string.Join("\n", projs.Select(x =>
                     $"- {x.Name} ({x.Kind}{(x.Branch != "" ? ", " + x.Branch : "")}) | {x.Files} files, {x.Symbols} symbols, {x.ChatCount} chats | {x.Root}"));
             case "get_repo_map":
-                var rmProj = Need("project");
+                var rmProj = Need("project", "project_id", "folder");
                 if (CodeMap.ResolveProject(b, rmProj) is { } rmCp && !b.MayProject(rmCp.Name)) throw new UnauthorizedAccessException($"Project '{rmCp.Name}' is locked for this app.");
                 int maxLines = a["max_lines"] is JsonValue ml && ml.TryGetValue<int>(out var mln) ? mln : 140;
                 return Scrubber.Clean(CodeMap.BuildRepoMap(b, rmProj, Opt("focus"), maxLines), keepContacts: b.AllowContacts);
             case "find_symbol":
-                var fsProj = Opt("project");
+                var fsProj = Opt("project", "project_id");
                 if (fsProj != "" && CodeMap.ResolveProject(b, fsProj) is { } fsCp && !b.MayProject(fsCp.Name)) throw new UnauthorizedAccessException($"Project '{fsCp.Name}' is locked for this app.");
                 return Scrubber.Clean(CodeMap.FindSymbol(b, Need("name"), fsProj), keepContacts: b.AllowContacts);
             case "find_feature":
-                if (CodeMap.ResolveProject(b, Need("project")) is not { } ffp) return "No matching indexed project found. Call scan_projects first.";
+                if (CodeMap.ResolveProject(b, Need("project", "project_id", "folder")) is not { } ffp) return "No matching indexed project found. Call scan_projects first.";
                 if (!b.MayProject(ffp.Name)) throw new UnauthorizedAccessException($"Project '{ffp.Name}' is locked for this app.");
                 bool incCode = a["include_code"] is JsonValue icf && icf.TryGetValue<bool>(out var icfb) && icfb;
                 return Scrubber.Clean(CodeGraph.Of(ffp.Root).FeatureText(Need("feature"), Math.Clamp(a["max"] is JsonValue fmax && fmax.TryGetValue<int>(out var fmaxN) ? fmaxN : 40, 10, 80), incCode), keepContacts: b.AllowContacts);
             case "feature_history":
-                return FeatureStory.Get(b, Need("feature"), Opt("project"), a["max_chars"] is JsonValue fhm && fhm.TryGetValue<int>(out var fhn) ? fhn : 5000);
+                return FeatureStory.Get(b, Need("feature"), Opt("project", "project_id"), a["max_chars"] is JsonValue fhm && fhm.TryGetValue<int>(out var fhn) ? fhn : 5000);
             case "find_artifacts":
-                return Evidence.Get(b, Need("query"), Opt("project"), "", Opt("project") == "" ? "all" : "", 3600, forFiles: true);
+                return Evidence.Get(b, Need("query"), Opt("project", "project_id"), "", Opt("project", "project_id") == "" ? "all" : "", 3600, forFiles: true);
             case "trace_calls":
-                if (CodeMap.ResolveProject(b, Need("project")) is not { } tcp) return "No matching indexed project found. Call scan_projects first.";
+                if (CodeMap.ResolveProject(b, Need("project", "project_id", "folder")) is not { } tcp) return "No matching indexed project found. Call scan_projects first.";
                 if (!b.MayProject(tcp.Name)) throw new UnauthorizedAccessException($"Project '{tcp.Name}' is locked for this app.");
                 bool incTrace = a["include_code"] is JsonValue itv && itv.TryGetValue<bool>(out var itb) && itb;
                 return Scrubber.Clean(CodeGraph.Of(tcp.Root).Trace(Need("name"), a["depth"] is JsonValue dv && dv.TryGetValue<int>(out var dn) ? dn : 2, includeCode: incTrace), keepContacts: b.AllowContacts);
             case "find_references":
-                return Scrubber.Clean(CodeMap.FindReferences(b, Need("name"), Opt("project")), keepContacts: b.AllowContacts);
+                return Scrubber.Clean(CodeMap.FindReferences(b, Need("name"), Opt("project", "project_id")), keepContacts: b.AllowContacts);
             case "get_file_outline":
-                return Scrubber.Clean(CodeMap.GetFileOutline(b, Need("path")), keepContacts: b.AllowContacts);
+                return Scrubber.Clean(CodeMap.GetFileOutline(b, Need("path", "file_path", "file")), keepContacts: b.AllowContacts);
             case "search_code":
-                return CodeMap.SearchCode(b, Need("query"), Opt("project"));
+                return CodeMap.SearchCode(b, Need("query"), Opt("project", "project_id"));
             case "read_code_slice":
                 int sl = a["start_line"] is JsonValue slv && slv.TryGetValue<int>(out var sln) ? sln : 1;
                 int el = a["end_line"] is JsonValue elv && elv.TryGetValue<int>(out var eln) ? eln : sl + 79;
-                return CodeMap.ReadCodeSlice(b, Need("path"), sl, el);
+                return CodeMap.ReadCodeSlice(b, Need("path", "file_path", "file"), sl, el);
             case "get_project_dossier":
                 var dpProj = Evidence.ResolveBucket(b, Need("project"));
                 if (!b.MayProject(dpProj)) throw new UnauthorizedAccessException($"Project '{dpProj}' is locked for this app.");

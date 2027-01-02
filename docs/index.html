@@ -1,723 +1,1451 @@
 <!doctype html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Pebbles — One Private Memory for All Your AI Apps (Windows, macOS, Linux)</title>
-<meta name="description" content="Find your old AI chats again and let Claude Code, Codex, ChatGPT, Gemini & Antigravity remember what you built. Offline-first, encrypted, open source (AGPL-3.0) for Windows, macOS & Linux." />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-<style>
-:root{
-  /* Default: Editorial Emerald — Two Quiet Colors (#041411, #F6FAF8) + One Loud (#00E599) */
-  --bg:#041411;
-  --surface:#08221D;
-  --surface-2:#0D2E28;
-  --ink:#F5F7F3;
-  --muted:#9BBFB5;
-  --line:rgba(245,247,243,.13);
-  --accent:#00E599;
-  --on-accent:#031A13;
-  --light-card:#F6FAF8;
-  --light-ink:#091E1B;
-  --nav-blur:0px;
-}
-:root[data-theme="br38"]{
-  /* Exact @designwithbr 38% Golden Ratio Palette: Main #2477F2, Accent #B3F224, Light #A5C4F2, Dark #0E2D5C */
-  --bg:#091B3A;
-  --surface:#0E2D5C;
-  --surface-2:#143B75;
-  --ink:#F5F8FF;
-  --muted:#A5C4F2;
-  --line:rgba(165,196,242,.22);
-  --accent:#B3F224;
-  --on-accent:#0A1802;
-  --light-card:#F3F7FF;
-  --light-ink:#0E2D5C;
-}
-:root[data-theme="volt"]{
-  /* Editorial Charcoal & Volt (@samajhgaya.tech anti-AI-slop crisp contrast) */
-  --bg:#0A0D12;
-  --surface:#131922;
-  --surface-2:#1C2431;
-  --ink:#F7F8FA;
-  --muted:#A4B0C0;
-  --line:rgba(255,255,255,.12);
-  --accent:#FACC15;
-  --on-accent:#171200;
-  --light-card:#F6F7F9;
-  --light-ink:#0A0D12;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;background:var(--bg);color:var(--ink)}
-body{
-  font:15.5px/1.62 "Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;
-  background:var(--bg);
-  color:var(--ink);
-  overflow-x:clip;
-  transition:background .28s ease,color .28s ease;
-}
-h1,h2,h3,h4{font-family:"Bricolage Grotesque","Segoe UI",sans-serif;letter-spacing:-.025em;line-height:1.06}
-code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
-a{color:inherit}
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pebbles — One Private Memory for All Your AI Apps (Windows, macOS, Linux)</title>
+  <meta name="description"
+    content="Find your old AI chats again and let Claude Code, Codex, ChatGPT, Gemini & Antigravity remember what you built. Offline-first, encrypted, open source (AGPL-3.0) for Windows, macOS & Linux." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
+    rel="stylesheet" />
+  <style>
+    :root {
+      /* Default: Editorial Emerald — Two Quiet Colors (#041411, #F6FAF8) + One Loud (#00E599) */
+      --bg: #041411;
+      --surface: #08221D;
+      --surface-2: #0D2E28;
+      --ink: #F5F7F3;
+      --muted: #9BBFB5;
+      --line: rgba(245, 247, 243, .13);
+      --accent: #00E599;
+      --on-accent: #031A13;
+      --light-card: #F6FAF8;
+      --light-ink: #091E1B;
+      --nav-blur: 0px;
+    }
 
-/* Shell that recedes cleanly when sheet modal opens (@samajhgaya.tech Stack Recede 0.92) */
-#app-shell{
-  transition:transform .32s cubic-bezier(.22,1,.36,1),filter .32s ease,opacity .32s ease;
-  transform-origin:center top;
-}
-body.sheet-open #app-shell{
-  transform:scale(.92);
-  filter:brightness(.62);
-  pointer-events:none;
-}
+    :root[data-theme="br38"] {
+      /* Exact @designwithbr 38% Golden Ratio Palette: Main #2477F2, Accent #B3F224, Light #A5C4F2, Dark #0E2D5C */
+      --bg: #091B3A;
+      --surface: #0E2D5C;
+      --surface-2: #143B75;
+      --ink: #F5F8FF;
+      --muted: #A5C4F2;
+      --line: rgba(165, 196, 242, .22);
+      --accent: #B3F224;
+      --on-accent: #0A1802;
+      --light-card: #F3F7FF;
+      --light-ink: #0E2D5C;
+    }
 
-.wrap{width:min(1160px,100% - 36px);margin:0 auto}
+    :root[data-theme="volt"] {
+      /* Editorial Charcoal & Volt (@samajhgaya.tech anti-AI-slop crisp contrast) */
+      --bg: #0A0D12;
+      --surface: #131922;
+      --surface-2: #1C2431;
+      --ink: #F7F8FA;
+      --muted: #A4B0C0;
+      --line: rgba(255, 255, 255, .12);
+      --accent: #FACC15;
+      --on-accent: #171200;
+      --light-card: #F6F7F9;
+      --light-ink: #0A0D12;
+    }
 
-/* Sticky header with progressive blur (0 -> 20px on scroll) */
-header.site-nav{
-  position:sticky;top:12px;z-index:40;margin:14px auto 0;
-  width:min(1160px,100% - 32px);
-  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
-  padding:10px 14px 10px 20px;border-radius:999px;
-  background:color-mix(in srgb,var(--surface) 74%,transparent);
-  backdrop-filter:blur(var(--nav-blur,4px)) saturate(160%);
-  -webkit-backdrop-filter:blur(var(--nav-blur,4px)) saturate(160%);
-  border:1px solid var(--line);
-  box-shadow:0 16px 38px rgba(0,0,0,.28);
-}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:20px}
-.pebble-mark{display:inline-grid;place-items:center;width:30px;height:28px;border-radius:9px;background:var(--surface-2);border:1px solid var(--line)}
-.nav-links{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-.nav-links a{text-decoration:none;font-size:13.5px;font-weight:600;color:var(--muted);padding:7px 12px;border-radius:999px;transition:color .16s,background .16s}
-.nav-links a:hover{color:var(--ink);background:rgba(255,255,255,.07)}
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
 
-/* Expanding search bar */
-.cmd-search{position:relative;flex:1;max-width:290px;min-width:170px;transition:max-width .26s cubic-bezier(.22,1,.36,1)}
-.cmd-search:focus-within{max-width:360px}
-.cmd-search input{
-  width:100%;border-radius:999px;border:1px solid var(--line);
-  background:rgba(255,255,255,.06);color:var(--ink);
-  padding:8px 62px 8px 34px;font:600 13px "Plus Jakarta Sans",sans-serif;outline:none;
-  transition:border-color .18s,background .18s;
-}
-.cmd-search input:focus{border-color:var(--accent);background:rgba(255,255,255,.1)}
-.cmd-search .ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.75;pointer-events:none}
-.cmd-search .kbd{position:absolute;right:9px;top:50%;transform:translateY(-50%);font:700 10px "JetBrains Mono",monospace;padding:3px 6px;border-radius:6px;background:rgba(255,255,255,.1);color:var(--muted);pointer-events:none}
-.search-pop{
-  position:absolute;left:0;right:0;top:calc(100% + 8px);
-  background:var(--surface);border:1px solid var(--line);border-radius:16px;
-  padding:8px;box-shadow:0 24px 48px rgba(0,0,0,.48);display:none;z-index:60;
-}
-.search-pop.open{display:block}
-.skel{height:38px;border-radius:10px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.11),rgba(255,255,255,.04));background-size:200% 100%;animation:shimmer 1s infinite;margin:4px 0}
-@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
-.res-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:9px 11px;border-radius:10px;border:0;background:transparent;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
-.res-row:hover{background:rgba(255,255,255,.08)}
-.res-row b{display:block;font-size:13px}.res-row small{color:var(--muted);font-size:11.5px}
-.res-badge{font:700 10.5px "JetBrains Mono",monospace;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.09);color:var(--accent);white-space:nowrap}
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--ink)
+    }
 
-.theme-pills{display:flex;gap:6px;align-items:center}
-.theme-pills button{
-  width:22px;height:22px;border-radius:50%;border:2px solid var(--line);cursor:pointer;
-  transition:transform .15s,outline-offset .15s;
-}
-.theme-pills button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px;transform:scale(1.1)}
+    body {
+      font: 15.5px/1.62 "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      overflow-x: clip;
+      transition: background .28s ease, color .28s ease;
+    }
 
-/* Buttons */
-.btn{
-  display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:12px;
-  font-weight:700;font-size:14px;text-decoration:none;cursor:pointer;border:0;
-  transition:transform .16s,opacity .16s,background .16s;
-}
-.btn:hover{transform:translateY(-1px)}
-.btn-loud{background:var(--accent);color:var(--on-accent)}
-.btn-quiet{background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
+    h1,
+    h2,
+    h3,
+    h4 {
+      font-family: "Bricolage Grotesque", "Segoe UI", sans-serif;
+      letter-spacing: -.025em;
+      line-height: 1.06
+    }
 
-/* Hero */
-.hero{padding:64px 0 42px;display:grid;grid-template-columns:1.08fr .92fr;gap:40px;align-items:center}
-.eyebrow{
-  display:inline-flex;align-items:center;gap:8px;font:700 12px "JetBrains Mono",monospace;
-  color:var(--muted);padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);margin-bottom:18px;
-}
-.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
-.hero h1{font-size:clamp(38px,5.2vw,64px);font-weight:800;margin-bottom:16px}
-.hero h1 .focus-word{color:var(--accent)}
-.hero .lead{font-size:17.5px;color:var(--muted);max-width:52ch;margin-bottom:22px}
-.prompt-pill{
-  display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;
-  background:#020A08;border:1px solid var(--line);font:500 13.5px "JetBrains Mono",monospace;margin-bottom:24px;
-}
-.prompt-pill span.arrow{color:var(--accent);font-weight:700}
-.hero-cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
-.os-row{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
-.os-row span{display:inline-flex;align-items:center;gap:6px}
+    code,
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, monospace
+    }
 
-/* Right hero showcase frame */
-.hero-stage{
-  background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:12px;
-  box-shadow:0 36px 70px rgba(0,0,0,.45);position:relative;
-}
-.stage-top{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 10px;font-size:12px;color:var(--muted)}
-.dots{display:flex;gap:6px}.dots i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.22);display:block}
-.hero-stage img{width:100%;border-radius:14px;display:block}
+    a {
+      color: inherit
+    }
 
-/* Number roll strip */
-.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:28px 0 64px}
-.metric{
-  background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px 20px;
-}
-.metric.loud{background:var(--light-card);color:var(--light-ink)}
-.metric .val{font:800 clamp(34px,4vw,46px)/1 "Bricolage Grotesque",sans-serif;letter-spacing:-.03em}
-.metric.loud .val{color:var(--light-ink)}
-.metric .val span.acc{color:var(--accent)}
-.metric.loud .val span.acc{color:#0B4A42}
-.metric p{margin-top:8px;font-size:13.5px;color:var(--muted)}
-.metric.loud p{color:#415954}
+    /* Shell that recedes cleanly when sheet modal opens (@samajhgaya.tech Stack Recede 0.92) */
+    #app-shell {
+      transition: transform .32s cubic-bezier(.22, 1, .36, 1), filter .32s ease, opacity .32s ease;
+      transform-origin: center top;
+    }
 
-/* Interactive Sliding Tab Pill Section (@samajhgaya.tech Tab Pill Glide) */
-section.block{padding:56px 0;border-top:1px solid var(--line);scroll-margin-top:84px}
-.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:26px}
-.sec-head h2{font-size:clamp(28px,3.6vw,44px)}
-.sec-head p{color:var(--muted);max-width:52ch}
+    body.sheet-open #app-shell {
+      transform: scale(.92);
+      filter: brightness(.62);
+      pointer-events: none;
+    }
 
-.tab-bar{
-  position:relative;display:inline-flex;gap:4px;padding:5px;border-radius:999px;
-  background:var(--surface);border:1px solid var(--line);margin-bottom:22px;flex-wrap:wrap;
-}
-.tab-glider{
-  position:absolute;top:5px;left:5px;height:calc(100% - 10px);border-radius:999px;
-  background:var(--accent);transition:transform .32s cubic-bezier(.34,1.45,.64,1),width .32s cubic-bezier(.34,1.45,.64,1);
-  z-index:0;pointer-events:none;
-}
-.tab-btn{
-  position:relative;z-index:1;border:0;background:transparent;color:var(--muted);
-  font:700 13.5px "Plus Jakarta Sans",sans-serif;padding:9px 18px;border-radius:999px;cursor:pointer;
-  transition:color .2s;
-}
-.tab-btn.active{color:var(--on-accent)}
+    .wrap {
+      width: min(1160px, 100% - 36px);
+      margin: 0 auto
+    }
 
-.showcase-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:24px;align-items:center}
-.showcase-img{
-  background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:12px;overflow:hidden;
-}
-.showcase-img img{width:100%;border-radius:12px;display:block;transition:opacity .2s ease}
-.showcase-copy{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px}
-.showcase-copy h3{font-size:26px;margin-bottom:10px}
-.showcase-copy p{color:var(--muted);margin-bottom:16px}
-.bullet-list{list-style:none;display:grid;gap:10px}
-.bullet-list li{display:flex;gap:10px;align-items:flex-start;font-size:14px}
-.bullet-list li b{color:var(--accent);font-family:"JetBrains Mono",monospace;white-space:nowrap;flex:none;min-width:118px}
+    /* Sticky header with progressive blur (0 -> 20px on scroll) */
+    header.site-nav {
+      position: sticky;
+      top: 12px;
+      z-index: 40;
+      margin: 14px auto 0;
+      width: min(1160px, 100% - 32px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 10px 14px 10px 20px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--surface) 74%, transparent);
+      backdrop-filter: blur(var(--nav-blur, 4px)) saturate(160%);
+      -webkit-backdrop-filter: blur(var(--nav-blur, 4px)) saturate(160%);
+      border: 1px solid var(--line);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, .28);
+    }
 
-/* @lottiewizard interactive switches: "Show what it does" */
-.switch-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:stretch}
-.switch-list{display:grid;gap:12px}
-.sw-card{
-  display:flex;align-items:center;justify-content:space-between;gap:16px;
-  padding:16px 18px;border-radius:16px;background:var(--surface);border:1px solid var(--line);cursor:pointer;
-  transition:border-color .2s,background .2s;
-}
-.sw-card.on{border-color:var(--accent);background:var(--surface-2)}
-.sw-card h4{font-size:16px;margin-bottom:3px}
-.sw-card small{font-size:13px;color:var(--muted);display:block}
-.pill-sw{
-  width:46px;height:26px;border-radius:999px;background:rgba(255,255,255,.18);padding:3px;flex:none;
-  position:relative;transition:background .22s ease;
-}
-.pill-sw i{
-  display:block;width:20px;height:20px;border-radius:50%;background:#fff;
-  transition:transform .24s cubic-bezier(.34,1.56,.64,1);
-}
-.sw-card.on .pill-sw{background:var(--accent)}
-.sw-card.on .pill-sw i{transform:translateX(20px)}
-.live-inspector{
-  background:#020B09;border:1px solid var(--line);border-radius:20px;padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;
-}
-.live-inspector .term-head{display:flex;justify-content:space-between;font:600 12px "JetBrains Mono",monospace;color:var(--muted)}
-.live-box{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:16px;font:500 13.5px/1.55 "JetBrains Mono",monospace;min-height:175px}
-.cipher{color:var(--accent)}
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-weight: 800;
+      font-size: 20px
+    }
 
-/* @designwithbr Golden-38 Color Lab */
-.color-lab{
-  display:grid;grid-template-columns:1fr 1fr;gap:24px;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:26px;
-}
-.swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
-.swatch{border-radius:14px;padding:14px 10px;min-height:110px;display:flex;flex-direction:column;justify-content:space-between;font:700 12px "JetBrains Mono",monospace;border:1px solid rgba(255,255,255,.15)}
+    .pebble-mark {
+      display: inline-grid;
+      place-items: center;
+      width: 30px;
+      height: 28px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--line)
+    }
 
-/* Inspiration Credits & Benchmark grid */
-.credits-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.credit-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:10px}
-.credit-card .tag{font:700 11px "JetBrains Mono",monospace;color:var(--accent);text-transform:uppercase}
-.credit-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:8px}
-.credit-links a{font-size:12.5px;font-weight:700;padding:6px 11px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);text-decoration:none}
-.credit-links a:hover{border-color:var(--accent)}
+    .nav-links {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-wrap: wrap
+    }
 
-.bench-pics{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
-.bench-pics img{width:100%;border-radius:16px;border:1px solid var(--line)}
+    .nav-links a {
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 7px 12px;
+      border-radius: 999px;
+      transition: color .16s, background .16s
+    }
 
-/* Hold-to-Download Sheet Modal (@samajhgaya.tech Stack Recede + Hold to Confirm) */
-.sheet-backdrop{
-  position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:end center;z-index:80;padding:16px;
-}
-.sheet-backdrop.open{display:grid}
-.sheet{
-  width:min(620px,100%);background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:28px;
-  box-shadow:0 36px 80px rgba(0,0,0,.6);animation:rise .26s cubic-bezier(.22,1,.36,1);
-}
-@keyframes rise{from{transform:translateY(34px);opacity:0}to{transform:none;opacity:1}}
-.dl-rows{display:grid;gap:10px;margin:18px 0}
-.dl-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);text-decoration:none}
-.dl-row:hover{border-color:var(--accent)}
-.hold-btn{
-  position:relative;overflow:hidden;width:100%;padding:15px 20px;border-radius:14px;border:0;cursor:pointer;
-  background:#020A08;color:var(--ink);font:700 14.5px "Plus Jakarta Sans",sans-serif;user-select:none;
-}
-.hold-fill{position:absolute;inset:0;width:0%;background:var(--accent);transition:none;z-index:0}
-.hold-btn span{position:relative;z-index:1}
+    .nav-links a:hover {
+      color: var(--ink);
+      background: rgba(255, 255, 255, .07)
+    }
 
-footer{padding:36px 0 60px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}
+    /* Expanding search bar */
+    .cmd-search {
+      position: relative;
+      flex: 1;
+      max-width: 290px;
+      min-width: 170px;
+      transition: max-width .26s cubic-bezier(.22, 1, .36, 1)
+    }
 
-@media(max-width:880px){
-  .hero,.showcase-grid,.switch-grid,.color-lab,.credits-grid,.bench-pics{grid-template-columns:1fr}
-  .metrics{grid-template-columns:1fr 1fr}
-}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-</style>
+    .cmd-search:focus-within {
+      max-width: 360px
+    }
+
+    .cmd-search input {
+      width: 100%;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .06);
+      color: var(--ink);
+      padding: 8px 62px 8px 34px;
+      font: 600 13px "Plus Jakarta Sans", sans-serif;
+      outline: none;
+      transition: border-color .18s, background .18s;
+    }
+
+    .cmd-search input:focus {
+      border-color: var(--accent);
+      background: rgba(255, 255, 255, .1)
+    }
+
+    .cmd-search .ico {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      opacity: .75;
+      pointer-events: none
+    }
+
+    .cmd-search .kbd {
+      position: absolute;
+      right: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      font: 700 10px "JetBrains Mono", monospace;
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, .1);
+      color: var(--muted);
+      pointer-events: none
+    }
+
+    .search-pop {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 8px);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 8px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, .48);
+      display: none;
+      z-index: 60;
+    }
+
+    .search-pop.open {
+      display: block
+    }
+
+    .skel {
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .11), rgba(255, 255, 255, .04));
+      background-size: 200% 100%;
+      animation: shimmer 1s infinite;
+      margin: 4px 0
+    }
+
+    @keyframes shimmer {
+      0% {
+        background-position: 200% 0
+      }
+
+      100% {
+        background-position: -200% 0
+      }
+    }
+
+    .res-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      font: inherit
+    }
+
+    .res-row:hover {
+      background: rgba(255, 255, 255, .08)
+    }
+
+    .res-row b {
+      display: block;
+      font-size: 13px
+    }
+
+    .res-row small {
+      color: var(--muted);
+      font-size: 11.5px
+    }
+
+    .res-badge {
+      font: 700 10.5px "JetBrains Mono", monospace;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .09);
+      color: var(--accent);
+      white-space: nowrap
+    }
+
+    .theme-pills {
+      display: flex;
+      gap: 6px;
+      align-items: center
+    }
+
+    .theme-pills button {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--line);
+      cursor: pointer;
+      transition: transform .15s, outline-offset .15s;
+    }
+
+    .theme-pills button[aria-pressed="true"] {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      transform: scale(1.1)
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 22px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: none;
+      cursor: pointer;
+      border: 0;
+      transition: transform .16s, opacity .16s, background .16s;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px)
+    }
+
+    .btn-loud {
+      background: var(--accent);
+      color: var(--on-accent)
+    }
+
+    .btn-quiet {
+      background: var(--surface-2);
+      color: var(--ink);
+      border: 1px solid var(--line)
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 42px;
+      display: grid;
+      grid-template-columns: 1.08fr .92fr;
+      gap: 40px;
+      align-items: center
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font: 700 12px "JetBrains Mono", monospace;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      margin-bottom: 18px;
+    }
+
+    .eyebrow i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: inline-block
+    }
+
+    .hero h1 {
+      font-size: clamp(38px, 5.2vw, 64px);
+      font-weight: 800;
+      margin-bottom: 16px
+    }
+
+    .hero h1 .focus-word {
+      color: var(--accent)
+    }
+
+    .hero .lead {
+      font-size: 17.5px;
+      color: var(--muted);
+      max-width: 52ch;
+      margin-bottom: 22px
+    }
+
+    .prompt-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: #020A08;
+      border: 1px solid var(--line);
+      font: 500 13.5px "JetBrains Mono", monospace;
+      margin-bottom: 24px;
+    }
+
+    .prompt-pill span.arrow {
+      color: var(--accent);
+      font-weight: 700
+    }
+
+    .hero-cta {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 16px
+    }
+
+    .os-row {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--muted)
+    }
+
+    .os-row span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px
+    }
+
+    /* Right hero showcase frame */
+    .hero-stage {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 12px;
+      box-shadow: 0 36px 70px rgba(0, 0, 0, .45);
+      position: relative;
+    }
+
+    .stage-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 10px;
+      font-size: 12px;
+      color: var(--muted)
+    }
+
+    .dots {
+      display: flex;
+      gap: 6px
+    }
+
+    .dots i {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .22);
+      display: block
+    }
+
+    .hero-stage img {
+      width: 100%;
+      border-radius: 14px;
+      display: block
+    }
+
+    /* Number roll strip */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin: 28px 0 64px
+    }
+
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px 20px;
+    }
+
+    .metric.loud {
+      background: var(--light-card);
+      color: var(--light-ink)
+    }
+
+    .metric .val {
+      font: 800 clamp(34px, 4vw, 46px)/1 "Bricolage Grotesque", sans-serif;
+      letter-spacing: -.03em
+    }
+
+    .metric.loud .val {
+      color: var(--light-ink)
+    }
+
+    .metric .val span.acc {
+      color: var(--accent)
+    }
+
+    .metric.loud .val span.acc {
+      color: #0B4A42
+    }
+
+    .metric p {
+      margin-top: 8px;
+      font-size: 13.5px;
+      color: var(--muted)
+    }
+
+    .metric.loud p {
+      color: #415954
+    }
+
+    /* Interactive Sliding Tab Pill Section (@samajhgaya.tech Tab Pill Glide) */
+    section.block {
+      padding: 56px 0;
+      border-top: 1px solid var(--line);
+      scroll-margin-top: 84px
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 26px
+    }
+
+    .sec-head h2 {
+      font-size: clamp(28px, 3.6vw, 44px)
+    }
+
+    .sec-head p {
+      color: var(--muted);
+      max-width: 52ch
+    }
+
+    .tab-bar {
+      position: relative;
+      display: inline-flex;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+
+    .tab-glider {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      height: calc(100% - 10px);
+      border-radius: 999px;
+      background: var(--accent);
+      transition: transform .32s cubic-bezier(.34, 1.45, .64, 1), width .32s cubic-bezier(.34, 1.45, .64, 1);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .tab-btn {
+      position: relative;
+      z-index: 1;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: 700 13.5px "Plus Jakarta Sans", sans-serif;
+      padding: 9px 18px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: color .2s;
+    }
+
+    .tab-btn.active {
+      color: var(--on-accent)
+    }
+
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 24px;
+      align-items: center
+    }
+
+    .showcase-img {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    .showcase-img img {
+      width: 100%;
+      border-radius: 12px;
+      display: block;
+      transition: opacity .2s ease
+    }
+
+    .showcase-copy {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 28px
+    }
+
+    .showcase-copy h3 {
+      font-size: 26px;
+      margin-bottom: 10px
+    }
+
+    .showcase-copy p {
+      color: var(--muted);
+      margin-bottom: 16px
+    }
+
+    .bullet-list {
+      list-style: none;
+      display: grid;
+      gap: 10px
+    }
+
+    .bullet-list li {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      font-size: 14px
+    }
+
+    .bullet-list li b {
+      color: var(--accent);
+      font-family: "JetBrains Mono", monospace;
+      white-space: nowrap;
+      flex: none;
+      min-width: 118px
+    }
+
+    /* @lottiewizard interactive switches: "Show what it does" */
+    .switch-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: stretch
+    }
+
+    .switch-list {
+      display: grid;
+      gap: 12px
+    }
+
+    .sw-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 18px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+
+    .sw-card.on {
+      border-color: var(--accent);
+      background: var(--surface-2)
+    }
+
+    .sw-card h4 {
+      font-size: 16px;
+      margin-bottom: 3px
+    }
+
+    .sw-card small {
+      font-size: 13px;
+      color: var(--muted);
+      display: block
+    }
+
+    .pill-sw {
+      width: 46px;
+      height: 26px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .18);
+      padding: 3px;
+      flex: none;
+      position: relative;
+      transition: background .22s ease;
+    }
+
+    .pill-sw i {
+      display: block;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform .24s cubic-bezier(.34, 1.56, .64, 1);
+    }
+
+    .sw-card.on .pill-sw {
+      background: var(--accent)
+    }
+
+    .sw-card.on .pill-sw i {
+      transform: translateX(20px)
+    }
+
+    .live-inspector {
+      background: #020B09;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .live-inspector .term-head {
+      display: flex;
+      justify-content: space-between;
+      font: 600 12px "JetBrains Mono", monospace;
+      color: var(--muted)
+    }
+
+    .live-box {
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      font: 500 13.5px/1.55 "JetBrains Mono", monospace;
+      min-height: 175px
+    }
+
+    .cipher {
+      color: var(--accent)
+    }
+
+    /* @designwithbr Golden-38 Color Lab */
+    .color-lab {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 26px;
+    }
+
+    .swatches {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 16px
+    }
+
+    .swatch {
+      border-radius: 14px;
+      padding: 14px 10px;
+      min-height: 110px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font: 700 12px "JetBrains Mono", monospace;
+      border: 1px solid rgba(255, 255, 255, .15)
+    }
+
+    /* Inspiration Credits & Benchmark grid */
+    .credits-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px
+    }
+
+    .credit-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px
+    }
+
+    .credit-card .tag {
+      font: 700 11px "JetBrains Mono", monospace;
+      color: var(--accent);
+      text-transform: uppercase
+    }
+
+    .credit-links {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: auto;
+      padding-top: 8px
+    }
+
+    .credit-links a {
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      text-decoration: none
+    }
+
+    .credit-links a:hover {
+      border-color: var(--accent)
+    }
+
+    .bench-pics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 20px
+    }
+
+    .bench-pics img {
+      width: 100%;
+      border-radius: 16px;
+      border: 1px solid var(--line)
+    }
+
+    /* Hold-to-Download Sheet Modal (@samajhgaya.tech Stack Recede + Hold to Confirm) */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .55);
+      display: none;
+      place-items: end center;
+      z-index: 80;
+      padding: 16px;
+    }
+
+    .sheet-backdrop.open {
+      display: grid
+    }
+
+    .sheet {
+      width: min(620px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      padding: 28px;
+      box-shadow: 0 36px 80px rgba(0, 0, 0, .6);
+      animation: rise .26s cubic-bezier(.22, 1, .36, 1);
+    }
+
+    @keyframes rise {
+      from {
+        transform: translateY(34px);
+        opacity: 0
+      }
+
+      to {
+        transform: none;
+        opacity: 1
+      }
+    }
+
+    .dl-rows {
+      display: grid;
+      gap: 10px;
+      margin: 18px 0
+    }
+
+    .dl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      text-decoration: none
+    }
+
+    .dl-row:hover {
+      border-color: var(--accent)
+    }
+
+    .hold-btn {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      padding: 15px 20px;
+      border-radius: 14px;
+      border: 0;
+      cursor: pointer;
+      background: #020A08;
+      color: var(--ink);
+      font: 700 14.5px "Plus Jakarta Sans", sans-serif;
+      user-select: none;
+    }
+
+    .hold-fill {
+      position: absolute;
+      inset: 0;
+      width: 0%;
+      background: var(--accent);
+      transition: none;
+      z-index: 0
+    }
+
+    .hold-btn span {
+      position: relative;
+      z-index: 1
+    }
+
+    footer {
+      padding: 36px 0 60px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13.5px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px
+    }
+
+    @media(max-width:880px) {
+
+      .hero,
+      .showcase-grid,
+      .switch-grid,
+      .color-lab,
+      .credits-grid,
+      .bench-pics {
+        grid-template-columns: 1fr
+      }
+
+      .metrics {
+        grid-template-columns: 1fr 1fr
+      }
+    }
+
+    @media(prefers-reduced-motion:reduce) {
+      * {
+        transition: none !important;
+        animation: none !important
+      }
+    }
+  </style>
 </head>
+
 <body>
 
-<div id="app-shell">
-  <header class="site-nav">
-    <a class="brand" href="#top">
-      <span class="pebble-mark">
-        <svg width="20" height="18" viewBox="0 0 26 24"><ellipse cx="9" cy="18" rx="8.5" ry="5.5" fill="var(--accent)"/><ellipse cx="18.5" cy="11.5" rx="6.5" ry="4.5" fill="#4FD1B5"/><ellipse cx="12.5" cy="4" rx="4.5" ry="3.5" fill="#A7F3D0"/></svg>
-      </span>
-      Pebbles <span class="mono" style="font-size:11px;color:var(--accent);border:1px solid var(--line);padding:2px 7px;border-radius:999px">v2.42</span>
-    </a>
+  <div id="app-shell">
+    <header class="site-nav">
+      <a class="brand" href="#top">
+        <span class="pebble-mark">
+          <svg width="20" height="18" viewBox="0 0 26 24">
+            <ellipse cx="9" cy="18" rx="8.5" ry="5.5" fill="var(--accent)" />
+            <ellipse cx="18.5" cy="11.5" rx="6.5" ry="4.5" fill="#4FD1B5" />
+            <ellipse cx="12.5" cy="4" rx="4.5" ry="3.5" fill="#A7F3D0" />
+          </svg>
+        </span>
+        Pebbles <span class="mono"
+          style="font-size:11px;color:var(--accent);border:1px solid var(--line);padding:2px 7px;border-radius:999px">v2.42</span>
+      </a>
 
-    <div class="cmd-search">
-      <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input id="cmdInput" type="search" placeholder="Search features & tools..." autocomplete="off" aria-label="Search Pebbles features" />
-      <span class="kbd">Ctrl K</span>
-      <div id="cmdPop" class="search-pop" role="listbox"></div>
-    </div>
-
-    <nav class="nav-links">
-      <a href="#walkthrough">Features</a>
-      <a href="#toggles">Privacy & AI</a>
-      <a href="#benchmarks">Numbers</a>
-      <a href="#design-system">Design DNA</a>
-      <a href="https://sambhav2405.github.io/apps/">Pitara Apps</a>
-      <a href="https://sambhav2405.github.io/">Portfolio</a>
-    </nav>
-
-    <div class="theme-pills" role="group" aria-label="Color palette">
-      <button data-set-theme="" style="background:#00E599" title="Emerald Editorial" aria-pressed="true"></button>
-      <button data-set-theme="br38" style="background:#2477F2" title="@designwithbr 38% Cobalt-Lime" aria-pressed="false"></button>
-      <button data-set-theme="volt" style="background:#FACC15" title="Slate & Volt" aria-pressed="false"></button>
-    </div>
-  </header>
-
-  <main class="wrap" id="top">
-    <section class="hero">
-      <div>
-        <div class="eyebrow"><i></i> Native Desktop · Windows, macOS & Linux · Open Source AGPL-3.0</div>
-        <h1>Your AI forgets. <span class="focus-word">Pebbles remembers.</span></h1>
-        <p class="lead">One private memory on your own computer for Claude Code, Codex, ChatGPT, Gemini, Antigravity & 8 websites. Connect over MCP so every AI continues without re-explaining.</p>
-        <div class="prompt-pill"><span class="arrow">&gt;</span> <span>feature_history("login we built last month")</span></div>
-        <div class="hero-cta">
-          <button id="openDownloadSheet" class="btn btn-loud">Download v2.42.0</button>
-          <a class="btn btn-quiet" href="https://github.com/sambhav2405/pebbles">GitHub Repo</a>
-          <a class="btn btn-quiet" href="https://github.com/sambhav2405/pebbles/blob/main/docs/benchmark/README.md">Benchmarks</a>
-        </div>
-        <div class="os-row">
-          <span>Windows 10/11 (WPF Native)</span> · <span>macOS Apple Silicon / Intel</span> · <span>Linux x64 / ARM64</span> · <span>Android USB Companion</span>
-        </div>
+      <div class="cmd-search">
+        <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.4">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+        <input id="cmdInput" type="search" placeholder="Search features & tools..." autocomplete="off"
+          aria-label="Search Pebbles features" />
+        <span class="kbd">Ctrl K</span>
+        <div id="cmdPop" class="search-pop" role="listbox"></div>
       </div>
 
-      <div class="hero-stage">
-        <div class="stage-top">
-          <div class="dots"><i></i><i></i><i></i></div>
-          <span class="mono">Pebbles v2.42.0 · 6-screen walkthrough</span>
-          <span>100% offline</span>
-        </div>
-        <img src="assets/demo.gif" alt="Pebbles animated walkthrough across Chats, Ask, Code Map, Feature History, Execution Flow, and Privacy" />
-      </div>
-    </section>
+      <nav class="nav-links">
+        <a href="#walkthrough">Features</a>
+        <a href="#toggles">Privacy & AI</a>
+        <a href="#benchmarks">Numbers</a>
+        <a href="#design-system">Design DNA</a>
+        <a href="https://sambhav2405.github.io/apps/">Pitara Apps</a>
+        <a href="https://sambhav2405.github.io/">Portfolio</a>
+      </nav>
 
-    <section class="metrics" id="roll-metrics">
-      <div class="metric loud">
-        <div class="val"><span class="roll" data-target="80">80</span> → <span class="acc roll" data-target="2">2</span></div>
-        <p>Pages an AI reads per question on average (<b>1,210</b> vs 51,754 tokens).</p>
+      <div class="theme-pills" role="group" aria-label="Color palette">
+        <button data-set-theme="" style="background:#00E599" title="Emerald Editorial" aria-pressed="true"></button>
+        <button data-set-theme="br38" style="background:#2477F2" title="@designwithbr 38% Cobalt-Lime"
+          aria-pressed="false"></button>
+        <button data-set-theme="volt" style="background:#FACC15" title="Slate & Volt" aria-pressed="false"></button>
       </div>
-      <div class="metric">
-        <div class="val"><span class="acc roll" data-target="78">78</span>%</div>
-        <p>Held-out answers on the first try (<b>83%</b> across all 48 questions). Word search: 56%.</p>
-      </div>
-      <div class="metric">
-        <div class="val"><span class="acc roll" data-target="100">100</span>%</div>
-        <p>Code callers found across real repos (<code>rich</code> & <code>paramiko</code>) in 329 tokens.</p>
-      </div>
-      <div class="metric">
-        <div class="val"><span class="acc roll" data-target="100">100</span>%</div>
-        <p>Held-out feature history commits + chats + code in one call (`63.6%` fewer tokens in real-AI tests).</p>
-      </div>
-    </section>
+    </header>
 
-    <section class="block" id="walkthrough">
-      <div class="sec-head">
+    <main class="wrap" id="top">
+      <section class="hero">
         <div>
-          <h2>Main features vs Extra tools — at a glance</h2>
-          <p>4 core features power your daily AI coding; privacy vault, browser extension, Android USB sync &amp; career generators stay neatly optional.</p>
+          <div class="eyebrow"><i></i> Native Desktop · Windows, macOS & Linux · Open Source AGPL-3.0</div>
+          <h1>Your AI forgets. <span class="focus-word">Pebbles remembers.</span></h1>
+          <p class="lead">One private memory on your own computer for Claude Code, Codex, ChatGPT, Gemini, Antigravity &
+            8 websites. Connect over MCP so every AI continues without re-explaining.</p>
+          <div class="prompt-pill"><span class="arrow">&gt;</span> <span>feature_history("login we built last
+              month")</span></div>
+          <div class="hero-cta">
+            <button id="openDownloadSheet" class="btn btn-loud">Download v2.42.0</button>
+            <a class="btn btn-quiet" href="https://github.com/sambhav2405/pebbles">GitHub Repo</a>
+            <a class="btn btn-quiet"
+              href="https://github.com/sambhav2405/pebbles/blob/main/docs/benchmark/README.md">Benchmarks</a>
+          </div>
+          <div class="os-row">
+            <span>Windows 10/11 (WPF Native)</span> · <span>macOS Apple Silicon / Intel</span> · <span>Linux x64 /
+              ARM64</span> · <span>Android USB Companion</span>
+          </div>
         </div>
-      </div>
-      <div style="margin-bottom:28px;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--surface)">
-        <img src="assets/features-overview.png" alt="Pebbles Main Features vs Optional Security & Sync Tools overview" style="width:100%;display:block" />
-      </div>
 
-      <div class="tab-bar" id="tabBar">
-        <div class="tab-glider" id="tabGlider"></div>
-        <button class="tab-btn active" data-tab="chats">1. Search & Recall</button>
-        <button class="tab-btn" data-tab="ask">2. Offline Ask</button>
-        <button class="tab-btn" data-tab="codemap">3. Code Map & Flow</button>
-        <button class="tab-btn" data-tab="privacy">4. App Locks & Vault</button>
-      </div>
-
-      <div class="showcase-grid">
-        <div class="showcase-img">
-          <img id="tabImg" src="assets/screen-chats.png" alt="Pebbles screen preview" />
+        <div class="hero-stage">
+          <div class="stage-top">
+            <div class="dots"><i></i><i></i><i></i></div>
+            <span class="mono">Pebbles v2.42.0 · 6-screen walkthrough</span>
+            <span>100% offline</span>
+          </div>
+          <img src="assets/demo.gif"
+            alt="Pebbles animated walkthrough across Chats, Ask, Code Map, Feature History, Execution Flow, and Privacy" />
         </div>
-        <div class="showcase-copy" id="tabCopy">
-          <h3>Every AI chat in one instant index</h3>
-          <p>Claude Code, Codex, Antigravity, ChatGPT, Claude.ai, Gemini & 8 browser sites indexed locally with typo-tolerant English, Hindi & Hinglish matching.</p>
-          <ul class="bullet-list">
-            <li><b>&gt; Ctrl+F</b> Jump straight to any past message or exported `.zip` thread.</li>
-            <li><b>&gt; Project split</b> Dual-project chats return only the part matching your question.</li>
-            <li><b>&gt; 0 bytes sent</b> Indexes live in SQLite & local vector embeddings on your disk.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="block" id="toggles">
-      <div class="sec-head">
-        <div>
-          <h2>Settings that show what they do</h2>
-          <p>Every toggle in Pebbles protects or sharpens your local memory cleanly — flip a switch to inspect what happens live.</p>
+      <section class="metrics" id="roll-metrics">
+        <div class="metric loud">
+          <div class="val"><span class="roll" data-target="80">80</span> → <span class="acc roll"
+              data-target="2">2</span></div>
+          <p>Pages an AI reads per question on average (<b>1,210</b> vs 51,754 tokens).</p>
         </div>
-      </div>
+        <div class="metric">
+          <div class="val"><span class="acc roll" data-target="78">78</span>%</div>
+          <p>Held-out answers on the first try (<b>83%</b> across all 48 questions). Word search: 56%.</p>
+        </div>
+        <div class="metric">
+          <div class="val"><span class="acc roll" data-target="100">100</span>%</div>
+          <p>Code callers found across real repos (<code>rich</code> & <code>paramiko</code>) in 329 tokens.</p>
+        </div>
+        <div class="metric">
+          <div class="val"><span class="acc roll" data-target="100">100</span>%</div>
+          <p>Held-out feature history commits + chats + code in one call (`63.6%` fewer tokens in real-AI tests).</p>
+        </div>
+      </section>
 
-      <div class="switch-grid">
-        <div class="switch-list" id="switchList">
-          <div class="sw-card on" data-mode="vault">
-            <div>
-              <h4>Auto-Seal Personal Chats & Secrets</h4>
-              <small>API keys & private messages stay DPAPI / account-key encrypted. MCP sees <code>[REDACTED]</code>.</small>
+      <section class="block" id="walkthrough">
+        <div class="sec-head">
+          <div>
+            <h2>Main features vs Extra tools — at a glance</h2>
+            <p>4 core features power your daily AI coding; privacy vault, browser extension, Android USB sync &amp;
+              career generators stay neatly optional.</p>
+          </div>
+        </div>
+        <div
+          style="margin-bottom:28px;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--surface)">
+          <img src="assets/features-overview.png" alt="Pebbles Main Features vs Optional Security & Sync Tools overview"
+            style="width:100%;display:block" />
+        </div>
+
+        <div class="tab-bar" id="tabBar">
+          <div class="tab-glider" id="tabGlider"></div>
+          <button class="tab-btn active" data-tab="chats">1. Search & Recall</button>
+          <button class="tab-btn" data-tab="ask">2. Offline Ask</button>
+          <button class="tab-btn" data-tab="codemap">3. Code Map & Flow</button>
+          <button class="tab-btn" data-tab="privacy">4. App Locks & Vault</button>
+        </div>
+
+        <div class="showcase-grid">
+          <div class="showcase-img">
+            <img id="tabImg" src="assets/screen-chats.png" alt="Pebbles screen preview" />
+          </div>
+          <div class="showcase-copy" id="tabCopy">
+            <h3>Every AI chat in one instant index</h3>
+            <p>Claude Code, Codex, Antigravity, ChatGPT, Claude.ai, Gemini & 8 browser sites indexed locally with
+              typo-tolerant English, Hindi & Hinglish matching.</p>
+            <ul class="bullet-list">
+              <li><b>&gt; Ctrl+F</b> Jump straight to any past message or exported `.zip` thread.</li>
+              <li><b>&gt; Project split</b> Dual-project chats return only the part matching your question.</li>
+              <li><b>&gt; 0 bytes sent</b> Indexes live in SQLite & local vector embeddings on your disk.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" id="toggles">
+        <div class="sec-head">
+          <div>
+            <h2>Settings that show what they do</h2>
+            <p>Every toggle in Pebbles protects or sharpens your local memory cleanly — flip a switch to inspect what
+              happens live.</p>
+          </div>
+        </div>
+
+        <div class="switch-grid">
+          <div class="switch-list" id="switchList">
+            <div class="sw-card on" data-mode="vault">
+              <div>
+                <h4>Auto-Seal Personal Chats & Secrets</h4>
+                <small>API keys & private messages stay DPAPI / account-key encrypted. MCP sees
+                  <code>[REDACTED]</code>.</small>
+              </div>
+              <div class="pill-sw"><i></i></div>
             </div>
-            <div class="pill-sw"><i></i></div>
-          </div>
-          <div class="sw-card" data-mode="hinglish">
-            <div>
-              <h4>Hinglish + Hindi Phonetic Bridge</h4>
-              <small>Ask <code>"login me bug kyu aaya"</code> and match English commits & stack traces.</small>
+            <div class="sw-card" data-mode="hinglish">
+              <div>
+                <h4>Hinglish + Hindi Phonetic Bridge</h4>
+                <small>Ask <code>"login me bug kyu aaya"</code> and match English commits & stack traces.</small>
+              </div>
+              <div class="pill-sw"><i></i></div>
             </div>
-            <div class="pill-sw"><i></i></div>
-          </div>
-          <div class="sw-card" data-mode="split">
-            <div>
-              <h4>Per-Project App Isolation</h4>
-              <small>Lock sensitive client folders so third-party MCP coding agents never read them.</small>
+            <div class="sw-card" data-mode="split">
+              <div>
+                <h4>Per-Project App Isolation</h4>
+                <small>Lock sensitive client folders so third-party MCP coding agents never read them.</small>
+              </div>
+              <div class="pill-sw"><i></i></div>
             </div>
-            <div class="pill-sw"><i></i></div>
-          </div>
-          <div class="sw-card" data-mode="usb">
-            <div>
-              <h4>Encrypted Android USB Sync</h4>
-              <small>Pull AI chats captured on phone over cable using RSA-3072 + AES-GCM (zero cloud).</small>
+            <div class="sw-card" data-mode="usb">
+              <div>
+                <h4>Encrypted Android USB Sync</h4>
+                <small>Pull AI chats captured on phone over cable using RSA-3072 + AES-GCM (zero cloud).</small>
+              </div>
+              <div class="pill-sw"><i></i></div>
             </div>
-            <div class="pill-sw"><i></i></div>
+          </div>
+
+          <div class="live-inspector">
+            <div class="term-head">
+              <span id="insLabel">&gt; MCP payload · AI agent view</span>
+              <span class="mono" style="color:var(--accent)">LIVE SIMULATION</span>
+            </div>
+            <div class="live-box" id="insBody"></div>
+            <div class="mono" style="font-size:12px;color:var(--muted)" id="insFoot">Keys & personal chats are never
+              decrypted during MCP reads.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" id="benchmarks">
+        <div class="sec-head">
+          <div>
+            <h2>Measured on v2.42.0 (100% accuracy, 4.49x faster)</h2>
+            <p>Evaluated with a real AI (`n = 15` paired tasks, score `98.1` vs `82.7`, `63.6%` fewer tokens) plus
+              synthetic & open-source repos (<code>rich</code> & <code>paramiko</code>).</p>
+          </div>
+          <a class="btn btn-quiet" href="https://github.com/sambhav2405/pebbles/blob/main/docs/benchmark/README.md">Read
+            full benchmark report</a>
+        </div>
+        <img src="benchmark/real-ai-v242.png" alt="Pebbles 2.42.0 Real-AI benchmark across all 6 categories"
+          style="width:100%;border-radius:14px;border:1px solid var(--line);margin-bottom:16px" />
+        <div class="bench-pics">
+          <img src="benchmark/first-try.png" alt="First-try accuracy chart" />
+          <img src="benchmark/reading.png" alt="Tokens read per answer chart" />
+          <img src="benchmark/code.png" alt="Code callers token savings chart" />
+          <img src="benchmark/feature-story.png" alt="Feature history retrieval chart" />
+        </div>
+      </section>
+
+      <section class="block" id="design-system">
+        <div class="sec-head">
+          <div>
+            <h2>Design DNA & Color Lab (38% Golden Ratio)</h2>
+            <p>Try picking any main hue below — this showcase & Pebbles UI apply the <code>38</code> rule, tactile
+              switches, and zero-slop micro-interactions studied from 3 top UI creators.</p>
           </div>
         </div>
 
-        <div class="live-inspector">
-          <div class="term-head">
-            <span id="insLabel">&gt; MCP payload · AI agent view</span>
-            <span class="mono" style="color:var(--accent)">LIVE SIMULATION</span>
+        <div class="color-lab">
+          <div>
+            <label for="hueSlider" class="mono"
+              style="font-size:13px;color:var(--muted);display:block;margin-bottom:8px">Pick any Main Color (Hue: <span
+                id="hueVal">160</span>°)</label>
+            <input id="hueSlider" type="range" min="0" max="360" value="216"
+              style="width:100%;accent-color:var(--accent)" />
+            <p style="font-size:13.5px;color:var(--muted);margin-top:14px">Rule from <b>@designwithbr</b>: Pick
+              <code>Main</code> → rotate hue by <code>38%</code> (137° golden angle) for <code>Accent</code> → keep
+              <code>38%</code> saturation for <code>Light</code> → keep <code>38%</code> brightness for
+              <code>Dark</code>.</p>
           </div>
-          <div class="live-box" id="insBody"></div>
-          <div class="mono" style="font-size:12px;color:var(--muted)" id="insFoot">Keys & personal chats are never decrypted during MCP reads.</div>
+          <div class="swatches" id="swatchGrid"></div>
         </div>
-      </div>
-    </section>
 
-    <section class="block" id="benchmarks">
-      <div class="sec-head">
-        <div>
-          <h2>Measured on v2.42.0 (100% accuracy, 4.49x faster)</h2>
-          <p>Evaluated with a real AI (`n = 15` paired tasks, score `98.1` vs `82.7`, `63.6%` fewer tokens) plus synthetic & open-source repos (<code>rich</code> & <code>paramiko</code>).</p>
-        </div>
-        <a class="btn btn-quiet" href="https://github.com/sambhav2405/pebbles/blob/main/docs/benchmark/README.md">Read full benchmark report</a>
-      </div>
-      <img src="benchmark/real-ai-v242.png" alt="Pebbles 2.42.0 Real-AI benchmark across all 6 categories" style="width:100%;border-radius:14px;border:1px solid var(--line);margin-bottom:16px" />
-      <div class="bench-pics">
-        <img src="benchmark/first-try.png" alt="First-try accuracy chart" />
-        <img src="benchmark/reading.png" alt="Tokens read per answer chart" />
-        <img src="benchmark/code.png" alt="Code callers token savings chart" />
-        <img src="benchmark/feature-story.png" alt="Feature history retrieval chart" />
-      </div>
-    </section>
-
-    <section class="block" id="design-system">
-      <div class="sec-head">
-        <div>
-          <h2>Design DNA & Color Lab (38% Golden Ratio)</h2>
-          <p>Try picking any main hue below — this showcase & Pebbles UI apply the <code>38</code> rule, tactile switches, and zero-slop micro-interactions studied from 3 top UI creators.</p>
-        </div>
-      </div>
-
-      <div class="color-lab">
-        <div>
-          <label for="hueSlider" class="mono" style="font-size:13px;color:var(--muted);display:block;margin-bottom:8px">Pick any Main Color (Hue: <span id="hueVal">160</span>°)</label>
-          <input id="hueSlider" type="range" min="0" max="360" value="216" style="width:100%;accent-color:var(--accent)" />
-          <p style="font-size:13.5px;color:var(--muted);margin-top:14px">Rule from <b>@designwithbr</b>: Pick <code>Main</code> → rotate hue by <code>38%</code> (137° golden angle) for <code>Accent</code> → keep <code>38%</code> saturation for <code>Light</code> → keep <code>38%</code> brightness for <code>Dark</code>.</p>
-        </div>
-        <div class="swatches" id="swatchGrid"></div>
-      </div>
-
-      <div class="credits-grid" style="margin-top:20px">
-        <div class="credit-card">
-          <span class="tag">@designwithbr · Bilal Raza</span>
-          <h3>Color Hierarchy & 38% Rule</h3>
-          <p style="font-size:13.5px;color:var(--muted)">"Two quiet colors. One loud one." Applied to keep Pebbles' canvas calm while primary answers, active bars, and KPI numbers pop cleanly.</p>
-          <div class="credit-links">
-            <a href="https://www.youtube.com/@BilalRaza-tg8mw" target="_blank" rel="noopener">YouTube</a>
-            <a href="https://www.instagram.com/designwithbr/" target="_blank" rel="noopener">Instagram</a>
-            <a href="https://www.slidey.io/" target="_blank" rel="noopener">Slidey</a>
+        <div class="credits-grid" style="margin-top:20px">
+          <div class="credit-card">
+            <span class="tag">@designwithbr · Bilal Raza</span>
+            <h3>Color Hierarchy & 38% Rule</h3>
+            <p style="font-size:13.5px;color:var(--muted)">"Two quiet colors. One loud one." Applied to keep Pebbles'
+              canvas calm while primary answers, active bars, and KPI numbers pop cleanly.</p>
+            <div class="credit-links">
+              <a href="https://www.youtube.com/@BilalRaza-tg8mw" target="_blank" rel="noopener">YouTube</a>
+              <a href="https://www.instagram.com/designwithbr/" target="_blank" rel="noopener">Instagram</a>
+              <a href="https://www.slidey.io/" target="_blank" rel="noopener">Slidey</a>
+            </div>
+          </div>
+          <div class="credit-card">
+            <span class="tag">@samajhgaya.tech · VibeCode 101</span>
+            <h3>Zero-Slop Micro-Interactions</h3>
+            <p style="font-size:13.5px;color:var(--muted)">200ms crossfades, sliding 300ms spring tab pill, search bar
+              focus expansion, hold-to-confirm sheets & terminal prompt badges (<code>&gt;</code>).</p>
+            <div class="credit-links">
+              <a href="https://www.instagram.com/samajhgaya.tech/" target="_blank" rel="noopener">Instagram</a>
+              <a href="https://prompts.samajhgaya-tech.workers.dev/" target="_blank" rel="noopener">Prompts Library</a>
+            </div>
+          </div>
+          <div class="credit-card">
+            <span class="tag">@lottiewizard · Lottie Wizard</span>
+            <h3>Tactile Switches That Explain</h3>
+            <p style="font-size:13.5px;color:var(--muted)">Every toggle inside Pebbles Settings now renders as an
+              explicit tactile pill switch inside descriptive cards showing what happens immediately.</p>
+            <div class="credit-links">
+              <a href="https://www.instagram.com/lottiewizard/" target="_blank" rel="noopener">Instagram</a>
+              <a href="https://lottiewizard.com/" target="_blank" rel="noopener">LottieWizard.com</a>
+            </div>
           </div>
         </div>
-        <div class="credit-card">
-          <span class="tag">@samajhgaya.tech · VibeCode 101</span>
-          <h3>Zero-Slop Micro-Interactions</h3>
-          <p style="font-size:13.5px;color:var(--muted)">200ms crossfades, sliding 300ms spring tab pill, search bar focus expansion, hold-to-confirm sheets & terminal prompt badges (<code>&gt;</code>).</p>
-          <div class="credit-links">
-            <a href="https://www.instagram.com/samajhgaya.tech/" target="_blank" rel="noopener">Instagram</a>
-            <a href="https://prompts.samajhgaya-tech.workers.dev/" target="_blank" rel="noopener">Prompts Library</a>
-          </div>
-        </div>
-        <div class="credit-card">
-          <span class="tag">@lottiewizard · Lottie Wizard</span>
-          <h3>Tactile Switches That Explain</h3>
-          <p style="font-size:13.5px;color:var(--muted)">Every toggle inside Pebbles Settings now renders as an explicit tactile pill switch inside descriptive cards showing what happens immediately.</p>
-          <div class="credit-links">
-            <a href="https://www.instagram.com/lottiewizard/" target="_blank" rel="noopener">Instagram</a>
-            <a href="https://lottiewizard.com/" target="_blank" rel="noopener">LottieWizard.com</a>
-          </div>
-        </div>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <div><b>Pebbles</b> by <a href="https://sambhav2405.github.io/">Sambhav Jain</a> · Open Source (AGPL-3.0)</div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap">
+        <a href="https://github.com/sambhav2405/pebbles">GitHub</a>
+        <a href="https://github.com/sambhav2405/pebbles/releases/latest">Releases</a>
+        <a href="https://sambhav2405.github.io/apps/">Pitara Apps</a>
+        <a href="https://sambhav2405.github.io/">Portfolio</a>
       </div>
-    </section>
-  </main>
-
-  <footer class="wrap">
-    <div><b>Pebbles</b> by <a href="https://sambhav2405.github.io/">Sambhav Jain</a> · Open Source (AGPL-3.0)</div>
-    <div style="display:flex;gap:16px;flex-wrap:wrap">
-      <a href="https://github.com/sambhav2405/pebbles">GitHub</a>
-      <a href="https://github.com/sambhav2405/pebbles/releases/latest">Releases</a>
-      <a href="https://sambhav2405.github.io/apps/">Pitara Apps</a>
-      <a href="https://sambhav2405.github.io/">Portfolio</a>
-    </div>
-  </footer>
-</div>
-
-<!-- Stack Recede + Hold-to-Download Sheet -->
-<div class="sheet-backdrop" id="dlSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-  <div class="sheet">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <h3 id="sheetTitle" style="font-size:24px">Get Pebbles v2.42.0</h3>
-      <button id="closeSheet" class="btn btn-quiet" style="padding:8px 14px">Close</button>
-    </div>
-    <p style="color:var(--muted);font-size:14px;margin-top:6px">Free, offline-first installer & archives directly from GitHub Releases.</p>
-    <div class="dl-rows">
-      <a class="dl-row" href="https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Setup.exe" target="_blank" rel="noopener"><span><b>Windows 10/11 (Setup EXE)</b><br><small style="color:var(--muted)">WPF Native · also Portable ZIP</small></span><span class="res-badge">Pebbles-Setup.exe</span></a>
-      <a class="dl-row" href="https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Mac.dmg" target="_blank" rel="noopener"><span><b>macOS (Apple Silicon)</b><br><small style="color:var(--muted)">Also Intel build (Pebbles-Mac-Intel.dmg)</small></span><span class="res-badge">Pebbles-Mac.dmg</span></a>
-      <a class="dl-row" href="https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Linux.tar.gz" target="_blank" rel="noopener"><span><b>Linux (x64 .tar.gz / .deb)</b><br><small style="color:var(--muted)">Avalonia Skia cross-platform UI</small></span><span class="res-badge">Pebbles-Linux.tar.gz</span></a>
-      <a class="dl-row" href="https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk" target="_blank" rel="noopener"><span><b>Android USB Companion</b><br><small style="color:var(--muted)">Encrypted phone chat capture (zero cloud)</small></span><span class="res-badge">Pebbles-Android.apk</span></a>
-    </div>
-    <button id="holdBtn" class="hold-btn"><div class="hold-fill" id="holdFill"></div><span id="holdLabel">Hold 1s to open Latest Releases (release early cancels)</span></button>
+    </footer>
   </div>
-</div>
 
-<script>
-// Progressive scroll blur (0 -> 20px)
-window.addEventListener('scroll', () => {
-  const b = Math.min(20, Math.round(window.scrollY / 16));
-  document.documentElement.style.setProperty('--nav-blur', b + 'px');
-}, { passive: true });
+  <!-- Stack Recede + Hold-to-Download Sheet -->
+  <div class="sheet-backdrop" id="dlSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 id="sheetTitle" style="font-size:24px">Get Pebbles v2.42.0</h3>
+        <button id="closeSheet" class="btn btn-quiet" style="padding:8px 14px">Close</button>
+      </div>
+      <p style="color:var(--muted);font-size:14px;margin-top:6px">Free, offline-first installer & archives directly from
+        GitHub Releases.</p>
+      <div class="dl-rows">
+        <a class="dl-row" href="https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Setup.exe"
+          target="_blank" rel="noopener"><span><b>Windows 10/11 (Setup EXE)</b><br><small style="color:var(--muted)">WPF
+              Native · also Portable ZIP</small></span><span class="res-badge">Pebbles-Setup.exe</span></a>
+        <a class="dl-row" href="https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Mac.dmg"
+          target="_blank" rel="noopener"><span><b>macOS (Apple Silicon)</b><br><small style="color:var(--muted)">Also
+              Intel build (Pebbles-Mac-Intel.dmg)</small></span><span class="res-badge">Pebbles-Mac.dmg</span></a>
+        <a class="dl-row" href="https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Linux.tar.gz"
+          target="_blank" rel="noopener"><span><b>Linux (x64 .tar.gz / .deb)</b><br><small
+              style="color:var(--muted)">Avalonia Skia cross-platform UI</small></span><span
+            class="res-badge">Pebbles-Linux.tar.gz</span></a>
+        <a class="dl-row" href="https://github.com/sambhav2405/pebbles/releases/latest/download/Pebbles-Android.apk"
+          target="_blank" rel="noopener"><span><b>Android USB Companion</b><br><small
+              style="color:var(--muted)">Encrypted phone chat capture (zero cloud)</small></span><span
+            class="res-badge">Pebbles-Android.apk</span></a>
+      </div>
+      <button id="holdBtn" class="hold-btn">
+        <div class="hold-fill" id="holdFill"></div><span id="holdLabel">Hold 1s to open Latest Releases (release early
+          cancels)</span>
+      </button>
+    </div>
+  </div>
 
-// Theme switcher
-document.querySelectorAll('[data-set-theme]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const t = btn.getAttribute('data-set-theme');
-    if (t) document.documentElement.setAttribute('data-theme', t);
-    else document.documentElement.removeAttribute('data-theme');
-    document.querySelectorAll('[data-set-theme]').forEach(x => x.setAttribute('aria-pressed', x === btn ? 'true' : 'false'));
-  });
-});
+  <script>
+    // Progressive scroll blur (0 -> 20px)
+    window.addEventListener('scroll', () => {
+      const b = Math.min(20, Math.round(window.scrollY / 16));
+      document.documentElement.style.setProperty('--nav-blur', b + 'px');
+    }, { passive: true });
 
-// Sliding Tab Pill Glide
-const TABS = {
-  chats: { img: 'assets/screen-chats.png', h: 'Every AI chat in one instant index', p: 'Claude Code, Codex, Antigravity, ChatGPT, Claude.ai, Gemini & 8 websites indexed locally with typo-tolerant English, Hindi & Hinglish recall.', b: ['> Ctrl+F', 'Jump straight to any past message or exported `.zip` thread.', '> Project split', 'Dual-project chats return only the part matching your question.', '> 0 bytes sent', 'Indexes stay inside SQLite & local embeddings on your disk.'] },
-  ask: { img: 'assets/screen-ask.png', h: 'Ask anything, verified with message citations', p: 'Answers come from your own chats with numbered source pills [1] [2] that open the exact original conversation and message.', b: ['> Terminal prompts', 'One-click structured prompt starters get concrete evidence.', '> Local Qwen / Ollama', 'Runs offline on your own CPU or NVIDIA GPU without API fees.', '> Multilingual', 'Ask in English, Hindi or Hinglish across any saved chat.'] },
-  codemap: { img: 'assets/screen-codemap-map.png', h: 'Code Map, Execution Flow & Feature History', p: 'Inspect every function, caller, callee & file dependency offline. Answer "who calls this?" in ~329 tokens with 100% caller recall.', b: ['> trace_calls', 'Visualizes callers in blue and callees in orange cleanly.', '> feature_history', 'Returns 100% of related Git commits + matching chats in 1 call.', '> Copy for AI', 'Hands your coding agent exact files & line numbers instead of 80 pages.'] },
-  privacy: { img: 'assets/screen-privacy.png', h: 'Per-App Privacy Locks & Encrypted Vault', p: 'Every newly connected AI app sees only Technical chats. Keys, passwords, and personal threads stay encrypted behind Windows Hello or your user password.', b: ['> Secret scrubber', 'Strips tokens, .env secrets & credentials automatically into Vault.', '> Project locks', 'Hide any sensitive folder from specific AI coding apps.', '> Audit log', 'Inspect every single MCP read call made by any connected AI app.'] },
-};
-const tabBar = document.getElementById('tabBar');
-const glider = document.getElementById('tabGlider');
-const tabImg = document.getElementById('tabImg');
-const tabCopy = document.getElementById('tabCopy');
-function placeGlider(btn) {
-  glider.style.width = btn.offsetWidth + 'px';
-  glider.style.transform = `translateX(${btn.offsetLeft - 5}px)`;
-}
-tabBar.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    tabBar.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    placeGlider(btn);
-    const d = TABS[btn.dataset.tab];
-    tabImg.style.opacity = '0.25';
-    setTimeout(() => { tabImg.src = d.img; tabImg.style.opacity = '1'; }, 140);
-    tabCopy.innerHTML = `<h3>${d.h}</h3><p>${d.p}</p><ul class="bullet-list">${[0,2,4].map(i=>`<li><b>${d.b[i]}</b><span>${d.b[i+1]}</span></li>`).join('')}</ul>`;
-  });
-});
-window.addEventListener('resize', () => { const a = tabBar.querySelector('.tab-btn.active'); if (a) placeGlider(a); });
-setTimeout(() => placeGlider(tabBar.querySelector('.tab-btn.active')), 40);
-
-// Interactive Switches ("Show what it does")
-const MODES = {
-  vault: { label: '> MCP payload · Technical only (Personal sealed)', body: `<b># find_evidence("Stripe webhook secret")</b><br><br>[c819a2 #12] Claude · shop-app · 2026-12-20<br>AI: Webhook retry runs 5 times, 90s apart.<br>Signing secret moved to <span class="cipher">[REDACTED · Vault: STRIPE_WHSEC]</span>.<br><small style="color:var(--muted)">Personal chats: 14 encrypted (hidden from MCP)</small>`, foot: 'Personal messages stay encrypted on disk; API keys go straight to the local Vault.' },
-  hinglish: { label: '> Query: "Harbor Books me search slow kyu tha?"', body: `<b># Matching English thread + commit [95ms]</b><br><br>[a412f0 #19] Codex · harbor-books<br>AI: Search took <span class="cipher">2.4s</span> because <code>title ILIKE</code> scanned the full table.<br>Added GIN index with <span class="cipher">pg_trgm</span> → now answers in 35ms.`, foot: 'Bridges phonetic Hinglish & Hindi developer phrasing directly to English logs.' },
-  split: { label: '> MCP trace_calls("planWatering") · billing-desk locked', body: `<b># Allowed: garden-planner (unlocked)</b><br>Called by 3 · Calls 5 · <span class="cipher">329 tokens returned</span><br><br><b># billing-desk (LOCKED for Cursor)</b><br>Status: <span class="cipher">Access Denied (Project lock active)</span>`, foot: 'Split mixed-topic chats automatically and block locked folders from specific tools.' },
-  usb: { label: '> USB Android Inbox · RSA-3072 + AES-GCM', body: `<b># Pulled 12 encrypted captures over USB</b><br>WhatsApp Meta AI header-locked: <span class="cipher">4 chats</span> (personal chats ignored)<br>Gemini + ChatGPT Android share: <span class="cipher">8 chats</span><br>Zero internet permission used by phone inbox.`, foot: 'Encrypted bundles move over USB cable only after confirming the paired PC code.' },
-};
-const swCards = document.querySelectorAll('.sw-card');
-function setMode(m) {
-  const d = MODES[m];
-  document.getElementById('insLabel').textContent = d.label;
-  document.getElementById('insBody').innerHTML = d.body;
-  document.getElementById('insFoot').textContent = d.foot;
-}
-swCards.forEach(c => c.addEventListener('click', () => {
-  swCards.forEach(x => x.classList.remove('on'));
-  c.classList.add('on');
-  setMode(c.dataset.mode);
-}));
-setMode('vault');
-
-// Golden Ratio 38 Color Lab
-function hslToHex(h, s, l) {
-  s /= 100; l /= 100;
-  const k = n => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))))).toString(16).padStart(2, '0');
-  return '#' + f(0) + f(8) + f(4);
-}
-const hueSlider = document.getElementById('hueSlider');
-function updateLab(h) {
-  h = Number(h);
-  document.getElementById('hueVal').textContent = h;
-  const main = hslToHex(h, 88, 54);
-  const accHue = Math.round((h + 137) % 360); // 38% around color wheel
-  const accent = hslToHex(accHue, 88, 55);
-  const light = hslToHex(h, 38, 86);
-  const dark = hslToHex(h, 74, 21); // 38% brightness feel
-  document.getElementById('swatchGrid').innerHTML = [
-    ['Main', main, '#fff'], ['Accent (+38%)', accent, '#081202'], ['Light (38% sat)', light, '#0A192F'], ['Dark (38% bri)', dark, '#fff']
-  ].map(([n, hex, fg]) => `<div class="swatch" style="background:${hex};color:${fg}"><span>${n}</span><span>${hex.toUpperCase()}</span></div>`).join('');
-}
-hueSlider.addEventListener('input', e => updateLab(e.target.value));
-updateLab(216);
-
-// Command search with 200ms skeleton handoff
-const ITEMS = [
-  { title: 'feature_history', desc: 'Commits (100%) + chats + current code in one MCP call', tag: 'MCP Tool', go: '#benchmarks' },
-  { title: 'find_evidence', desc: 'Relevant past chat messages ranked without AI model', tag: 'MCP Tool', go: '#walkthrough' },
-  { title: 'trace_calls & Code Map', desc: '100% caller discovery across files in ~329 tokens', tag: 'Code Graph', go: '#walkthrough' },
-  { title: 'Encrypted Vault & Locks', desc: 'DPAPI + password vault, secret scrubber, per-app gates', tag: 'Privacy', go: '#toggles' },
-  { title: 'Golden-Ratio 38 Palette', desc: 'Two quiet colors + one loud accent explorer', tag: 'Design Lab', go: '#design-system' },
-  { title: 'Windows / macOS / Linux', desc: 'Native WPF + Avalonia Skia desktop downloads', tag: 'Install', go: 'dl' },
-];
-const cmdInput = document.getElementById('cmdInput');
-const cmdPop = document.getElementById('cmdPop');
-let skelTimer;
-function renderSearch(q) {
-  cmdPop.classList.add('open');
-  cmdPop.innerHTML = '<div class="skel"></div><div class="skel"></div>';
-  clearTimeout(skelTimer);
-  skelTimer = setTimeout(() => {
-    const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = ITEMS.filter(x => terms.every(t => (x.title + ' ' + x.desc + ' ' + x.tag).toLowerCase().includes(t)));
-    cmdPop.innerHTML = (hits.length ? hits : ITEMS.slice(0, 3)).map(x =>
-      `<button class="res-row" data-go="${x.go}"><div><b>${x.title}</b><small>${x.desc}</small></div><span class="res-badge">${x.tag}</span></button>`
-    ).join('');
-    cmdPop.querySelectorAll('.res-row').forEach(b => b.onclick = () => {
-      cmdPop.classList.remove('open');
-      if (b.dataset.go === 'dl') openSheet();
-      else document.querySelector(b.dataset.go)?.scrollIntoView({ behavior: 'smooth' });
+    // Theme switcher
+    document.querySelectorAll('[data-set-theme]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.getAttribute('data-set-theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+        else document.documentElement.removeAttribute('data-theme');
+        document.querySelectorAll('[data-set-theme]').forEach(x => x.setAttribute('aria-pressed', x === btn ? 'true' : 'false'));
+      });
     });
-  }, 190);
-}
-cmdInput.addEventListener('focus', () => renderSearch(cmdInput.value));
-cmdInput.addEventListener('input', () => renderSearch(cmdInput.value));
-document.addEventListener('click', e => { if (!e.target.closest('.cmd-search')) cmdPop.classList.remove('open'); });
-document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); cmdInput.focus(); }
-  if (e.key === 'Escape') { cmdPop.classList.remove('open'); closeSheet(); }
-});
 
-// Number roll observer
-const io = new IntersectionObserver(entries => {
-  entries.forEach(en => {
-    if (!en.isIntersecting) return;
-    io.unobserve(en.target);
-    en.target.querySelectorAll('.roll').forEach(el => {
-      const target = Number(el.dataset.target); let cur = Math.floor(target * 0.72); const step = Math.max(1, Math.ceil((target - cur) / 8));
-      const iv = setInterval(() => { cur = Math.min(target, cur + step); el.textContent = cur; if (cur >= target) clearInterval(iv); }, 20);
+    // Sliding Tab Pill Glide
+    const TABS = {
+      chats: { img: 'assets/screen-chats.png', h: 'Every AI chat in one instant index', p: 'Claude Code, Codex, Antigravity, ChatGPT, Claude.ai, Gemini & 8 websites indexed locally with typo-tolerant English, Hindi & Hinglish recall.', b: ['> Ctrl+F', 'Jump straight to any past message or exported `.zip` thread.', '> Project split', 'Dual-project chats return only the part matching your question.', '> 0 bytes sent', 'Indexes stay inside SQLite & local embeddings on your disk.'] },
+      ask: { img: 'assets/screen-ask.png', h: 'Ask anything, verified with message citations', p: 'Answers come from your own chats with numbered source pills [1] [2] that open the exact original conversation and message.', b: ['> Terminal prompts', 'One-click structured prompt starters get concrete evidence.', '> Local Qwen / Ollama', 'Runs offline on your own CPU or NVIDIA GPU without API fees.', '> Multilingual', 'Ask in English, Hindi or Hinglish across any saved chat.'] },
+      codemap: { img: 'assets/screen-codemap-map.png', h: 'Code Map, Execution Flow & Feature History', p: 'Inspect every function, caller, callee & file dependency offline. Answer "who calls this?" in ~329 tokens with 100% caller recall.', b: ['> trace_calls', 'Visualizes callers in blue and callees in orange cleanly.', '> feature_history', 'Returns 100% of related Git commits + matching chats in 1 call.', '> Copy for AI', 'Hands your coding agent exact files & line numbers instead of 80 pages.'] },
+      privacy: { img: 'assets/screen-privacy.png', h: 'Per-App Privacy Locks & Encrypted Vault', p: 'Every newly connected AI app sees only Technical chats. Keys, passwords, and personal threads stay encrypted behind Windows Hello or your user password.', b: ['> Secret scrubber', 'Strips tokens, .env secrets & credentials automatically into Vault.', '> Project locks', 'Hide any sensitive folder from specific AI coding apps.', '> Audit log', 'Inspect every single MCP read call made by any connected AI app.'] },
+    };
+    const tabBar = document.getElementById('tabBar');
+    const glider = document.getElementById('tabGlider');
+    const tabImg = document.getElementById('tabImg');
+    const tabCopy = document.getElementById('tabCopy');
+    function placeGlider(btn) {
+      glider.style.width = btn.offsetWidth + 'px';
+      glider.style.transform = `translateX(${btn.offsetLeft - 5}px)`;
+    }
+    tabBar.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabBar.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        placeGlider(btn);
+        const d = TABS[btn.dataset.tab];
+        tabImg.style.opacity = '0.25';
+        setTimeout(() => { tabImg.src = d.img; tabImg.style.opacity = '1'; }, 140);
+        tabCopy.innerHTML = `<h3>${d.h}</h3><p>${d.p}</p><ul class="bullet-list">${[0, 2, 4].map(i => `<li><b>${d.b[i]}</b><span>${d.b[i + 1]}</span></li>`).join('')}</ul>`;
+      });
     });
-  });
-}, { threshold: .35 });
-io.observe(document.getElementById('roll-metrics'));
+    window.addEventListener('resize', () => { const a = tabBar.querySelector('.tab-btn.active'); if (a) placeGlider(a); });
+    setTimeout(() => placeGlider(tabBar.querySelector('.tab-btn.active')), 40);
 
-// Stack Recede + Hold-to-Confirm sheet
-const sheet = document.getElementById('dlSheet');
-const holdBtn = document.getElementById('holdBtn');
-const holdFill = document.getElementById('holdFill');
-const holdLabel = document.getElementById('holdLabel');
-let holdTimer = null, holdStart = 0;
-function openSheet() { document.body.classList.add('sheet-open'); sheet.classList.add('open'); }
-function closeSheet() { document.body.classList.remove('sheet-open'); sheet.classList.remove('open'); resetHold(); }
-document.getElementById('openDownloadSheet').onclick = openSheet;
-document.getElementById('closeSheet').onclick = closeSheet;
-sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
-function resetHold() {
-  cancelAnimationFrame(holdTimer); holdTimer = null;
-  holdFill.style.width = '0%'; holdLabel.style.color = '';
-  holdLabel.textContent = 'Hold 1s to open Latest Releases (release early cancels)';
-}
-function tickHold(now) {
-  const pct = Math.min(100, ((now - holdStart) / 1000) * 100);
-  holdFill.style.width = pct + '%';
-  if (pct > 45) holdLabel.style.color = 'var(--on-accent)';
-  if (pct >= 100) {
-    holdLabel.textContent = 'Opening GitHub Releases...';
-    window.open('https://github.com/sambhav2405/pebbles/releases/latest', '_blank', 'noopener');
-    setTimeout(closeSheet, 500);
-    return;
-  }
-  holdTimer = requestAnimationFrame(tickHold);
-}
-holdBtn.addEventListener('pointerdown', () => { holdStart = performance.now(); holdTimer = requestAnimationFrame(tickHold); });
-['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => holdBtn.addEventListener(ev, resetHold));
-</script>
+    // Interactive Switches ("Show what it does")
+    const MODES = {
+      vault: { label: '> MCP payload · Technical only (Personal sealed)', body: `<b># find_evidence("Stripe webhook secret")</b><br><br>[c819a2 #12] Claude · shop-app · 2026-12-20<br>AI: Webhook retry runs 5 times, 90s apart.<br>Signing secret moved to <span class="cipher">[REDACTED · Vault: STRIPE_WHSEC]</span>.<br><small style="color:var(--muted)">Personal chats: 14 encrypted (hidden from MCP)</small>`, foot: 'Personal messages stay encrypted on disk; API keys go straight to the local Vault.' },
+      hinglish: { label: '> Query: "Harbor Books me search slow kyu tha?"', body: `<b># Matching English thread + commit [95ms]</b><br><br>[a412f0 #19] Codex · harbor-books<br>AI: Search took <span class="cipher">2.4s</span> because <code>title ILIKE</code> scanned the full table.<br>Added GIN index with <span class="cipher">pg_trgm</span> → now answers in 35ms.`, foot: 'Bridges phonetic Hinglish & Hindi developer phrasing directly to English logs.' },
+      split: { label: '> MCP trace_calls("planWatering") · billing-desk locked', body: `<b># Allowed: garden-planner (unlocked)</b><br>Called by 3 · Calls 5 · <span class="cipher">329 tokens returned</span><br><br><b># billing-desk (LOCKED for Cursor)</b><br>Status: <span class="cipher">Access Denied (Project lock active)</span>`, foot: 'Split mixed-topic chats automatically and block locked folders from specific tools.' },
+      usb: { label: '> USB Android Inbox · RSA-3072 + AES-GCM', body: `<b># Pulled 12 encrypted captures over USB</b><br>WhatsApp Meta AI header-locked: <span class="cipher">4 chats</span> (personal chats ignored)<br>Gemini + ChatGPT Android share: <span class="cipher">8 chats</span><br>Zero internet permission used by phone inbox.`, foot: 'Encrypted bundles move over USB cable only after confirming the paired PC code.' },
+    };
+    const swCards = document.querySelectorAll('.sw-card');
+    function setMode(m) {
+      const d = MODES[m];
+      document.getElementById('insLabel').textContent = d.label;
+      document.getElementById('insBody').innerHTML = d.body;
+      document.getElementById('insFoot').textContent = d.foot;
+    }
+    swCards.forEach(c => c.addEventListener('click', () => {
+      swCards.forEach(x => x.classList.remove('on'));
+      c.classList.add('on');
+      setMode(c.dataset.mode);
+    }));
+    setMode('vault');
+
+    // Golden Ratio 38 Color Lab
+    function hslToHex(h, s, l) {
+      s /= 100; l /= 100;
+      const k = n => (n + h / 30) % 12;
+      const a = s * Math.min(l, 1 - l);
+      const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))))).toString(16).padStart(2, '0');
+      return '#' + f(0) + f(8) + f(4);
+    }
+    const hueSlider = document.getElementById('hueSlider');
+    function updateLab(h) {
+      h = Number(h);
+      document.getElementById('hueVal').textContent = h;
+      const main = hslToHex(h, 88, 54);
+      const accHue = Math.round((h + 137) % 360); // 38% around color wheel
+      const accent = hslToHex(accHue, 88, 55);
+      const light = hslToHex(h, 38, 86);
+      const dark = hslToHex(h, 74, 21); // 38% brightness feel
+      document.getElementById('swatchGrid').innerHTML = [
+        ['Main', main, '#fff'], ['Accent (+38%)', accent, '#081202'], ['Light (38% sat)', light, '#0A192F'], ['Dark (38% bri)', dark, '#fff']
+      ].map(([n, hex, fg]) => `<div class="swatch" style="background:${hex};color:${fg}"><span>${n}</span><span>${hex.toUpperCase()}</span></div>`).join('');
+    }
+    hueSlider.addEventListener('input', e => updateLab(e.target.value));
+    updateLab(216);
+
+    // Command search with 200ms skeleton handoff
+    const ITEMS = [
+      { title: 'feature_history', desc: 'Commits (100%) + chats + current code in one MCP call', tag: 'MCP Tool', go: '#benchmarks' },
+      { title: 'find_evidence', desc: 'Relevant past chat messages ranked without AI model', tag: 'MCP Tool', go: '#walkthrough' },
+      { title: 'trace_calls & Code Map', desc: '100% caller discovery across files in ~329 tokens', tag: 'Code Graph', go: '#walkthrough' },
+      { title: 'Encrypted Vault & Locks', desc: 'DPAPI + password vault, secret scrubber, per-app gates', tag: 'Privacy', go: '#toggles' },
+      { title: 'Golden-Ratio 38 Palette', desc: 'Two quiet colors + one loud accent explorer', tag: 'Design Lab', go: '#design-system' },
+      { title: 'Windows / macOS / Linux', desc: 'Native WPF + Avalonia Skia desktop downloads', tag: 'Install', go: 'dl' },
+    ];
+    const cmdInput = document.getElementById('cmdInput');
+    const cmdPop = document.getElementById('cmdPop');
+    let skelTimer;
+    function renderSearch(q) {
+      cmdPop.classList.add('open');
+      cmdPop.innerHTML = '<div class="skel"></div><div class="skel"></div>';
+      clearTimeout(skelTimer);
+      skelTimer = setTimeout(() => {
+        const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const hits = ITEMS.filter(x => terms.every(t => (x.title + ' ' + x.desc + ' ' + x.tag).toLowerCase().includes(t)));
+        cmdPop.innerHTML = (hits.length ? hits : ITEMS.slice(0, 3)).map(x =>
+          `<button class="res-row" data-go="${x.go}"><div><b>${x.title}</b><small>${x.desc}</small></div><span class="res-badge">${x.tag}</span></button>`
+        ).join('');
+        cmdPop.querySelectorAll('.res-row').forEach(b => b.onclick = () => {
+          cmdPop.classList.remove('open');
+          if (b.dataset.go === 'dl') openSheet();
+          else document.querySelector(b.dataset.go)?.scrollIntoView({ behavior: 'smooth' });
+        });
+      }, 190);
+    }
+    cmdInput.addEventListener('focus', () => renderSearch(cmdInput.value));
+    cmdInput.addEventListener('input', () => renderSearch(cmdInput.value));
+    document.addEventListener('click', e => { if (!e.target.closest('.cmd-search')) cmdPop.classList.remove('open'); });
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); cmdInput.focus(); }
+      if (e.key === 'Escape') { cmdPop.classList.remove('open'); closeSheet(); }
+    });
+
+    // Number roll observer
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        io.unobserve(en.target);
+        en.target.querySelectorAll('.roll').forEach(el => {
+          const target = Number(el.dataset.target); let cur = Math.floor(target * 0.72); const step = Math.max(1, Math.ceil((target - cur) / 8));
+          const iv = setInterval(() => { cur = Math.min(target, cur + step); el.textContent = cur; if (cur >= target) clearInterval(iv); }, 20);
+        });
+      });
+    }, { threshold: .35 });
+    io.observe(document.getElementById('roll-metrics'));
+
+    // Stack Recede + Hold-to-Confirm sheet
+    const sheet = document.getElementById('dlSheet');
+    const holdBtn = document.getElementById('holdBtn');
+    const holdFill = document.getElementById('holdFill');
+    const holdLabel = document.getElementById('holdLabel');
+    let holdTimer = null, holdStart = 0;
+    function openSheet() { document.body.classList.add('sheet-open'); sheet.classList.add('open'); }
+    function closeSheet() { document.body.classList.remove('sheet-open'); sheet.classList.remove('open'); resetHold(); }
+    document.getElementById('openDownloadSheet').onclick = openSheet;
+    document.getElementById('closeSheet').onclick = closeSheet;
+    sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
+    function resetHold() {
+      cancelAnimationFrame(holdTimer); holdTimer = null;
+      holdFill.style.width = '0%'; holdLabel.style.color = '';
+      holdLabel.textContent = 'Hold 1s to open Latest Releases (release early cancels)';
+    }
+    function tickHold(now) {
+      const pct = Math.min(100, ((now - holdStart) / 1000) * 100);
+      holdFill.style.width = pct + '%';
+      if (pct > 45) holdLabel.style.color = 'var(--on-accent)';
+      if (pct >= 100) {
+        holdLabel.textContent = 'Opening GitHub Releases...';
+        window.open('https://github.com/sambhav2405/pebbles/releases/latest', '_blank', 'noopener');
+        setTimeout(closeSheet, 500);
+        return;
+      }
+      holdTimer = requestAnimationFrame(tickHold);
+    }
+    holdBtn.addEventListener('pointerdown', () => { holdStart = performance.now(); holdTimer = requestAnimationFrame(tickHold); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => holdBtn.addEventListener(ev, resetHold));
+  </script>
 </body>
+
 </html>
