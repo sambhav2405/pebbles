@@ -15,17 +15,19 @@ Find anything again, and let every AI app know what you did before.
 [![Version](https://img.shields.io/github/v/release/sambhav2405/pebbles?label=version)](https://github.com/sambhav2405/pebbles/releases/latest)
 [![Licence](https://img.shields.io/badge/licence-AGPL--3.0-blue)](COPYRIGHT.md)
 
-[Interactive site](docs/index.html) · [Guide](docs/USER_GUIDE.md) · [Results](#does-it-really-help) · [Privacy](PRIVACY.md) · [What is new](CHANGELOG.md)
+[Live website](https://sambhav2405.github.io/pebbles/) · [Guide](docs/USER_GUIDE.md) · [Results](#does-it-really-help) · [Privacy](PRIVACY.md) · [What is new](CHANGELOG.md)
 
 </div>
 
-<img src="docs/assets/numbers.png" alt="An AI reads 2 pages instead of 80 per question. 78% of answers on the first try (83% overall), 56% by word search. 100% of a function's callers and 96% of an older feature's code changes. No account, tracker, server or cost. Windows, Mac and Linux." width="100%" />
+> **Real-AI Benchmark (`v2.43.1`, `n = 15` real developer tasks):** **100.0% accuracy (15/15 won, `0` errors)** · **`79.6%` fewer API tokens** (`4.67M` vs `22.95M`) · **`6.37x` faster** (`1,086s` vs `6,918s`) · Score **`99.8` vs `81.3`**. Built by **[Sambhav Jain](https://sambhav2405.github.io/)** — *if Pebbles saves you tokens, please consider giving this repo a ⭐!*
 
 ### See it in 15 seconds
 
 <img src="docs/assets/demo.gif" alt="Pebbles walkthrough: search all AI apps offline, Ask with exact chat citations, inspect Code Map callers and Feature History, trace execution flow, and lock projects or secrets per AI app." width="100%" />
 
-<sub>Averages on made-up projects, without any AI model. For an ordinary question the difference in reading is smaller, about 2 times. [How it was measured](#does-it-really-help)</sub>
+## Real-AI Results (15/15 Tasks Won)
+
+<img src="docs/benchmark/real-ai-v243.png" alt="Pebbles wins all 15/15 real-AI tasks and all 6 categories (Claude, Codex, Antigravity, Code Repos, Cross-App, Feature History) with 100% accuracy, 79.6% fewer tokens, and 6.37x speed" width="100%" />
 
 ## What you can do with it
 
