@@ -205,7 +205,7 @@ public partial class MainWindow
     private void Ollama_Changed(object s, SelectionChangedEventArgs e) { if (!_llmLoading && OllamaList.SelectedItem is string m) Choose("ollama:" + m); }
     private void OllamaGet_Click(object s, RoutedEventArgs e) => Process.Start(new ProcessStartInfo("https://ollama.com/download") { UseShellExecute = true });
     private void LocalOff_Click(object s, RoutedEventArgs e) { _refining?.Cancel(); Choose(""); }
-    private void RefAt_Changed(object s, RoutedEventArgs e)
+    private void RefAt_Changed(object? s, RoutedEventArgs e)
     {
         if (_llmLoading) return; var t = RefAt.Text.Trim(); var x = _b.Settings(); string at = t == Times[0] || t == "" ? "" : TimeOnly.TryParse(t, out var o) ? o.ToString("HH:mm") : "?"; if (at == "?") { Say("Write a time like 21:30."); RefAt.Text = x.RefineAt == "" ? Times[0] : x.RefineAt; return; }
         if (at == x.RefineAt) return; Try(() => { x.RefineAt = at; _b.SaveSettings(x); Say(at == "" ? "The local AI reads only when you ask" : $"The local AI reads new chats every day at {at}"); });

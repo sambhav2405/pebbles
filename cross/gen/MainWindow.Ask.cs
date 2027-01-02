@@ -29,7 +29,6 @@ public partial class MainWindow
     private readonly ObservableCollection<AskRow> _asked = new(); private CancellationTokenSource? _asking;
     private long _mindAt = -120_000;
     private string _askSessionId = Guid.NewGuid().ToString("n");
-    private bool _micRecording; private string _micWav = "";
     private void LoadAsk()
     {
         AskList.ItemsSource ??= _asked; var ai = _b.Settings().LocalAi; AskInfo.Text = ai != "" && LocalAi.Ready(ai) ? $"Answered by {LocalAi.Name(ai)} on this computer. It can be wrong, so check the chats it names." : "Without a local AI you see the chats that fit. Choose one in Settings to get written answers."; AskOwn.IsChecked = _b.Settings().AskPersonal; AskBox.Focus(); var mind = new Services.Ask(_b.Settings().AskPersonal ? _b.For(Sections.All) : _b); if (Environment.TickCount64 - _mindAt > 120_000) { _mindAt = Environment.TickCount64; _ = Task.Run(() => mind.Ready(ai)); } ShowHoldings(); ShowSetup(); _ = Task.Run(() => { _b.Warm(); MeaningHost.Warm(_b); }); // the first question must not wait
@@ -41,7 +40,7 @@ public partial class MainWindow
     }
     private void AskBox_Changed(object s, TextChangedEventArgs e) => Ahead();
     private void Ahead() { AskHint.IsVisible = AskBox.Text == "" ? true : false; if (AskBox.Text.Length == 1) LocalAi.Ahead(_b.Settings().LocalAi); }
-    private void AskBox_Key(object s, KeyEventArgs e) { if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; if (_asking == null) _ = Asking(AskBox.Text); } }
+    private void AskBox_Key(object? s, KeyEventArgs e) { if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; if (_asking == null) _ = Asking(AskBox.Text); } }
     private void Ask_Click(object s, RoutedEventArgs e) { if (_asking != null) _asking.Cancel(); else _ = Asking(AskBox.Text); }
     // ---- everything Ask needs, with one press ----
     private CancellationTokenSource? _setup; private string _setupSay = "";

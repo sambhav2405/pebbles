@@ -64,7 +64,7 @@ internal static class Evidence
         // a chat about two apps: only the part about the one that is asked for, and also its part of another project's chat
         var names = Portions.Names(b); var parts = new Dictionary<string, Dictionary<string, string>>(); var asked = project != "" ? new List<string> { project } : Portions.In(query, names); var only = asked.Count == 1 ? asked[0] : "";
         string Part(Brain.Passage p) { if (!parts.TryGetValue(p.Chat.Id, out var m)) parts[p.Chat.Id] = m = Portions.Of(b, p.Chat, names); return m.GetValueOrDefault(p.M.Key.Split("#c")[0]) ?? m.GetValueOrDefault(p.M.Key, ""); }
-        var all = b.Passages(query, terms, project, source).Where(p => { var part = Part(p); return b.MayProject(part) && (only == "" || Portions.Fits(part, p.Chat.Project, only, project != "" || parts[p.Chat.Id].Count > 0)); }).ToList(); if (all.Count == 0) return new(); double sum = terms.Sum(t => t.Weight);
+        var all = b.Passages(query, terms, project, source).Where(p => { var part = Part(p); return b.MayProject(part) && (only == "" || (project == "" && part == "" && p.Chat.Project == Brain.Unsorted && parts[p.Chat.Id].Count == 0) || Portions.Fits(part, p.Chat.Project, only, project != "" || parts[p.Chat.Id].Count > 0)); }).ToList(); if (all.Count == 0) return new(); double sum = terms.Sum(t => t.Weight);
         // names such as useCart.ts or /api/login say exactly what is meant
         var exact = Regex.Matches(query, @"[\w@-]*(?:[./\\_-][\w@-]+)+|\b[a-z]+[A-Z]\w+").Select(m => m.Value).Where(x => x.Length > 3).Distinct().ToList();
         double Hit(string low, bool[]? into = null)

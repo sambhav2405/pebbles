@@ -38,7 +38,8 @@ public static class Connect
         if (a.Toml)
         {
             next = Regex.Replace(old, @"(?ms)^\[mcp_servers\.pebbles-ai-brain\].*?(?=^\[|\z)", "").TrimEnd();
-            next += (next == "" ? "" : "\n\n") + $"[mcp_servers.pebbles-ai-brain]\ncommand = '{Exe}'\nargs = [\"--mcp\", \"--app\", \"{a.Name}\"]\n";
+            var cmd = Exe.Contains('\'') ? "\"" + Exe.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"" : $"'{Exe}'";
+            next += (next == "" ? "" : "\n\n") + $"[mcp_servers.pebbles-ai-brain]\ncommand = {cmd}\nargs = [\"--mcp\", \"--app\", \"{a.Name}\"]\n";
         }
         else
         {

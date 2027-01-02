@@ -18,6 +18,9 @@ def chat(source, id, *m, whole=False): return dict(kind='chat', source=source, i
 G = 'https://chatgpt.com/c/'; C1 = '11111111-2222-3333-4444-555555555555'
 try:
     run('--import'); check('says hello', call({'kind': 'hello'}) == [{'ok': True, 'added': 0}]); check('another extension is refused', call({'kind': 'hello'}, origin='chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/') == [])
+    page_sources = set(__import__('re').findall(r"source:\s*'([^']+)'", (EXT / 'page.js').read_text('utf-8')))
+    popup_names = set(__import__('re').findall(r"'([^']+)':\s*'[^']+'", (EXT / 'popup.js').read_text('utf-8').splitlines()[0]))
+    check('popup lists every site supported by the extension', page_sources <= popup_names, (page_sources - popup_names))
     r = call(chat('ChatGPT', C1, ('user', 'Fix the login code in my shop app', 'm1'), ('ai', 'I fixed the login.', 'm2'))); check('a chat is saved', r == [{'ok': True, 'added': 2}], r)
     r = call(chat('ChatGPT', C1, ('user', 'Fix the login code in my shop app', 'm1'), ('ai', 'I fixed the login. The session cookie had the wrong path, now it is set for the whole site.', 'm2'))); t = q("select text from msgs where k like '%m2'"); check('an answer that grew replaces the first piece', len(t) == 1 and 'cookie' in t[0][0], (r, t))
     r = call(chat('ChatGPT', C1, ('user', 'Fix the login code in my shop app', 'm1'))); check('nothing twice', r[0]['added'] == 0 and q('select count(*) from msgs')[0][0] == 2, r)
@@ -38,6 +41,7 @@ try:
     check('an old chat gets only what was missing, in the right order', r[0]['added'] == 2 and t == ['OLDONE fir', 'OLDANS one', 'OLDTWO sec', 'OLDANS two'], (r, t)); r = call(chat('Gemini', old, ('user', 'OLDONE first question about code'), ('ai', 'OLDANS one'), ('user', 'OLDTWO second question about code'), ('ai', 'OLDANS two'))); check('opened once more it adds nothing', r[0]['added'] == 0, r)
     call(chat('Gemini', 'aaaabbbbccccdddd', ('ai', 'MENUTEXT all chats PAGEBLOB'), whole=True)); call(chat('Gemini', 'aaaabbbbccccdddd', ('user', 'a code question'), ('ai', 'a code answer'))); t = q("select m.text from msgs m join chats c on c.id=m.chat where c.session='aaaabbbbccccdddd' order by m.ts,m.id"); check('a copy of the whole page goes once the messages are known', t == [('a code question',), ('a code answer',)], t)
     b = run('--brief', q("select id from chats where session=?", C1)[0][0]); check('task and result are found without AI', b.startswith('Task: Fix the login code') and 'Result: I fixed the login' in b, b)
+    r_meta = call(chat('Meta AI', 'whatsapp-meta-ai', ('user', 'Explain binary search in Python'), ('ai', 'Binary search halves the sorted array each step.'))); check('Meta AI chat is saved', r_meta == [{'ok': True, 'added': 2}], r_meta)
     p = subprocess.Popen([EXE, '--test-live', '12'], env=ENV, stdout=subprocess.PIPE); p.stdout.readline(); p.wait(30)
     # the extension on made-up pages in a real browser
     try: from playwright.sync_api import sync_playwright

@@ -284,7 +284,7 @@ public partial class MainWindow
     private void PickTick_Click(object s, RoutedEventArgs e) { var r = (ShareRow)((FrameworkElement)s).DataContext; if (r.On) _picked.Add(r.Chat.Id); else _picked.Remove(r.Chat.Id); PickList2.SelectedItem = r; CountPick(); }
     private async void Pick2_Selected(object s, SelectionChangedEventArgs e) { if (PickList2.SelectedItem is not ShareRow r) { PickLow.Height = new GridLength(0); return; } PickLow.Height = new GridLength(1, GridUnitType.Star); try { var t = await Task.Run(() => Sent(r.Chat)); if (PickList2.SelectedItem == r) { PickText.Text = t; PickText.ScrollToHome(); } } catch (Exception x) { Log.Write(x); Say(x.Message); } }
     private void PickSend_Click(object s, RoutedEventArgs e) { if (_picked.Count == 0) return; var url = TeamUrl; Try(() => { foreach (var id in _picked) Teams.Send(_b, url, id); _way.Of(url)?.Push(); ShowTeam(true); TabShare.IsChecked = true; _ = Sync(url, true); }); }
-    private void TalkBox_Key(object s, KeyEventArgs e) { if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0) { e.Handled = true; TalkSend_Click(s, e); } }
+    private void TalkBox_Key(object? s, KeyEventArgs e) { if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0) { e.Handled = true; TalkSend_Click(s!, e); } }
     private void TalkSend_Click(object s, RoutedEventArgs e) { if (TalkBox.Text.Trim() == "") return; var url = TeamUrl; _talked = DateTime.Now; Try(() => { Teams.Write(_b, url, TalkBox.Text); TalkBox.Clear(); ShowTeam(false); TalkScroll.ScrollToEnd(); if (Fast(url)) _way.Of(url)!.Push(); else _ = Sync(url, true); }); }
 
     // ---- syncing ----

@@ -1,4 +1,4 @@
-const NAMES = { 'ChatGPT': 'ChatGPT', 'Claude.ai': 'Claude', 'Gemini': 'Gemini', 'AI Studio': 'AI Studio', 'DeepSeek': 'DeepSeek', 'Perplexity': 'Perplexity', 'Grok': 'Grok', 'Copilot': 'Copilot' };
+const NAMES = { 'ChatGPT': 'ChatGPT', 'Claude.ai': 'Claude', 'Gemini': 'Gemini', 'AI Studio': 'AI Studio', 'DeepSeek': 'DeepSeek', 'Perplexity': 'Perplexity', 'Grok': 'Grok', 'Copilot': 'Copilot', 'Meta AI': 'Meta AI' };
 (async () => {
   let { off = [], last } = await chrome.storage.local.get(['off', 'last']); const all = document.getElementById('all'), box = document.getElementById('sites');
   const show = () => { all.checked = !off.includes('*'); for (const i of box.querySelectorAll('input')) { i.checked = !off.includes(i.value); i.disabled = !all.checked; } };

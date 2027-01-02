@@ -238,7 +238,7 @@ public partial class MainWindow : Window
         catch (Exception e) { Log.Write(e); Say(e.Message); }
     }
     private void Search_Changed(object s, TextChangedEventArgs e) { SearchHint.Visibility = Search.Text == "" ? Visibility.Visible : Visibility.Collapsed; _type.Stop(); _type.Start(); }
-    private void Search_Key(object s, KeyEventArgs e) { if (e.Key == Key.Down && ChatList.Items.Count > 0) { ChatList.SelectedIndex = 0; (ChatList.ItemContainerGenerator.ContainerFromIndex(0) as ListBoxItem)?.Focus(); e.Handled = true; } else if (e.Key == Key.Escape && Search.Text != "") { Search.Clear(); e.Handled = true; } }
+    private void Search_Key(object? s, KeyEventArgs e) { if (e.Key == Key.Down && ChatList.Items.Count > 0) { ChatList.SelectedIndex = 0; (ChatList.ItemContainerGenerator.ContainerFromIndex(0) as ListBoxItem)?.Focus(); e.Handled = true; } else if (e.Key == Key.Escape && Search.Text != "") { Search.Clear(); e.Handled = true; } }
     private void Chat_Selected(object s, SelectionChangedEventArgs e) { if (!_loading && ChatList.SelectedItem is Chat c) Read(c); }
 
     private async void Read(Chat c)
@@ -607,7 +607,7 @@ public partial class MainWindow : Window
         finally { UnlockBtn.IsEnabled = true; }
     }
     private string _vaultChip = "All";
-    private record VaultChipRow(string Key, string Text, System.Windows.Media.Brush Back) { public System.Windows.Media.Brush Ink => ReferenceEquals(Back, Application.Current.FindResource("Teal")) ? System.Windows.Media.Brushes.White : (System.Windows.Media.Brush)Application.Current.FindResource("Teal"); }
+    private record VaultChipRow(string Key, string Text, System.Windows.Media.Brush Back) { public System.Windows.Media.Brush Ink => ReferenceEquals(Back, Application.Current.FindResource("Teal")) ? System.Windows.Media.Brushes.White : (System.Windows.Media.Brush)Application.Current.FindResource("Teal")!; }
     private class ScanFileRow { public string Path { get; set; } = ""; public bool On { get; set; } = true; }
     private void LoadKeys()
     {
@@ -643,7 +643,7 @@ public partial class MainWindow : Window
         q = VaultSort.SelectedIndex == 1 ? q.OrderBy(k => k.Label, StringComparer.OrdinalIgnoreCase) : q.OrderByDescending(k => k.S.AddedAt);
         VaultList.ItemsSource = q.ToList();
     }
-    private void VaultChip_Click(object s, RoutedEventArgs e) { _vaultChip = (string)((Button)s).Tag; BuildVaultChips(); FilterKeys(); }
+    private void VaultChip_Click(object s, RoutedEventArgs e) { _vaultChip = (string)((Button)s).Tag!; BuildVaultChips(); FilterKeys(); }
     private void VaultSort_Changed(object s, SelectionChangedEventArgs e) { if (VaultOpen.IsVisible) FilterKeys(); }
     private void VaultFmt_Changed(object s, SelectionChangedEventArgs e)
     {
@@ -670,8 +670,8 @@ public partial class MainWindow : Window
         var d = new OpenFileDialog { Multiselect = true, Filter = "Key files|*.env*;*.json;*.sh;*.txt;*.pem;*.key;*.yaml;*.yml|All files|*.*" };
         if (d.ShowDialog(this) == true) ImportVaultFiles(d.FileNames);
     });
-    private void Vault_DragOver(object s, DragEventArgs e) { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; }
-    private void Vault_Drop(object s, DragEventArgs e) { if (e.Data.GetData(DataFormats.FileDrop) is string[] files) Try(() => ImportVaultFiles(files)); }
+    private void Vault_DragOver(object? s, DragEventArgs e) { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; }
+    private void Vault_Drop(object? s, DragEventArgs e) { if (e.Data.GetData(DataFormats.FileDrop) is string[] files) Try(() => ImportVaultFiles(files)); }
     private void ImportVaultFiles(IEnumerable<string> paths)
     {
         var (keys, files, unprot) = _b.Vault.AddFiles(paths);
@@ -714,7 +714,7 @@ public partial class MainWindow : Window
     private void Lock_Click(object s, RoutedEventArgs e) => LockVault();
     private void VaultFind_Changed(object s, TextChangedEventArgs e) { if (VaultOpen.IsVisible) FilterKeys(); }
     private void VaultAdd_Click(object s, RoutedEventArgs e) => Try(() => { if (VaultValue.Password.Trim() == "") { Say("Paste the key first"); return; } _b.Vault.Add(VaultLabel.Text, VaultValue.Password); VaultLabel.Clear(); VaultValue.Clear(); LoadKeys(); Say("Key saved"); });
-    private static KeyRow Row(object s) => (KeyRow)((FrameworkElement)s).DataContext;
+    private static KeyRow Row(object s) => (KeyRow)((FrameworkElement)s).DataContext!;
     private void KeyShow_Click(object s, RoutedEventArgs e) => Row(s).Show = !Row(s).Show;
     private void KeyDelete_Click(object s, RoutedEventArgs e) => Try(() => { var k = Row(s); if (!k.Sure) { k.Sure = true; return; } _b.Vault.Delete(k.S.Id); LoadKeys(); Say("Key deleted from the vault"); });
     private void KeyCopy_Click(object s, RoutedEventArgs e) => Try(() => CopySecretText(Row(s).S.Value, "Copied. It is cleared from the clipboard in 60 seconds."));
@@ -765,7 +765,7 @@ public partial class MainWindow : Window
         try { var r = await Task.Run(() => new Accounts(_b).Create(n, a, p, f)); RepoNew.Clear(); RepoAbout.Clear(); RepoFriend.Clear(); RepoPrivate.IsChecked = true; NewRepoBox.Visibility = Visibility.Collapsed; LoadAccounts(); Say($"{r.Repo.Name} is ready and {(r.Repo.Private ? "private" : "public")}. {r.Note}"); }
         catch (Exception x) { Log.Write(x); Say(x.Message); } finally { RepoCreate.IsEnabled = true; }
     }
-    private static RepoRow RepoOf(object s) => (RepoRow)((FrameworkElement)s).DataContext;
+    private static RepoRow RepoOf(object s) => (RepoRow)((FrameworkElement)s).DataContext!;
     private void RepoOpen_Click(object s, RoutedEventArgs e) => Try(() => { var u = RepoOf(s).R.Url; if (u.StartsWith("https://github.com/")) Process.Start(new ProcessStartInfo(u) { UseShellExecute = true }); });
     private async void RepoAct_Click(object s, RoutedEventArgs e)
     {
@@ -799,8 +799,8 @@ public partial class MainWindow : Window
         Process.Start(new ProcessStartInfo(r.Url) { UseShellExecute = true }); Say($"Download the {r.Name} file when it is ready. Pebbles then adds it by itself.");
     });
     private void LoadExports() { var l = new Importer(_b).ExportFiles(); ExportList.ItemsSource = l; ExportBox.Visibility = l.Count > 0 ? Visibility.Visible : Visibility.Collapsed; }
-    private void Web_DragOver(object s, DragEventArgs e) { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; }
-    private async void Web_Drop(object s, DragEventArgs e) { e.Handled = true; if (e.Data.GetData(DataFormats.FileDrop) is string[] l) foreach (var f in l) await ReadExport(f); }
+    private void Web_DragOver(object? s, DragEventArgs e) { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; }
+    private async void Web_Drop(object? s, DragEventArgs e) { e.Handled = true; if (e.Data.GetData(DataFormats.FileDrop) is string[] l) foreach (var f in l) await ReadExport(f); }
     private async void WebFind_Click(object s, RoutedEventArgs e)
     {
         WebFind.IsEnabled = false; Status.Text = "Looking in Downloads";

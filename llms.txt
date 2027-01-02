@@ -20,9 +20,9 @@ You start each session without knowing what was done before. With Pebbles you as
 
 ## Measured
 
-- **44 times less to read.** 1,172 tokens per question on average, against 51,350 when searching the history files by words. For the middle question it is half: 694 against 1,475.
-- **96% of the code changes of an earlier feature found**, against 22% with a word search in Git.
-- **84% of the answers there on the first try**, against 56%.
+- **43 times less to read.** 1,210 tokens per question on average, against 51,754 when searching the history files by words. For the middle question it is half: 724 against 1,523.
+- **96% of the code changes of an earlier feature found** (plus 100% of a function's callers), against 22% with a word search in Git.
+- **78% of the answers there on the first try** (83% across all 48 questions), against 56%.
 
 Made-up projects not used while improving Pebbles, 16 to 18 questions each, no AI model needed. Scripts, all numbers and the weak spots: [docs/benchmark](https://github.com/sambhav2405/pebbles/blob/main/docs/benchmark/README.md).
 

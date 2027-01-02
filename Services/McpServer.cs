@@ -342,7 +342,7 @@ public static class McpServer
             case "feature_history":
                 return FeatureStory.Get(b, Need("feature"), Opt("project"), a["max_chars"] is JsonValue fhm && fhm.TryGetValue<int>(out var fhn) ? fhn : 5000);
             case "find_artifacts":
-                return Evidence.Get(b, "Artifact and screenshot locations " + Need("query"), Opt("project"), "", Opt("project") == "" ? "all" : "", 2800, true);
+                return Evidence.Get(b, "Artifact and screenshot locations " + Need("query"), Opt("project"), "", Opt("project") == "" ? "all" : "", 2800);
             case "trace_calls":
                 if (CodeMap.ResolveProject(b, Need("project")) is not { } tcp) return "No matching indexed project found. Call scan_projects first.";
                 if (!b.MayProject(tcp.Name)) throw new UnauthorizedAccessException($"Project '{tcp.Name}' is locked for this app.");

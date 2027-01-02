@@ -28,6 +28,7 @@ with tempfile.TemporaryDirectory(dir=Path.home(), prefix='pebbles-two-', ignore_
     subprocess.run([EXE, '--scan-projects', str(code)], env=env, capture_output=True, timeout=100)
     def call(t, **k):
         x = subprocess.run([EXE, '--mcp', '--app', 'x'], env=env, input=(json.dumps(dict(jsonrpc='2.0', id=1, method='tools/call', params=dict(name=t, arguments=k))) + '\n').encode(), capture_output=True, timeout=100); return json.loads(x.stdout.decode('utf-8').splitlines()[0])['result']['content'][0]['text']
+    sp = call('scan_projects'); check('scan_projects stays inside isolated test home', 'Found 2 projects' in sp and 'music-player' in sp and 'billing-desk' in sp, sp)
     M, B = ('VIOLET', 'INDIGO', 'CRIMSON'), ('SAFFRON', 'COPPER')
     for tool, args in (('find_evidence', lambda p: dict(query='what was changed in the notification', project=p)), ('find_evidence', lambda p: dict(query=f'what was changed in the notification of {p}')), ('search_chats', lambda p: dict(query='notification', project=p)), ('feature_history', lambda p: dict(feature='notification', project=p)), ('get_project_context', lambda p: dict(project=p))):
         for p, mine, other in (('music-player', M, B), ('billing-desk', B, M)):

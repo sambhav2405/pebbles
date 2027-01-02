@@ -43,6 +43,7 @@ public partial class MainWindow
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private static bool StartsWithWindows() { using var k = Registry.CurrentUser.OpenSubKey(RunKey); return k?.GetValue("Pebbles") != null; }
     private void AutoStart_Click(object s, RoutedEventArgs e) => Try(() => { using var k = Registry.CurrentUser.CreateSubKey(RunKey); if (AutoStart.IsChecked == true) k.SetValue("Pebbles", $"\"{Services.Connect.Exe}\" --background"); else k.DeleteValue("Pebbles", false); });
+    private bool _micRecording; private string _micWav = "";
     [DllImport("winmm.dll", CharSet = CharSet.Unicode)] private static extern int mciSendString(string cmd, StringBuilder? ret, int retLen, IntPtr cb);
     private async void AskMic_Click(object s, RoutedEventArgs e)
     {

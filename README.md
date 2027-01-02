@@ -19,7 +19,11 @@ Find anything again, and let every AI app know what you did before.
 
 </div>
 
-<img src="docs/assets/numbers.png" alt="An AI reads 2 pages instead of 79 per question. 84% of answers on the first try, 56% by word search. 96% of the code changes of an old feature. No account, tracker, server or cost. Windows, Mac and Linux." width="100%" />
+<img src="docs/assets/numbers.png" alt="An AI reads 2 pages instead of 80 per question. 78% of answers on the first try (83% overall), 56% by word search. 100% of a function's callers and 96% of an older feature's code changes. No account, tracker, server or cost. Windows, Mac and Linux." width="100%" />
+
+### See it in 15 seconds
+
+<img src="docs/assets/demo.gif" alt="Pebbles walkthrough: search all AI apps offline, Ask with exact chat citations, inspect Code Map callers and Feature History, trace execution flow, and lock projects or secrets per AI app." width="100%" />
 
 <sub>Averages on made-up projects, without any AI model. For an ordinary question the difference in reading is smaller, about 2 times. [How it was measured](#does-it-really-help)</sub>
 
@@ -91,7 +95,7 @@ AI apps on your computer keep their chats in fixed folders of your user account.
 | Codex | yes, `.codex` | yes |
 | Antigravity | yes, `.gemini` | yes |
 | Cursor, Windsurf, VS Code, Gemini CLI, Claude Desktop | no | yes |
-| ChatGPT, Claude, Gemini, Perplexity, Grok, Copilot, DeepSeek websites | with the extension, or from your data file | no, use **Copy for another AI** |
+| ChatGPT, Claude, Gemini, AI Studio, Perplexity, Grok, Copilot, DeepSeek, Meta AI websites | with the extension, or from your data file | no, use **Copy for another AI** |
 
 A chat belongs to the project whose folder it was written in. The connection is [MCP](https://modelcontextprotocol.io), an open standard: the AI app starts Pebbles on your computer and asks it. No port is opened. Any other app that speaks MCP can use the text from **Copy setup text for another app**.
 
@@ -99,17 +103,17 @@ A chat belongs to the project whose folder it was written in. The connection is 
 
 ## Does it really help?
 
-Measured on made-up developers and projects that were **not** used while building. Repeated with 2.39.0, without any AI model installed. Three ways to answer the same questions:
+Measured on made-up developers and projects that were **not** used while building. Repeated with 2.41.0, without any AI model installed. Three ways to answer the same questions:
 
-| | Without Pebbles | Old Pebbles (2.33) | Now |
+| | Without Pebbles | Old Pebbles (2.33) | Now (2.41.0) |
 |---|---|---|---|
-| Answer from an old chat, on the first try | 56% | 34% | **84%** |
-| Read per question, average | 51,350 tokens | not measured | **1,172 tokens** |
-| Read per question, middle value | 1,475 tokens | not measured | **694 tokens** |
-| Users of a function found | not measured | 49% | **95%** |
-| Code changes of an older feature found | 22% | 0% | **96%** |
+| Answer from an old chat, on the first try | 56% | 34% | **78%** *(83% across all 48 Qs)* |
+| Read per question, average | 51,754 tokens | not measured | **1,210 tokens** |
+| Read per question, middle value | 1,523 tokens | not measured | **724 tokens** |
+| Users of a function found | not measured | 49% | **100%** |
+| Code changes of an older feature found | 22% | 0% | **96%** *(100% chat & code)* |
 
-<img src="docs/benchmark/first-try.png" alt="Of 100 questions, 56 answered on the first try without Pebbles, 84 with it" width="49%" /> <img src="docs/benchmark/reading.png" alt="An AI reads 79 pages per answer without Pebbles, 2 with it" width="49%" />
+<img src="docs/benchmark/first-try.png" alt="Of 100 questions, 56 answered on the first try without Pebbles, 78 with it" width="49%" /> <img src="docs/benchmark/reading.png" alt="An AI reads 80 pages per answer without Pebbles, 2 with it" width="49%" />
 <img src="docs/benchmark/feature-story.png" alt="Story of a feature: 96% of the code changes with Pebbles, 22% without" width="49%" /> <img src="docs/benchmark/kinds.png" alt="Strong: bugs, long answers, files. Weak: questions in Hinglish about English chats, 58%" width="49%" />
 
 **The honest part**
