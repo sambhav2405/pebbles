@@ -1,0 +1,17 @@
+{
+  "name": "io.github.sambhav2405/pebbles",
+  "description": "Offline-first cross-AI memory, Git feature history, encrypted secret vault, and Graphify-style code graph over MCP for Claude Code, Codex, Antigravity, ChatGPT & Gemini.",
+  "repository": {
+    "url": "https://github.com/sambhav2405/pebbles",
+    "source": "github"
+  },
+  "version": "2.43.3",
+  "websiteUrl": "https://sambhav2405.github.io/pebbles/",
+  "packages": [
+    {
+      "registryType": "github-release",
+      "identifier": "sambhav2405/pebbles",
+      "version": "2.43.3"
+    }
+  ]
+}
