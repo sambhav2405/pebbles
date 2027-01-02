@@ -1,5 +1,8 @@
-# Does Pebbles really help? Before, now, and without it
+# Does Pebbles really help? Real-AI & Synthetic Results
 
+> **Real-AI Paired Benchmark (2 January 2027 · `n = 15` real coding & chat tasks across Claude, Codex, Antigravity, multi-app & Git repos):** **Pebbles won all `15/15` tasks and all `6` categories cleanly (`100.0%` accuracy, `0` errors)** · **`79.6%` fewer API tokens** (`4.67M` vs `22.95M`) · **`6.37x` faster** (`1,086s` vs `6,918s`) · Score **`99.8` vs `81.3` (`+18.5`)**. See [full Real-AI breakdown](#real-ai-paired-benchmark-on-2431-2-january-2027--graphify--ponytail) below.
+
+### Held-Out Synthetic Suite (No AI Model)
 Measured on 2 January 2027 (repeated on 2.41.0; original 2.33.1 / 2.35.0 series from 29 December 2026) on one Windows 11 laptop. You can repeat it, see the end.
 
 | | Without Pebbles | Pebbles 2.33.1 | Pebbles 2.41.0 |

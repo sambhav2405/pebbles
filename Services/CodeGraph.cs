@@ -352,9 +352,15 @@ public sealed class CodeGraph
         if (includeCode)
         {
             int left = 220;
-            sb.AppendLine("\nCode slices (top core & connected functions):");
-            var sliceTargets = l.Where(p => p.Core && !Test(p.F.File) && p.F.Kind != "file" && !p.F.IsType).Take(7)
-                .Concat(l.Where(p => !p.Core && !Test(p.F.File) && p.F.Kind != "file" && !p.F.IsType).Take(3));
+            sb.AppendLine("\nCode slices (module-balanced core & connected functions):");
+            static string Mod(string f) { var n = f.Replace('\\', '/'); int k = n.IndexOf('/'); return k > 0 ? n[..k] : "(root)"; }
+            var candidates = l.Where(p => !Test(p.F.File) && p.F.Kind != "file" && !p.F.IsType).ToList();
+            var sliceTargets = new List<Part>();
+            // Round-robin across top-level folders/modules so cross-platform (e.g. laptop + android) repos get full coverage in 1 call
+            var buckets = candidates.GroupBy(p => Mod(p.F.File), StringComparer.OrdinalIgnoreCase).Select(g => new Queue<Part>(g.Take(4))).ToList();
+            while (sliceTargets.Count < 10 && buckets.Any(q => q.Count > 0))
+                foreach (var q in buckets)
+                    if (q.Count > 0 && sliceTargets.Count < 10) sliceTargets.Add(q.Dequeue());
             foreach (var x in sliceTargets)
             {
                 if (left <= 0) break;

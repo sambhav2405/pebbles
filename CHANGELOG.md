@@ -1,6 +1,9 @@
 # What is new
 
-## 2.43.1, 2 January 2027
+## 2.43.3, 2 January 2027
+- **Cross-module `find_feature` slicing + cleaner README showcase:** Round-robin code slicing across top-level repo modules (`laptop/`, `android/`, etc.) so cross-platform projects get full context in a single MCP call; top-of-page Real-AI `15/15` win showcase.
+
+## 2.43.1 – 2.43.2, 2 January 2027
 - **Native Graphify architecture clusters & God Nodes:** `get_repo_map` now groups files into architecture module clusters, surfaces cross-module flow counts and top hub symbols (**God Nodes**), and `trace_calls` tags wide hubs so AI agents locate exact targets in one call.
 - **Native Ponytail concise MCP discipline:** `read_chat` supports `concise=true` (structured summary + files changed + commits + `[code]`-stripped turns under ~5k chars) and tolerates `chat_id` / `project_id` / `folder` / `file_path` aliases; real-AI tokens dropped **79.6%** (`4.67M` vs `22.95M` without Pebbles, winning **15/15** paired tasks with `100%` accuracy and **6.37x** speed).
 - **Clearer App UI & Features Overview:** Split sidebar navigation into **MAIN** (`Ask`, `Chats`, `Projects`, `Map`) vs **TOOLS** (`About you`, `Team`, `Vault`), shortened noisy button labels/descriptions, added visual **Features Overview** graphic & updated interactive showcase.
