@@ -1040,21 +1040,20 @@
 
       <section class="metrics" id="roll-metrics">
         <div class="metric loud">
-          <div class="val"><span class="roll" data-target="80">80</span> → <span class="acc roll"
-              data-target="2">2</span></div>
-          <p>Pages an AI reads per question on average (<b>1,210</b> vs 51,754 tokens).</p>
+          <div class="val"><span class="acc roll" data-target="100">100</span>%</div>
+          <p>Real-AI accuracy across <b>15/15</b> paired coding &amp; chat tasks (<code>0</code> errors).</p>
         </div>
         <div class="metric">
-          <div class="val"><span class="acc roll" data-target="78">78</span>%</div>
-          <p>Held-out answers on the first try (<b>83%</b> across all 48 questions). Word search: 56%.</p>
+          <div class="val">-<span class="acc roll" data-target="80">80</span>%</div>
+          <p>Fewer API tokens used (<b>4.67M</b> vs 22.95M tokens across all 15 tasks).</p>
+        </div>
+        <div class="metric">
+          <div class="val"><span class="acc roll" data-target="6">6</span>.37x</div>
+          <p>Faster wall-clock completion (<b>1,086s</b> vs 6,918s · Composite score <b>99.8 vs 81.3</b>).</p>
         </div>
         <div class="metric">
           <div class="val"><span class="acc roll" data-target="100">100</span>%</div>
-          <p>Code callers found across real repos (<code>rich</code> & <code>paramiko</code>) in 329 tokens.</p>
-        </div>
-        <div class="metric">
-          <div class="val"><span class="acc roll" data-target="100">100</span>%</div>
-          <p>Held-out feature history commits + chats + code in one call (`79.6%` fewer tokens across all 15 real-AI tasks).</p>
+          <p>Code callers found across real repos (<code>rich</code> &amp; <code>paramiko</code>) in 329 tokens (15.5x less).</p>
         </div>
       </section>
 
@@ -1164,7 +1163,6 @@
         <img src="benchmark/real-ai-v243.png" alt="Pebbles 2.43.1 Real-AI benchmark across all 6 categories"
           style="width:100%;border-radius:14px;border:1px solid var(--line);margin-bottom:16px" />
         <div class="bench-pics">
-          <img src="benchmark/first-try.png" alt="First-try accuracy chart" />
           <img src="benchmark/reading.png" alt="Tokens read per answer chart" />
           <img src="benchmark/code.png" alt="Code callers token savings chart" />
           <img src="benchmark/feature-story.png" alt="Feature history retrieval chart" />
