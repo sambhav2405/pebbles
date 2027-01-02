@@ -24,9 +24,23 @@ public sealed class CodeGraph
 
     // ---- text without comments and strings, same length, so places stay right ----
 
-    private static string Family(string lang) => lang switch { "js" or "ts" => "js", "c" or "cpp" => "c", "java" or "kotlin" => "jvm", "csharp" or "xaml" => "cs", _ => lang };
+    private static string Family(string lang) => lang switch { "js" or "ts" or "html" => "js", "c" or "cpp" => "c", "java" or "kotlin" => "jvm", "csharp" or "xaml" => "cs", _ => lang };
+    private static readonly Regex HtmlScriptRx = new(@"<script(?![^>]*\bsrc\s*=)(?![^>]*\btype\s*=\s*[""'](?:application/(?:ld\+)?json|text/plain|text/html|importmap)[""'])[^>]*>(?<body>[\s\S]*?)</script\s*>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    /// <summary>Masks non-script parts of HTML with spaces while keeping line breaks so line numbers stay exact.</summary>
+    internal static string HtmlScripts(string s)
+    {
+        var o = new char[s.Length];
+        for (int i = 0; i < s.Length; i++) o[i] = s[i] is '\n' or '\r' ? s[i] : ' ';
+        foreach (Match m in HtmlScriptRx.Matches(s))
+        {
+            var g = m.Groups["body"];
+            for (int i = g.Index; i < g.Index + g.Length; i++) o[i] = s[i];
+        }
+        return new string(o);
+    }
     internal static string Blank(string s, string lang)
     {
+        if (lang == "html") return Blank(HtmlScripts(s), "js");
         var o = s.ToCharArray(); int n = s.Length; bool hash = lang is "python" or "powershell" or "php", slash = lang is not ("python" or "powershell"), js = Family(lang) == "js", back = js || lang == "go"; char fill = ' '; // a string leaves marks behind, so it still counts as something that was handed over
         void Out(int a, int b) { for (int k = a; k < b && k < n; k++) if (o[k] is not ('\n' or '\r')) o[k] = fill; }
         bool At(int k, string t) => string.CompareOrdinal(s, k, t, 0, t.Length) == 0;
@@ -118,22 +132,22 @@ public sealed class CodeGraph
                 if (i >= t.Length || t[i] is '=' or ')') continue; int e = t[i] == '{' ? Close(t, i, '{', '}') : i; if (e > 0) Add("type", g.Value, "", g.Index, i, e, -1);
             }
             var taken = new HashSet<int>();
-            if (lang is "js" or "ts" or "kotlin" or "swift" or "go" or "rust" or "php") foreach (Match x in WordFn.Matches(t))
+            if (lang is "js" or "ts" or "html" or "kotlin" or "swift" or "go" or "rust" or "php") foreach (Match x in WordFn.Matches(t))
             {
                 var g = x.Groups["n"]; int open = x.Index + x.Length - 1, close = Close(t, open, '(', ')'); if (close < 0) continue; int i = close + 1; while (i < t.Length && t[i] is not ('{' or ';' or '=' or '}')) { if (t[i] == '\n' && lang is "kotlin" or "swift" && Skip(t, i) is var k && (k >= t.Length || t[k] is not ('{' or '=' or ':' or '-' or 'w'))) break; i++; }
                 if (i >= t.Length || t[i] is not ('{' or '=')) { if (lang is "kotlin" or "swift" or "rust" or "go") Add("function", g.Value, x.Groups["o"].Value, g.Index, i, i, Count(t, open, close)); continue; }
                 int e = t[i] == '{' ? Close(t, i, '{', '}') : Tail(t, i + 1, true); if (e > 0 && taken.Add(g.Index)) Add("function", g.Value, lang == "go" && GoOwner.Match(x.Value) is { Success: true } go ? go.Groups[1].Value : x.Groups["o"].Value, g.Index, i, e, Count(t, open, close));
             }
-            if (lang is "js" or "ts") foreach (Match x in JsVar.Matches(t))
+            if (Family(lang) == "js") foreach (Match x in JsVar.Matches(t))
             {
                 var g = x.Groups["n"]; if (Words.Contains(g.Value) || !taken.Add(g.Index)) continue; int open = x.Index + x.Length - 1, i, args = 1; if (t[open] == '(') { int c = Close(t, open, '(', ')'); if (c < 0) continue; args = Count(t, open, c); i = c + 1; } else i = open - 1;
                 int ar = x.Value.Contains("function") ? t.IndexOf('{', i) - 2 : t.IndexOf("=>", i, StringComparison.Ordinal); if (ar < 0) continue; int b = Skip(t, ar + 2); if (x.Value.Contains(':') && Regex.IsMatch(t[b..Math.Min(t.Length, b + 12)], @"^(?:void|any|string|number|boolean|unknown|never|Promise|JSX|React)\b")) continue; int e = b < t.Length && t[b] == '{' ? Close(t, b, '{', '}') : Tail(t, b, false); if (e > 0) Add("function", g.Value, "", g.Index, b, e, args);
             }
-            if (lang is "csharp" or "java" or "c" or "cpp" or "dart" or "js" or "ts" or "php") foreach (Match x in OpenRx.Matches(t))
+            if (lang is "csharp" or "java" or "c" or "cpp" or "dart" or "js" or "ts" or "html" or "php") foreach (Match x in OpenRx.Matches(t))
             {
                 var g = x.Groups["n"]; if (Words.Contains(g.Value) || taken.Contains(g.Index)) continue; int p = g.Index - 1; while (p >= 0 && t[p] is ' ' or '\t') p--; string owner = "";
                 if (lang is "cpp" && p > 1 && t[p] == ':' && t[p - 1] == ':') { int z = p - 2; int a = z; while (a >= 0 && (char.IsLetterOrDigit(t[a]) || t[a] == '_')) a--; owner = t[(a + 1)..(z + 1)]; p = a; while (p >= 0 && char.IsWhiteSpace(t[p])) p--; }
-                if (p >= 0 && lang is "js" or "ts")
+                if (p >= 0 && Family(lang) == "js")
                 {   // a method stands at the start of a line of a class or an object
                     int w = p; while (w >= 0 && char.IsLetter(t[w])) w--; var before = p >= 0 ? t[(w + 1)..(p + 1)] : ""; if (!(p < 0 || t[p] is '\n' or '{' or '}' or ';' or ',' or '*' || before is "async" or "static" or "get" or "set" or "public" or "private" or "protected" or "override")) continue;
                 }
@@ -179,7 +193,7 @@ public sealed class CodeGraph
                 if (Family(lang) == "js" && defs.Count > 60 && defs.Count(x => x.Name.Length <= 2) * 2 > defs.Count) return; // names shortened by a tool: a built copy, not the code itself
                 if (lang == "xaml") defs.Add(new() { Kind = "screen", Name = XClass.Match(src) is { Success: true } c ? c.Groups[1].Value : Path.GetFileNameWithoutExtension(f), File = rel, Lang = lang, Line = 1, To = src.Length, Args = -1, Sig = rel });
                 // code outside of every function belongs to the file
-                else if (lang is "python" or "js" or "ts" or "powershell" or "php") defs.Insert(0, new() { Kind = "file", Name = Path.GetFileName(f), File = rel, Lang = lang, Line = 1, To = src.Length, Args = -1, Sig = rel });
+                else if (lang is "python" or "js" or "ts" or "html" or "powershell" or "php") defs.Insert(0, new() { Kind = "file", Name = Path.GetFileName(f), File = rel, Lang = lang, Line = 1, To = src.Length, Args = -1, Sig = rel });
                 bag.Add(new(rel, lang, t, defs, vars)); if (Slow != null && sw.ElapsedMilliseconds > 700) Slow($"{sw.ElapsedMilliseconds} ms {src.Length} {rel}");
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or RegexMatchTimeoutException) { }
@@ -258,15 +272,37 @@ public sealed class CodeGraph
     public List<Fn> Search(string q, int max = 40) { q = q.Trim(); return q == "" ? new() : Fns.Where(x => x.Kind != "file" && x.Full.Contains(q, StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.Name.Equals(q, StringComparison.OrdinalIgnoreCase) || x.Full.Equals(q, StringComparison.OrdinalIgnoreCase) ? 0 : x.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase) ? 1 : 2).ThenByDescending(x => In[x.Id].Count).Take(max).ToList(); }
 
     /// <summary>Short text for an AI: where a function is, who calls it, what it calls and what a change can reach.</summary>
-    public string Trace(string name, int depth = 2, int max = 60)
+    public string Trace(string name, int depth = 2, int max = 60, bool includeCode = false)
     {
         var hits = Search(name, 200).Where(x => x.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase) || x.Full.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList(); if (hits.Count == 0) { var near = Search(name, 6); return $"No function '{name}' was found." + (near.Count > 0 ? " Close: " + string.Join(", ", near.Select(x => x.Full)) : ""); }
-        return (hits.Count > 3 ? $"{hits.Count} have this name, the 3 most used are shown.\n" : "") + string.Join("\n", hits.Take(3).Select(x => Trace(x.Id, depth, max))) + "\nRead from the text of the code, not compiled. Calls made by name at run time are not seen.";
+        return (hits.Count > 3 ? $"{hits.Count} have this name, the 3 most used are shown.\n" : "") + string.Join("\n", hits.Take(3).Select(x => Trace(x.Id, depth, max, includeCode))) + "\nRead from the text of the code, not compiled. Calls made by name at run time are not seen.";
     }
-    public string Trace(int id, int depth = 2, int max = 60)
+    public string Trace(int id, int depth = 2, int max = 60, bool includeCode = false)
     {
-        var sb = new StringBuilder(); depth = Math.Clamp(depth, 1, 5); var f = Fns[id]; int left = max; sb.AppendLine($"{f.Full} [{f.Kind}] {f.File}:{f.Line}").AppendLine("  " + f.Sig).AppendLine("  " + Impact(id));
-        sb.AppendLine($"  Called by ({In[id].Count}):"); Tree(id, 1, In, new() { id }); left = max; sb.AppendLine($"  Calls ({Out[id].Count}):"); Tree(id, 1, Out, new() { id }); return sb.ToString().TrimEnd();
+        var sb = new StringBuilder(); depth = Math.Clamp(depth, 1, 5); var f = Fns[id]; int left = max;
+        string hub = In[id].Count >= 5 ? $" [God Node: {In[id].Count} callers]" : "";
+        sb.AppendLine($"{f.Full} [{f.Kind}] {f.File}:{f.Line}{hub}").AppendLine("  " + f.Sig).AppendLine("  " + Impact(id));
+        sb.AppendLine($"  Called by ({In[id].Count}):"); Tree(id, 1, In, new() { id }); left = max; sb.AppendLine($"  Calls ({Out[id].Count}):"); Tree(id, 1, Out, new() { id });
+        if (includeCode)
+        {
+            var pick = new[] { id }.Concat(In[id].Take(2).Select(x => x.From)).Concat(Out[id].Take(2).Select(x => x.To)).Distinct().ToList();
+            int budget = 110;
+            foreach (var fid in pick)
+            {
+                if (budget <= 0) break;
+                var fn = Fns[fid]; var full = Path.Combine(Root, fn.File);
+                if (!File.Exists(full) || CodeMap.Secret(full)) continue;
+                try
+                {
+                    int take = Math.Min(budget, fid == id ? 45 : 22);
+                    var slice = File.ReadLines(full).Skip(Math.Max(0, fn.Line - 1)).Take(take).Select((ln, idx) => $"{fn.Line + idx}: {ln}").ToList();
+                    sb.AppendLine($"\n--- {fn.File}:{fn.Line}-{fn.Line + slice.Count - 1} ({fn.Full}) ---").AppendLine(string.Join("\n", slice));
+                    budget -= slice.Count;
+                }
+                catch { }
+            }
+        }
+        return sb.ToString().TrimEnd();
         void Tree(int at, int d, List<(int, bool)>[] side, HashSet<int> seen) { foreach (var (x, sure) in side[at]) { if (left-- <= 0) { if (left == -1) sb.AppendLine("    … more"); return; } var n = Fns[x]; sb.AppendLine($"{new string(' ', 2 + d * 2)}{n.Full} {n.File}:{n.Line}{(sure ? "" : " (likely)")}"); if (d < depth && seen.Add(x)) Tree(x, d + 1, side, seen); } }
     }
 

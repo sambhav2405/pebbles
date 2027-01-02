@@ -70,7 +70,7 @@ public partial class MainWindow
         try { var l = await Task.Run(() => Holdings.All(_b)); HaveList.ItemsSource = l; HaveBtn.IsVisible = l.Count > 0 ? true : false; if (l.Count > 0) HaveInfo.Text = $"{l.Sum(x => x.Chats):N0} chats from {l.Min(x => x.From):d MMM yyyy} to {(l.Max(x => x.To).Date == DateTime.Today ? "today" : l.Max(x => x.To).ToString("d MMM yyyy"))}"; }
         catch (Exception x) { Log.Write(x); }
     }
-    private void AskSample_Click(object s, RoutedEventArgs e) => _ = Asking((string)((Button)s).Content);
+    private void AskSample_Click(object s, RoutedEventArgs e) => _ = Asking(((Button)s).Tag as string ?? ((Button)s).Content?.ToString() ?? "");
     private void AskNew_Click(object s, RoutedEventArgs e) { _asking?.Cancel(); _asked.Clear(); _askSessionId = Guid.NewGuid().ToString("n"); AskEmpty.IsVisible = true; AskNew.IsVisible = false; AskHistoryPane.IsVisible = false; AskBox.Focus(); }
     private void AskHistory_Click(object s, RoutedEventArgs e)
     {

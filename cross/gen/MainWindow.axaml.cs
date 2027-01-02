@@ -127,11 +127,12 @@ public partial class MainWindow : AppWindow
     private void Try(Action a) { try { a(); } catch (Exception e) { Log.Write(e); Say(e.Message); } }
 
     // ---- pages ----
+    private void FadeIn(Control v) { if (SystemParameters.ClientAreaAnimation) v.BeginAnimation(OpacityProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(200))); }
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (SettingsView == null) return; var n = (RadioButton)sender;
         bool home = n == NavHome, proj = n == NavProjects, set = n == NavSettings;
-        foreach (var (v, on) in new (Control, bool)[] { (Browse, home || proj), (MapView, n == NavMap), (JourneyView, false), (CodeMapPage, false), (VaultView, n == NavVault), (TeamView, n == NavTeam), (AskView, n == NavAsk), (AboutView, n == NavAbout), (GuideView, n == NavGuide), (SettingsTop, set) }) v.IsVisible = on ? true : false;
+        foreach (var (v, on) in new (Control, bool)[] { (Browse, home || proj), (MapView, n == NavMap), (JourneyView, false), (CodeMapPage, false), (VaultView, n == NavVault), (TeamView, n == NavTeam), (AskView, n == NavAsk), (AboutView, n == NavAbout), (GuideView, n == NavGuide), (SettingsTop, set) }) { v.IsVisible = on ? true : false; if (on) FadeIn(v); }
         if (n != NavVault) LockVault(); if (n != NavAbout) _storyOpen = false;
         if (!set) { foreach (Control v in new Control[] { SettingsView, PrivacyView, AccountsView }) v.IsVisible = false; foreach (var x in Tabs) x.IsChecked = false; }
         Try(() =>

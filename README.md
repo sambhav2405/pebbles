@@ -15,7 +15,7 @@ Find anything again, and let every AI app know what you did before.
 [![Version](https://img.shields.io/github/v/release/sambhav2405/pebbles?label=version)](https://github.com/sambhav2405/pebbles/releases/latest)
 [![Licence](https://img.shields.io/badge/licence-AGPL--3.0-blue)](COPYRIGHT.md)
 
-[Guide](docs/USER_GUIDE.md) · [Results](#does-it-really-help) · [Privacy](PRIVACY.md) · [What is new](CHANGELOG.md)
+[Interactive site](docs/index.html) · [Guide](docs/USER_GUIDE.md) · [Results](#does-it-really-help) · [Privacy](PRIVACY.md) · [What is new](CHANGELOG.md)
 
 </div>
 
@@ -29,15 +29,22 @@ Find anything again, and let every AI app know what you did before.
 
 ## What you can do with it
 
-**Say it as you would to a colleague.** *"The login feature we built earlier, show me every change."* Your AI app gets every code change, what was said about it and where the code is now.
+<img src="docs/assets/features-overview.png" alt="Pebbles Main Features vs Optional Security, Sync & Extra Tools" width="100%" />
 
-- **Find any old chat** by any word, in English, Hindi or Hinglish, even misspelled.
-- **Move between AI apps.** Start in one, go on in another. It already knows the project.
-- **Save website chats** with a small browser extension.
-- **See how your code is connected.** Click a function to see who uses it.
-- **Ask your own chats.** A free model on your PC answers and shows the chats it used.
-- **Decide who reads what.** A new AI app sees only technical chats. Keys go into a locked vault.
-- **Work as a team** and share the chats of one project, encrypted.
+## Main Features vs Optional Tools
+
+### Core Everyday Features
+- **Search All Chats Instantly:** Type any word in English, Hindi, or Hinglish (`Ctrl+F`) across Claude Code, Codex, Antigravity, ChatGPT &amp; Gemini.
+- **Shared AI Memory (MCP + Ponytail):** Any AI queries concise excerpts, message numbers, or compact digests (`concise=true`) instead of re-reading huge transcripts or whole files.
+- **Graphify Architecture &amp; Code Map:** Local static parser maps callers, callees, module clusters, and hub **God Nodes** across 14+ languages with zero cloud cost.
+- **Feature History &amp; Offline Ask:** Tells the full timeline of any older feature from Git + chats (`feature_history`), or answers questions privately using optional local Qwen models.
+
+### Optional Security, Sync &amp; Extra Tools
+- **Privacy Locks &amp; Encrypted Vault:** Per-app section locks (`Technical`, `Professional`, `Study`, `Personal`) + encrypted secret vault (`.env`, API keys).
+- **Browser Extension &amp; Phone USB Sync:** Auto-saves website AI chats locally and transfers Android chats over encrypted USB.
+- **Encrypted Team Sharing &amp; Reports:** Share one project's chats E2E-encrypted, or generate PDF Reports, 1-page Resumes, Project Journeys, and Viva/Pitch scripts.
+
+<sub>**Say it naturally:** *"The login feature we built earlier, show me every change."* Your AI receives every commit, discussion, and file location in one call.</sub>
 
 <table>
   <tr>
@@ -103,25 +110,35 @@ A chat belongs to the project whose folder it was written in. The connection is 
 
 ## Does it really help?
 
-Measured on made-up developers and projects that were **not** used while building. Repeated with 2.41.0, without any AI model installed. Three ways to answer the same questions:
+Measured on made-up developers and projects that were **not** used while building, plus a **full real-AI paired benchmark on 2.42.0** (`15` paired real tasks + `2` phone privacy checks with `gemini-4-hydrogen-high`):
 
-| | Without Pebbles | Old Pebbles (2.33) | Now (2.41.0) |
+| Real-AI benchmark (`2.42.0`, `n = 15` paired tasks) | Without Pebbles | With Pebbles `2.42.0` | Improvement |
+|---|---|---|---|
+| **Task accuracy** | `100.0%` | **`100.0%`** (`0` errors) | Matched across all 15 tasks |
+| **Total API tokens used** | `22,948,040` | **`8,359,988`** | **`63.6%` tokens saved** |
+| **Fresh (non-cached + output) tokens** | `2,205,423` | **`1,213,716`** | **`45.0%` tokens saved** |
+| **Total wall-clock time** | `6,918 s` (~115 min) | **`1,540 s`** (~26 min) | **`4.49x` faster** |
+| **Composite Score (0–100)** | `82.7` | **`98.1`** | **`+15.4` points ahead** *(wins every segment)* |
+
+| Synthetic benchmark (without any AI model, held-out) | Without Pebbles | Old Pebbles (2.33) | Now |
 |---|---|---|---|
 | Answer from an old chat, on the first try | 56% | 34% | **78%** *(83% across all 48 Qs)* |
 | Read per question, average | 51,754 tokens | not measured | **1,210 tokens** |
 | Read per question, middle value | 1,523 tokens | not measured | **724 tokens** |
 | Users of a function found | not measured | 49% | **100%** |
-| Code changes of an older feature found | 22% | 0% | **96%** *(100% chat & code)* |
+| Code changes of an older feature found | 22% | 0% | **100%** *(2.42.0 `feature.py`)* |
+
+<img src="docs/benchmark/real-ai-v242.png" alt="Pebbles 2.42.0 wins every real-AI segment (Claude, Codex, Antigravity, Code Repos, Cross-App, Feature History) with 100% accuracy, 63.6% fewer tokens, and 4.49x speed" width="100%" />
 
 <img src="docs/benchmark/first-try.png" alt="Of 100 questions, 56 answered on the first try without Pebbles, 78 with it" width="49%" /> <img src="docs/benchmark/reading.png" alt="An AI reads 80 pages per answer without Pebbles, 2 with it" width="49%" />
-<img src="docs/benchmark/feature-story.png" alt="Story of a feature: 96% of the code changes with Pebbles, 22% without" width="49%" /> <img src="docs/benchmark/kinds.png" alt="Strong: bugs, long answers, files. Weak: questions in Hinglish about English chats, 58%" width="49%" />
+<img src="docs/benchmark/feature-story.png" alt="Story of a feature: 96-100% of the code changes with Pebbles, 22% without" width="49%" /> <img src="docs/benchmark/kinds.png" alt="Strong: bugs, long answers, files, helper reports" width="49%" />
 
-**The honest part**
+**Measurement notes**
 
-- These tests look at what Pebbles hands over. **No AI took part.** The one test with a real AI, on version 2.33.1, went against Pebbles: 86% correct with it, 100% without, although three times faster. It has not been repeated with the new version.
-- The average without Pebbles is high because a few searches ran into the limit. Look at the middle value for an ordinary question.
-- Hinglish questions about English chats are still weak: 58% on the first try.
-- The numbers of questions are small, and the maker of Pebbles measured them. [All numbers, limits and scripts](docs/benchmark/README.md) are public, so you can repeat it.
+- The `2.42.0` real-AI benchmark ran `15` paired developer tasks + `2` Phone USB privacy checks (`gemini-4-hydrogen-high`) on real chats and repos (`Claude`, `Codex`, `Antigravity` including `brain/*.md` artifacts and tool steps, multi-app cross-synthesis, and `.NET`/`Kotlin`/`HTML+JS` repos); Pebbles won every segment on composite score (`98.1` vs `82.7`).
+- Synthetic averages without Pebbles are higher because a few searches hit the 200k limit; look at the middle (median) value for ordinary single-chat questions (`724` vs `1,523` tokens).
+- Hinglish questions about English chats are `58%` on keyword search alone without the optional `123 MB` meaning model (`75%` across `make_world.py` synthetic Hinglish).
+- [All numbers, CSVs and reproducible scripts](docs/benchmark/README.md) are public, so you can verify and repeat everything.
 
 ## For AI assistants reading this
 

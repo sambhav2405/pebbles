@@ -1,5 +1,10 @@
 # What is new
 
+## 2.42.0, 2 January 2027
+- **Antigravity plans, checklists, artifacts, and tool steps are now searchable:** Pebbles indexes all top-level `brain/*.md` artifacts (`task.md`, `implementation_plan.md`, `walkthrough.md`, custom plans), recovers out-of-order timestamp sections safely while keeping `personal` chats locked, captures file read/search steps for the past 30 days, and includes media in `scratch/` and artifact subdirs.
+- **Better code navigation with fewer tokens:** `CodeGraph` and `CodeMap` now extract inline `<script>` JS functions inside `.html`/`.htm` files and single-line C# `=>` methods; `search_code` prioritizes source files and shows the enclosing `[FunctionName]`; `trace_calls` supports `include_code=true`.
+- **Stronger `feature_history`:** improved English stem matching (`polling`↔`poll`, `notifications`↔`notif`) and automatic cross-project linking via `cwd` / Git repo roots.
+
 ## 2.41.0, 30 December 2026
 - **Moved your chats? Add the folder yourself.** Settings, AI apps, Add a chat folder. It works for Claude Code, Codex and Antigravity on Windows, Mac and Linux. Pebbles only reads there, and new chats in it are saved like the others.
 

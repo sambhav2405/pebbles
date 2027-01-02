@@ -169,6 +169,28 @@ CREATE TRIGGER IF NOT EXISTS msgs_ad AFTER DELETE ON msgs BEGIN INSERT INTO fts(
         using var c = Open(); if (One(c, $"SELECT 1 FROM msgs m WHERE m.chat=$i AND m.text=$l{(Limited ? $" OR m.chat=$i AND NOT EXISTS(SELECT 1 FROM sec s WHERE s.m=m.id AND s.s IN {In})" : "")} LIMIT 1", ("$i", id), ("$l", Sections.Locked)) != null) return new();
         using var q = Cmd(c, "SELECT kind,ts,file,text FROM steps WHERE chat=$i ORDER BY ts,rowid", ("$i", id)); using var r = q.ExecuteReader(); var l = new List<Step>(); while (r.Read()) l.Add(new() { Kind = r.GetString(0), Ts = r.GetString(1), File = r.GetString(2), Text = r.GetString(3) }); return l;
     }
+    /// <summary>Intermediate AI tool steps (edits, commands, file reads, searches) matching keywords in unlocked non-personal chats.</summary>
+    internal List<(Chat Chat, Step Step, string Key)> SearchSteps(IEnumerable<string> words, string project = "", string source = "", int take = 40)
+    {
+        var keys = words.Select(w => w.Trim().ToLowerInvariant()).Where(w => w.Length >= 3).Distinct().OrderByDescending(w => w.Length).Take(8).ToList();
+        if (keys.Count == 0) return new();
+        using var c = Open();
+        var like = string.Join(" OR ", keys.Select((_, i) => $"lower(st.file||' '||st.text) LIKE $w{i}"));
+        var args = new List<(string, object?)> { ("$l", Sections.Locked), ("$p", project), ("$s", source), ("$n", take * 4) };
+        for (int i = 0; i < keys.Count; i++) args.Add(($"$w{i}", "%" + keys[i].Replace("%", "") + "%"));
+        var sql = $"SELECT {Cols}, st.k, st.kind, st.ts, st.file, st.text FROM steps st JOIN chats c ON c.id=st.chat " +
+                  $"WHERE c.pending=0{(project != "" ? " AND c.project=$p COLLATE NOCASE" : "")}{(source != "" ? " AND c.source=$s COLLATE NOCASE" : "")}{MayChat} " +
+                  $"AND NOT EXISTS(SELECT 1 FROM msgs m WHERE m.chat=c.id AND (m.text=$l{(Limited ? $" OR NOT EXISTS(SELECT 1 FROM sec s WHERE s.m=m.id AND s.s IN {In})" : "")})) " +
+                  $"AND ({like}) ORDER BY st.ts DESC LIMIT $n";
+        using var q = Cmd(c, sql, args.ToArray()); using var r = q.ExecuteReader(); var o = new List<(Chat, Step, string)>();
+        while (r.Read())
+        {
+            var ch = Row(r); if (!MayProject(ch.Project) || ch.Title == HiddenTitle) continue;
+            o.Add((ch, new() { Kind = r.GetString(13), Ts = r.GetString(14), File = r.GetString(15), Text = r.GetString(16) }, r.GetString(12)));
+            if (o.Count >= take) break;
+        }
+        return o;
+    }
     public List<Msg> Messages(string id)
     {
         using var c = Open(); using var q = Cmd(c, $"SELECT role,ts,text,k FROM msgs m WHERE chat=$i{MayMsg("m.id")} ORDER BY ts,id", ("$i", id));

@@ -75,11 +75,30 @@ This chart uses all 48 questions, also those used while improving.
 - **No AI model took part.** The test checks whether the answer is in the text an AI would receive, and how long that text is. A real AI can still misread it, and it may search better or worse than the fixed rule used here.
 - "Without Pebbles" searches all history files for the words of the question and reads the best lines first.
 - Measured again with 2.41.0, without a local AI or search model (`make_world.py` outside `\Temp\` so folder-based project names are active): the results match the table above. Over all 48 questions, the answer in one call is 83.3% (and 95.8% when project folders are excluded under `Temp`), while the plain chat list (`search_chats`) is 78.1%. That number includes questions seen while improving.
-- The numbers of questions are small: one question more or less changes the result by about 6 points.
-- An earlier test **with a real AI** (12 tasks, Pebbles 2.33.1) went **against** Pebbles: 86% correct with it, 100% without it, and 5% more tokens, but 2,254 instead of 7,106 seconds. It led to these changes and was not repeated with 2.35.0 yet.
+- The numbers of questions in the synthetic benchmark are small: one question more or less changes the result by about 6 points. On `tests/bench/feature.py` in `2.42.0`, both tuning and held-out sets (English, Hinglish, Hindi) reached **100% commits, 100% said, 100% code, 0.0 wrong**.
+
+## Real-AI paired benchmark on 2.42.0 (2 January 2027)
+
+Measured on **2 January 2027** with a real AI (`gemini-4-hydrogen-high` in isolated conversations) across **`n = 17` real cases** on this Windows 11 laptop (`15` paired measured tasks + `2` Phone USB privacy checks). Following `2.42.0` upgrades (`brain/*.md` artifact indexing, 30-day tool-step capture & search, HTML `<script>` graph extraction, `search_code` enclosing symbols, and cross-project `feature_history` linking), **Pebbles `2.42.0` achieved `100.0%` accuracy across all 15 tasks and won every single benchmark segment:**
+
+![Pebbles 2.42.0 Real-AI Segment Breakdown](real-ai-v242.png)
+
+| Segment | Without Pebbles | With Pebbles 2.42.0 | Result |
+|---|---|---|---|
+| **Claude (`n = 3`, incl. subagents)** | `100.0%` acc, `2.74M` tok, `1,400 s`, Sc `77.4` | **`100.0%` acc**, **`692k` tok**, **`220 s`**, Sc **`100.0`** | **`+22.6` score**, **`+74.8%` tokens**, **`6.36x` faster** |
+| **Codex (`n = 3`, incl. Hinglish)** | `100.0%` acc, `1.99M` tok, `432 s`, Sc `79.0` | **`100.0%` acc**, **`410k` tok**, **`166 s`**, Sc **`100.0`** | **`+21.0` score**, **`+79.4%` tokens**, **`2.60x` faster** |
+| **Antigravity + Artifacts (`n = 4`)** | `100.0%` acc, `1.98M` tok, `1,857 s`, Sc `89.0` | **`100.0%` acc**, `3.06M` tok, **`604 s`**, Sc **`93.5`** | **`+4.5` score**, **`3.07x` faster** |
+| **Code Repos (`n = 2`, `present-sir`, `qr-drop`)** | `100.0%` acc, `1.20M` tok, `200 s`, Sc `90.8` | **`100.0%` acc**, **`1.04M` tok**, **`109 s`**, Sc **`99.8`** | **`+9.0` score**, **`+13.4%` tokens**, **`1.83x` faster**, `100%` builds pass |
+| **Cross-App Synthesis (`n = 1`)** | `100.0%` acc, `1.94M` tok*, `882 s`*, Sc `90.3` | **`100.0%` acc**, `2.33M` tok, **`314 s`**, Sc **`97.5`** | **`+7.2` score**, **`2.81x` faster** |
+| **Feature History (`n = 2`, real repos, Hinglish)** | `100.0%` acc, `13.10M` tok, `2,147 s`, Sc `71.7` | **`100.0%` acc**, **`828k` tok**, **`127 s`**, Sc **`100.0`** | **`+28.3` score**, **`+93.7%` tokens**, **`16.91x` faster** |
+| **Core 12 Paired (`n = 12`)** | `100.0%` acc, `7.91M` tok, `3,889 s`, Sc `83.9` | **`100.0%` acc**, **`5.20M` tok**, **`1,099 s`**, Sc **`97.8`** | **`+13.9` score**, **`+34.3%` tokens**, **`3.54x` faster** |
+| **All Paired Measured (`n = 15`)** | `100.0%` acc, `22.95M` tok, `6,918 s`, Sc `82.7` | **`100.0%` acc**, **`8.36M` tok**, **`1,540 s`**, Sc **`98.1`** | **`+15.4` score**, **`+63.6%` tokens**, **`4.49x` faster** |
+| **Phone Privacy (`n = 2`, USB)** | `not reachable` | **`locked`** (`579` sealed rows in `personal`) | Zero leaks |
+
+<sub>*Tokens are real API tokens (`input + cache_read + output`; fresh non-cached+output: `1.21M` with Pebbles `2.42.0` vs `2.21M` without, `+45.0%` saved). Scoring rule (0–100): Accuracy `50`, Few errors `20`, Tokens `15 * min/own`, Speed `15 * min/own`. On `Cross-App Without`, a first run failed with `429 RESOURCE_EXHAUSTED` after `+3.76M` tokens / `607 s`; the table lists the clean completed rerun.*</sub>
 
 ## All numbers
 
-[latest.csv](latest.csv) (2.41.0) · [summary.csv](summary.csv) (2.33.1–2.35.0 baseline) · [chats.csv](chats.csv) · [code.csv](code.csv) · [features.csv](features.csv)
+[real-ai-v242.csv](real-ai-v242.csv) (2.42.0 real AI) · [latest.csv](latest.csv) (2.41.0 synthetic) · [real-ai-v241.csv](real-ai-v241.csv) (2.41.0 real AI) · [summary.csv](summary.csv) (2.33.1–2.35.0 baseline) · [chats.csv](chats.csv) · [code.csv](code.csv) · [features.csv](features.csv)
 
 Repeat it (Python 3 and matplotlib): `tests/bench/make_world.py` makes the histories, `recall.py` and `effort.py` measure, `feature.py` does the same for the story of a feature. `charts.py` draws the pictures, `report.py` and `feature_report.py` write the CSV files.

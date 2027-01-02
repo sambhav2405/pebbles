@@ -171,7 +171,7 @@ public class GroupList : ListBox
 }
 public static class RoleLook
 {
-    public static readonly IValueConverter Back = new FuncValueConverter<string?, IBrush>(r => r == "user" ? Brush.Parse("#EAF6F1") : Brushes.Transparent), Name = new FuncValueConverter<string?, string>(r => r switch { "user" => "User", "note" => "Note", _ => "AI" });
+    public static readonly IValueConverter Back = new FuncValueConverter<string?, IBrush>(r => r == "user" ? Brush.Parse("#F1F3F6") : Brushes.Transparent), Name = new FuncValueConverter<string?, string>(r => r switch { "user" => "You", "note" => "Note", _ => "AI" });
 }
 
 // ---- drawing ----

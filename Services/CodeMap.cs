@@ -18,7 +18,7 @@ public static class CodeMap
     private static readonly Dictionary<string, string> LangByExt = new(StringComparer.OrdinalIgnoreCase)
     {
         [".cs"] = "csharp", [".py"] = "python", [".js"] = "js", [".jsx"] = "js", [".mjs"] = "js",
-        [".ts"] = "ts", [".tsx"] = "ts", [".go"] = "go", [".rs"] = "rust", [".java"] = "java",
+        [".ts"] = "ts", [".tsx"] = "ts", [".html"] = "html", [".htm"] = "html", [".go"] = "go", [".rs"] = "rust", [".java"] = "java",
         [".c"] = "c", [".h"] = "c", [".cpp"] = "cpp", [".cc"] = "cpp", [".hpp"] = "cpp",
         [".kt"] = "kotlin", [".kts"] = "kotlin", [".dart"] = "dart", [".swift"] = "swift", [".php"] = "php",
         [".xaml"] = "xaml", [".ps1"] = "powershell", [".sql"] = "sql"
@@ -47,7 +47,7 @@ public static class CodeMap
     public static List<CodeSymbol> ExtractSymbols(string projectRoot, string relPath, string lang, string[] lines)
     {
         var list = new List<CodeSymbol>();
-        if (lang is "kotlin" or "dart" or "swift" or "php") { var src = string.Join("\n", lines); return CodeGraph.Definitions(relPath, lang, src, CodeGraph.Blank(src, lang)).Select(x => new CodeSymbol(projectRoot, relPath, x.Name, x.Kind == "type" ? "class" : "function", Cut(x.Sig, 110), x.Line, 0)).ToList(); }
+        if (lang is "kotlin" or "dart" or "swift" or "php" or "html") { var src = string.Join("\n", lines); return CodeGraph.Definitions(relPath, lang, src, CodeGraph.Blank(src, lang)).Select(x => new CodeSymbol(projectRoot, relPath, x.Name, x.Kind == "type" ? "class" : "function", Cut(x.Sig, 110), x.Line, 0)).ToList(); }
         for (int i = 0; i < lines.Length; i++)
         {
             var raw = lines[i];
@@ -69,7 +69,7 @@ public static class CodeMap
                         break;
                     }
                     var mm = CsMethod.Match(raw);
-                    if (mm.Success && !CsKeywords.Contains(mm.Groups[1].Value) && !trim.EndsWith(";"))
+                    if (mm.Success && !CsKeywords.Contains(mm.Groups[1].Value) && (!trim.EndsWith(";") || trim.Contains("=>")))
                     {
                         list.Add(new(projectRoot, relPath, mm.Groups[1].Value, "method", Cut(trim, 110), lineNo, 0));
                     }
@@ -161,7 +161,7 @@ public static class CodeMap
 
         var focusTerms = focus.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var byFile = syms.GroupBy(s => s.Path, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
-        var graphRank = ComputeGraphScores(proj.Root, files, syms);
+        var (graphRank, outEdges, inDeg) = ComputeGraphMetrics(proj.Root, files, syms);
 
         double ScoreFile(string path)
         {
@@ -177,24 +177,83 @@ public static class CodeMap
             return score;
         }
 
+        string ModOf(string rel)
+        {
+            var norm = rel.Replace('\\', '/');
+            int slash = norm.IndexOf('/');
+            return slash > 0 ? norm[..slash] : "(root)";
+        }
+
         var ranked = files.OrderByDescending(f => ScoreFile(f.Path)).ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
         var sb = new StringBuilder();
         sb.AppendLine($"# RepoMap: {proj.Name} ({proj.Kind}{(proj.Branch != "" ? ", branch " + proj.Branch : "")})");
-        sb.AppendLine($"Location: {proj.Root}");
-        sb.AppendLine($"Indexed: {proj.Files} files, {proj.Symbols} symbols, {proj.ChatCount} linked chats");
-        sb.AppendLine("Use find_symbol or read_code_slice(path, start_line, end_line) to inspect only what you need.\n");
+        sb.AppendLine($"Location: {proj.Root} | {proj.Files} files, {proj.Symbols} symbols, {proj.ChatCount} chats");
+        sb.AppendLine("Architecture clusters & hub nodes below — inspect only needed symbols/slices with find_symbol or read_code_slice.\n");
 
         int used = 4;
+        // Graphify-style Architecture Clusters & Cross-Module Dependency Flow
+        var clusters = files.GroupBy(f => ModOf(f.Path), StringComparer.OrdinalIgnoreCase)
+            .Select(g => new
+            {
+                Name = g.Key,
+                Files = g.Count(),
+                Lines = g.Sum(x => x.Lines),
+                InPull = g.Sum(x => inDeg.GetValueOrDefault(x.Path, 0)),
+                Top = g.OrderByDescending(x => ScoreFile(x.Path)).Take(2).Select(x => Path.GetFileName(x.Path)).ToList()
+            })
+            .OrderByDescending(c => c.InPull * 3 + c.Files)
+            .ToList();
+        if (clusters.Count > 1 && maxLines >= 30)
+        {
+            sb.AppendLine("## Modules (Graphify Clusters)");
+            used++;
+            foreach (var c in clusters.Take(6))
+            {
+                if (used + 6 >= maxLines) break;
+                sb.AppendLine($"  {c.Name}: {c.Files} files ({c.Lines:N0} LOC, {c.InPull} inbound links) -> {string.Join(", ", c.Top)}");
+                used++;
+            }
+            var modFlows = outEdges
+                .SelectMany(kv => kv.Value.Select(dst => (From: ModOf(kv.Key), To: ModOf(dst))))
+                .Where(e => !e.From.Equals(e.To, StringComparison.OrdinalIgnoreCase))
+                .GroupBy(e => $"{e.From} -> {e.To}")
+                .OrderByDescending(g => g.Count())
+                .Take(5)
+                .Select(g => $"{g.Key} ({g.Count()})")
+                .ToList();
+            if (modFlows.Count > 0 && used + 5 < maxLines)
+            {
+                sb.AppendLine("  Cross-module flow: " + string.Join(", ", modFlows));
+                used++;
+            }
+        }
+
+        // Graphify-style God Nodes (highest impact hub symbols)
+        var godNodes = syms
+            .Where(s => s.Refs > 0 || graphRank.GetValueOrDefault(s.Path, 0) > 0)
+            .OrderByDescending(s => s.Refs * 2 + (s.Kind is "class" or "interface" or "record" or "struct" ? 4 : 1) + graphRank.GetValueOrDefault(s.Path, 0) * 50)
+            .Take(5)
+            .ToList();
+        if (godNodes.Count > 0 && used + 6 < maxLines)
+        {
+            sb.AppendLine("## God Nodes (Hubs)");
+            sb.AppendLine("  " + string.Join(" | ", godNodes.Select(s => $"{s.Name} ({Path.GetFileName(s.Path)}:{s.Line}, {s.Refs} refs)")));
+            used += 2;
+        }
+        sb.AppendLine();
+        used++;
+
         foreach (var f in ranked)
         {
             if (used >= maxLines) break;
-            sb.AppendLine($"{f.Path} ({f.Lines} lines)");
+            int fanIn = inDeg.GetValueOrDefault(f.Path, 0);
+            sb.AppendLine($"{f.Path} ({f.Lines}L{(fanIn > 0 ? $", {fanIn} in" : "")})");
             used++;
             if (byFile.TryGetValue(f.Path, out var list))
             {
                 var topSyms = list
                     .OrderByDescending(s => (focusTerms.Any(t => s.Name.Contains(t, StringComparison.OrdinalIgnoreCase)) ? 100 : 0) + s.Refs + (s.Kind is "class" or "interface" or "record" or "struct" ? 5 : 0))
-                    .Take(12)
+                    .Take(10)
                     .OrderBy(s => s.Line);
                 foreach (var s in topSyms)
                 {
@@ -205,7 +264,7 @@ public static class CodeMap
             }
         }
         if (ranked.Count > 0 && used >= maxLines)
-            sb.AppendLine($"\n... (truncated at {maxLines} lines; pass focus='<topic>' to narrow down)");
+            sb.AppendLine($"\n... (capped at {maxLines} lines; pass focus='<topic>' for exact symbols)");
         return sb.ToString();
     }
 
@@ -241,31 +300,52 @@ public static class CodeMap
         if (projects.Count == 0) return "No matching code projects indexed. Call scan_projects first.";
 
         var tokens = Regex.Matches(query.ToLowerInvariant(), @"[\p{L}\p{N}_.]{2,}").Select(m => m.Value).Distinct().Take(6).ToArray();
+        var joined = tokens.Length >= 2 ? string.Concat(tokens) : "";
+        static bool LowPriority(string f) => Regex.IsMatch(f.Replace('\\', '/'), @"(^|/)(tests?|specs?|__tests__|androidTest|backup|old|copy|archive)/|[._-](test|spec)s?\.|Tests?\.\w+$", RegexOptions.IgnoreCase);
         var results = new List<string>();
         foreach (var p in projects)
         {
             if (!b.MayProject(p.Name)) continue;
             var files = new List<string>();
+            var symsByFile = new Dictionary<string, List<(int Line, string Name)>>(StringComparer.OrdinalIgnoreCase);
             using (var db = b.Open())
-            using (var cmd = Brain.Cmd(db, "SELECT path FROM code_files WHERE project_root=$r", ("$r", p.Root)))
-            using (var r = cmd.ExecuteReader())
-                while (r.Read()) files.Add(r.GetString(0));
+            {
+                using (var cmd = Brain.Cmd(db, "SELECT path FROM code_files WHERE project_root=$r", ("$r", p.Root)))
+                using (var r = cmd.ExecuteReader())
+                    while (r.Read()) files.Add(r.GetString(0));
+                using (var sc = Brain.Cmd(db, "SELECT path, line, name FROM code_symbols WHERE project_root=$r ORDER BY path, line", ("$r", p.Root)))
+                using (var sr = sc.ExecuteReader())
+                    while (sr.Read())
+                    {
+                        var fp = sr.GetString(0);
+                        if (!symsByFile.TryGetValue(fp, out var list)) symsByFile[fp] = list = new();
+                        list.Add((sr.GetInt32(1), sr.GetString(2)));
+                    }
+            }
 
-            foreach (var rel in files)
+            foreach (var rel in files.OrderBy(LowPriority).ThenBy(f => f, StringComparer.OrdinalIgnoreCase))
             {
                 var full = Path.Combine(p.Root, rel);
                 if (Secret(rel) || !File.Exists(full)) continue;
+                symsByFile.TryGetValue(rel, out var flist);
                 try
                 {
-                    int ln = 0;
+                    int ln = 0, si = 0;
                     foreach (var line in File.ReadLines(full))
                     {
                         ln++;
                         bool match = line.Contains(query, StringComparison.OrdinalIgnoreCase)
-                            || (tokens.Length > 1 && tokens.All(t => line.Contains(t, StringComparison.OrdinalIgnoreCase)));
+                            || (tokens.Length > 1 && tokens.All(t => line.Contains(t, StringComparison.OrdinalIgnoreCase)))
+                            || (joined.Length >= 5 && line.Contains(joined, StringComparison.OrdinalIgnoreCase));
                         if (match)
                         {
-                            results.Add($"{full}:{ln}: {Cut(Scrubber.Clean(line.Trim(), keepContacts: b.AllowContacts), 140)}");
+                            string scope = "";
+                            if (flist != null)
+                            {
+                                while (si + 1 < flist.Count && flist[si + 1].Line <= ln) si++;
+                                if (si < flist.Count && flist[si].Line <= ln) scope = $" [{flist[si].Name}]";
+                            }
+                            results.Add($"{full}:{ln}{scope}: {Cut(Scrubber.Clean(line.Trim(), keepContacts: b.AllowContacts), 140)}");
                             if (results.Count >= maxHits) return string.Join("\n", results);
                         }
                     }
@@ -320,11 +400,13 @@ public static class CodeMap
             ?? all.FirstOrDefault(p => key.Length > 2 && (p.Name.Contains(key, StringComparison.OrdinalIgnoreCase) || p.Root.Contains(key, StringComparison.OrdinalIgnoreCase)));
     }
 
-    /// <summary>Aider-style cross-file dependency PageRank: files whose symbols are called/imported by many other files rank higher.</summary>
-    private static Dictionary<string, double> ComputeGraphScores(string root, List<(string Path, string Lang, int Lines)> files, List<CodeSymbol> syms)
+    /// <summary>Graphify/Aider-style cross-file dependency PageRank, outbound edges, and inbound link counts.</summary>
+    private static (Dictionary<string, double> Ranks, Dictionary<string, HashSet<string>> OutEdges, Dictionary<string, int> InDeg) ComputeGraphMetrics(string root, List<(string Path, string Lang, int Lines)> files, List<CodeSymbol> syms)
     {
         var scores = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        if (files.Count == 0 || syms.Count == 0) return scores;
+        var outEdges = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        var inDeg = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        if (files.Count == 0 || syms.Count == 0) return (scores, outEdges, inDeg);
 
         var symOwners = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var s in syms)
@@ -334,7 +416,6 @@ public static class CodeMap
             if (!list.Contains(s.Path, StringComparer.OrdinalIgnoreCase)) list.Add(s.Path);
         }
 
-        var outEdges = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in files.Take(220))
         {
             var full = Path.Combine(root, f.Path);
@@ -350,7 +431,11 @@ public static class CodeMap
                     foreach (var o in owners)
                         if (!o.Equals(f.Path, StringComparison.OrdinalIgnoreCase)) targets.Add(o);
                 }
-                if (targets.Count > 0) outEdges[f.Path] = targets;
+                if (targets.Count > 0)
+                {
+                    outEdges[f.Path] = targets;
+                    foreach (var t in targets) inDeg[t] = inDeg.GetValueOrDefault(t, 0) + 1;
+                }
             }
             catch { }
         }
@@ -369,7 +454,7 @@ public static class CodeMap
             }
             scores = next;
         }
-        return scores;
+        return (scores, outEdges, inDeg);
     }
 
     /// <summary>Serena-style find_references: locate all call sites / usages of a symbol across the project before editing.</summary>

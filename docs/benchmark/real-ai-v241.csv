@@ -1,0 +1,18 @@
+case_id,category,without_status,without_acc,without_err,without_tok,without_fresh_tok,without_sec,without_score,with_v241_status,with_acc,with_err,with_tok,with_fresh_tok,with_sec,with_score
+Claude chat 1,"Chat (Recent, 1.4MB)",measured,100.0,0,746386,102402,296.0,75.3,measured,100.0,0,141821,36509,49.0,100.0
+Claude chat 2,"Chat (Oldest, 15.6MB + sub)",measured,100.0,0,536079,103662,539.0,82.9,measured,100.0,0,365514,60557,97.0,100.0
+Claude Mid-Large,"Chat (Mid-Age, 34.4MB)",measured,100.0,0,1461119,339213,565.0,73.9,measured,100.0,0,184684,42065,74.0,100.0
+Codex chat 1,"Chat (Recent, 1.07MB)",measured,100.0,0,643484,78947,148.0,80.7,measured,100.0,0,159439,60564,69.0,100.0
+Codex chat 2,"Chat (Oldest, 4.5MB)",measured,100.0,0,808880,93951,147.0,77.1,measured,100.0,0,108901,33147,50.0,100.0
+Codex Mid-Small,"Chat (Mid-Small, Hinglish)",measured,100.0,0,536150,140111,137.0,79.1,measured,100.0,0,142079,37615,47.0,100.0
+Antigravity chat 1,"Chat (Recent, RustDesk)",measured,100.0,0,1058263,109759,242.0,97.5,measured,83.3,0,882173,95819,393.0,85.9
+Antigravity chat 2,"Chat (Oldest, 2026-03)",measured,100.0,0,110249,45562,1331.0,90.0,measured,33.3,0,1276508,141322,446.0,52.9
+Antigravity Mid-Large,"Chat (Mid-Age, 36.4MB)",measured,100.0,0,110524,33327,68.0,100.0,measured,83.3,0,1212620,211079,418.0,65.5
+Artifact Locator,Artifact & Video/PNG Paths,measured,100.0,0,699767,96080,216.0,99.1,measured,94.4,0,655717,99369,336.0,91.8
+Project A,Code (present-sir Web),measured,100.0,0,579704,91769,85.0,95.3,measured,100.0,0,396280,63872,112.0,96.4
+Project B,Code (qr-drop .NET+Kt),measured,100.0,0,619536,79776,115.0,100.0,measured,100.0,0,962801,109416,142.0,91.8
+Cross-App Synthesis,Multi-App (Claude+Codex+AG),measured,100.0,0,1937615,158773,882.0,90.4,measured,91.7,0,2755501,242453,320.0,91.4
+Feature A (present-sir),Feature History (Hinglish),measured,100.0,0,4363074,324667,881.0,81.9,measured,83.3,0,680682,107420,562.0,91.7
+Feature B (qr-drop),Feature History (Hinglish),measured,100.0,0,8737210,407424,1266.0,72.1,measured,100.0,0,254857,66009,139.0,100.0
+Phone chat 1,Phone Gemini (USB),not_reachable,,,,,,,locked,,,,,,
+Phone chat 2,Phone Claude (USB),not_reachable,,,,,,,locked,,,,,,
