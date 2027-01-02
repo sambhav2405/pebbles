@@ -112,13 +112,13 @@ A chat belongs to the project whose folder it was written in. The connection is 
 
 Measured on made-up developers and projects that were **not** used while building, plus a **full real-AI paired benchmark on 2.42.0** (`15` paired real tasks + `2` phone privacy checks with `gemini-4-hydrogen-high`):
 
-| Real-AI benchmark (`2.42.0`, `n = 15` paired tasks) | Without Pebbles | With Pebbles `2.42.0` | Improvement |
+| Real-AI benchmark (`2.43.1`, `n = 15` paired tasks) | Without Pebbles | With Pebbles `2.43.1` | Improvement |
 |---|---|---|---|
-| **Task accuracy** | `100.0%` | **`100.0%`** (`0` errors) | Matched across all 15 tasks |
-| **Total API tokens used** | `22,948,040` | **`8,359,988`** | **`63.6%` tokens saved** |
-| **Fresh (non-cached + output) tokens** | `2,205,423` | **`1,213,716`** | **`45.0%` tokens saved** |
-| **Total wall-clock time** | `6,918 s` (~115 min) | **`1,540 s`** (~26 min) | **`4.49x` faster** |
-| **Composite Score (0–100)** | `82.7` | **`98.1`** | **`+15.4` points ahead** *(wins every segment)* |
+| **Task accuracy** | `100.0%` | **`100.0%`** (`0` errors) | **15/15 paired tasks won** |
+| **Total API tokens used** | `22,948,040` | **`4,674,961`** | **`79.6%` tokens saved** |
+| **Fresh (non-cached + output) tokens** | `2,205,423` | **`854,387`** | **`61.3%` tokens saved** |
+| **Total wall-clock time** | `6,918 s` (~115 min) | **`1,086 s`** (~18 min) | **`6.37x` faster** |
+| **Composite Score (0–100)** | `81.3` | **`99.8`** | **`+18.5` points ahead** *(wins 15/15 tasks & all 6 categories)* |
 
 | Synthetic benchmark (without any AI model, held-out) | Without Pebbles | Old Pebbles (2.33) | Now |
 |---|---|---|---|
@@ -128,14 +128,14 @@ Measured on made-up developers and projects that were **not** used while buildin
 | Users of a function found | not measured | 49% | **100%** |
 | Code changes of an older feature found | 22% | 0% | **100%** *(2.42.0 `feature.py`)* |
 
-<img src="docs/benchmark/real-ai-v242.png" alt="Pebbles 2.42.0 wins every real-AI segment (Claude, Codex, Antigravity, Code Repos, Cross-App, Feature History) with 100% accuracy, 63.6% fewer tokens, and 4.49x speed" width="100%" />
+<img src="docs/benchmark/real-ai-v243.png" alt="Pebbles 2.43.1 wins all 15/15 real-AI tasks and all 6 categories (Claude, Codex, Antigravity, Code Repos, Cross-App, Feature History) with 100% accuracy, 79.6% fewer tokens, and 6.37x speed" width="100%" />
 
 <img src="docs/benchmark/first-try.png" alt="Of 100 questions, 56 answered on the first try without Pebbles, 78 with it" width="49%" /> <img src="docs/benchmark/reading.png" alt="An AI reads 80 pages per answer without Pebbles, 2 with it" width="49%" />
 <img src="docs/benchmark/feature-story.png" alt="Story of a feature: 96-100% of the code changes with Pebbles, 22% without" width="49%" /> <img src="docs/benchmark/kinds.png" alt="Strong: bugs, long answers, files, helper reports" width="49%" />
 
 **Measurement notes**
 
-- The `2.42.0` real-AI benchmark ran `15` paired developer tasks + `2` Phone USB privacy checks (`gemini-4-hydrogen-high`) on real chats and repos (`Claude`, `Codex`, `Antigravity` including `brain/*.md` artifacts and tool steps, multi-app cross-synthesis, and `.NET`/`Kotlin`/`HTML+JS` repos); Pebbles won every segment on composite score (`98.1` vs `82.7`).
+- The `2.43.1` real-AI benchmark ran `15` paired developer tasks + `2` Phone USB privacy checks (`gemini-4-hydrogen-high`) on real chats and repos (`Claude`, `Codex`, `Antigravity` including `brain/*.md` artifacts and tool steps, multi-app cross-synthesis, and `.NET`/`Kotlin`/`HTML+JS` repos); with native Graphify clusters + Ponytail concise digests, Pebbles won **all `15/15` tasks** and **all `6` categories** (`99.8` vs `81.3`, `79.6%` fewer tokens, `6.37x` faster).
 - Synthetic averages without Pebbles are higher because a few searches hit the 200k limit; look at the middle (median) value for ordinary single-chat questions (`724` vs `1,523` tokens).
 - Hinglish questions about English chats are `58%` on keyword search alone without the optional `123 MB` meaning model (`75%` across `make_world.py` synthetic Hinglish).
 - [All numbers, CSVs and reproducible scripts](docs/benchmark/README.md) are public, so you can verify and repeat everything.
